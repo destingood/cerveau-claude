@@ -626,6 +626,16 @@ hook au-dessus de 150 ms, premier démarrage après un changement compris ; `bra
     est refusé), les limites et la liste blanche, puis l'ouverture de la 7e condition avec un client de courtier.
     Reste : frais du courtier dans le levier, plafond horaire, journal des refus des sept conditions, idempotence
     côté courtier, âge des derniers cours.
+  - ✅ Reste de B353 fait le 28/11 (ton choix), revu une seconde fois par une revue `risk-gate-auditor` indépendante
+    (aucun point bloquant ; 1 majeur et 8 mineurs, corrigés le même jour). Frais et glissement du courtier
+    (`trading_costs`, arrondis au centime supérieur, pour une exécution) dans la taille, la position et le cash ;
+    une vente créditée à sa limite ; plafond `max_orders_per_hour` sur l'heure glissante ; derniers cours du livre
+    bornés avec lui (`max_book_age_s`), cours cité par `max_cited_price_age_s` ; heures et âges en temps réel (UTC),
+    changement d'heure compris. Chaque refus de l'adaptateur est journalisé. Une intention n'est envoyée qu'une
+    fois : journal, registre `var/live/sent.jsonl` et relevé du jour du courtier ; risque résiduel (tout `var/`
+    restauré d'avant un envoi et un courtier qui ne montre pas l'ordre) écrit dans l'ADR-075. Tout reste fermé :
+    ces champs sont absents de `live.yaml`, donc tout ordre est refusé ; `cerveau config check` les liste. Reste ta
+    décision : les valeurs de `live.yaml`, puis l'ouverture de la 7e condition avec un client de courtier.
   - ✅ Banc « golden sets passés dans Claude Code » fait le 28/11 (ADR-074, proposé) : `cerveau evals exporter /
     preparer-juge / noter`, skill `evals-claude-code`, sous-agents `repondant-evals` (modèle de la session) et
     `juge-evals` (Sonnet). Le code contrôle ce qui se contrôle (R5, sources, chaque chiffre et date tracés, R1) ;
