@@ -47,7 +47,7 @@ def test_live_is_disabled_with_zero_limits_in_the_repository() -> None:
         "max_orders_per_day": 0,
         "max_orders_per_hour": None,  # absent: the user has not written it (B353)
     }
-    assert (live.trading_costs, live.max_price_age_s) == (None, None)
+    assert (live.trading_costs, live.max_cited_price_age_s) == (None, None)
     assert live.allow.model_dump() == {
         "leverage": False,
         "short_selling": False,
@@ -110,7 +110,7 @@ def test_the_live_gate_lists_what_the_user_has_still_to_write() -> None:
         "live.yaml › capital_reference_eur absent (A_DEFINIR, B353)",
         "live.yaml › timezone absent (A_DEFINIR, B353)",
         "live.yaml › max_book_age_s absent (A_DEFINIR, B353)",
-        "live.yaml › max_price_age_s absent (A_DEFINIR, B353)",
+        "live.yaml › max_cited_price_age_s absent (A_DEFINIR, B353)",
         "live.yaml › trading_costs.fixed_fee_eur absent (A_DEFINIR, B353, R10)",
         "live.yaml › trading_costs.commission_pct absent (A_DEFINIR, B353, R10)",
         "live.yaml › trading_costs.min_commission_eur absent (A_DEFINIR, B353, R10)",
@@ -132,7 +132,7 @@ def test_the_live_gate_names_a_marker_until_it_is_written(config_dir: Path) -> N
         data["capital_reference_eur"] = "A_DEFINIR"
         data["timezone"] = "Europe/Paris"
         data["max_book_age_s"] = "A_DEFINIR"
-        data["max_price_age_s"] = "A_DEFINIR"
+        data["max_cited_price_age_s"] = "A_DEFINIR"
         data["trading_costs"] = dict.fromkeys(LIVE_COST_FIELDS, 0) | {"slippage_bps": "A_DEFINIR"}
 
     edit_yaml(config_dir / "live.yaml", fill)
@@ -140,11 +140,11 @@ def test_the_live_gate_names_a_marker_until_it_is_written(config_dir: Path) -> N
     assert reasons == [
         "live.yaml › capital_reference_eur = A_DEFINIR",
         "live.yaml › max_book_age_s = A_DEFINIR",
-        "live.yaml › max_price_age_s = A_DEFINIR",
+        "live.yaml › max_cited_price_age_s = A_DEFINIR",
         "live.yaml › trading_costs.slippage_bps = A_DEFINIR",
         "live.yaml › limits.max_orders_per_hour = A_DEFINIR",
     ]
-    written = {"capital_reference_eur": 10_000, "max_book_age_s": 60, "max_price_age_s": 60}
+    written = {"capital_reference_eur": 10_000, "max_book_age_s": 60, "max_cited_price_age_s": 60}
 
     def write(data: dict) -> None:
         data.update(written)

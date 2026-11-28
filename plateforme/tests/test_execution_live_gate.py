@@ -61,7 +61,7 @@ LIVE = COMPLETE | {
     "capital_reference_eur": 200_000,
     "timezone": "Europe/Paris",
     "max_book_age_s": 600,
-    "max_price_age_s": 86_400,  # make_intent cites the close of the day before
+    "max_cited_price_age_s": 86_400,  # make_intent cites the close of the day before
     "trading_costs": NO_FEES,
 }
 BOOK = LiveBook.model_validate(book_data())
@@ -394,7 +394,7 @@ def test_a_book_fetched_too_slowly_is_too_old(tmp_path: Path) -> None:
     times = iter([NOW, BOOK.as_of + timedelta(seconds=601)])
     got = gate(project(tmp_path, live=LIVE), clock=lambda: next(times))(make_intent(0))
     reasons = {check.name: check.reason for check in got.checks if not check.ok}
-    assert reasons["max_book_age_s"] == "trop ancien : livre"
+    assert reasons["max_book_age_s"] == "trop ancien : livre, cours de FICT-ACME"
 
 
 # A journal that cannot be written, or read (m2, M4) ----------------------------------------
@@ -722,11 +722,13 @@ def test_an_order_the_book_already_shows_is_not_counted_twice(
     first, second = make_intent(0), make_intent(1)
     granted(approvals, first)
     granted_later(approvals, second)
+    before = LiveBook.model_validate(book_data(cash_eur=Decimal("2500")))
     after = LiveBook.model_validate(
         book_data(cash_eur=Decimal("1500"), known_intents=frozenset({fingerprint(first)}))
     )
     client = Client()
-    live = live_adapter(project(tmp_path, live=LIVE), approvals, client, book=lambda *_: after)
+    seen = iter([before, after])  # the book once the first is sent: the broker shows it
+    live = live_adapter(project(tmp_path, live=LIVE), approvals, client, book=lambda *_: next(seen))
     assert live.submit(first, now=NOW).accepted
     assert live.submit(second, now=NOW).accepted  # the book's cash already counts the first
     assert client.calls == ["submit", "submit"]

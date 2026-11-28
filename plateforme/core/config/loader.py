@@ -330,15 +330,16 @@ class LiveConfig(_StrictLive):
     capital_reference_eur: PositiveFinite | Marker | None = None
     timezone: str | None = None
     max_book_age_s: PositiveFinite | Marker | None = None
-    # B353: the oldest a last price may be, in seconds: each price of the book and the price
-    # the intent cites. A bound of its own, since a price is not read with the account (ADR-075).
-    max_price_age_s: PositiveFinite | Marker | None = None
+    # B353: the oldest the price an intent cites may be, in seconds. A bound of its own: an intent
+    # may be drafted on the previous close, while the book's last prices, which value holdings
+    # and orders, are bounded by ``max_book_age_s`` with the book itself (ADR-075).
+    max_cited_price_age_s: PositiveFinite | Marker | None = None
     # B353, R10: the broker's fees and the slippage, in the leverage, order and position checks.
     # The whole block may still be a marker: the file loads, and the gate refuses.
     trading_costs: LiveTradingCosts | Marker | None = None
 
 
-LIVE_GATE_FIELDS = ("capital_reference_eur", "timezone", "max_book_age_s", "max_price_age_s")
+LIVE_GATE_FIELDS = ("capital_reference_eur", "timezone", "max_book_age_s", "max_cited_price_age_s")
 
 
 # --- budgets / compliance / data sources / evals / risk --------------------------------------
@@ -1215,7 +1216,7 @@ FEATURES: dict[str, Feature] = {
             "live:capital_reference_eur",
             "live:timezone",
             "live:max_book_age_s",
-            "live:max_price_age_s",
+            "live:max_cited_price_age_s",
             "live:trading_costs",
             "live:limits",
             "live:allow",

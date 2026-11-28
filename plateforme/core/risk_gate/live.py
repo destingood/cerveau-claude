@@ -13,9 +13,11 @@ fails closed (R7): a value absent, still ``A_DEFINIR`` or ``A_VERIFIER``, of the
 finite, zero or negative, or a percentage above 100 refuses; so do an instrument off the
 whitelist or missing from the book, a permission of ``allow`` switched on (the gate models no
 leverage, short sale or derivative), a book or an intent from another day in the configured
-time zone, a book or a rate older than ``max_book_age_s``, a last price (of the book, or cited
-by the intent) older than ``max_price_age_s``, a datum published after the decision (R10), a
-fee of ``trading_costs`` unknown, and any error.
+time zone, a book, a rate or a last price of the book older than ``max_book_age_s``, a price
+cited by the intent older than ``max_cited_price_age_s``, a datum published after the decision
+(R10), an intent the broker already shows, a fee of ``trading_costs`` unknown, and any error.
+Every instant is compared, and every duration measured, in UTC: a clock in a zone that changes
+its offset (summer time) neither opens a gap in the rolling hour nor shortens an age.
 
 Nothing is taken as given: the intent must be an exact ``OrderIntent`` and is validated again
 (an instance built without validation, or a subclass, is refused), the book and each of its
@@ -28,16 +30,17 @@ A check that reads the book records no figure of it: its value is ``MASKED`` and
 the one ``live.yaml`` sets, so that the journal never holds the account's cash, holdings, P&L or
 exposure (ADR-071). Percentages (1 means 1 %) are of ``capital_reference_eur``; amounts are in
 euros, at the higher of the limit price and the last price, in exact decimals. An order costs
-its amount plus the most its fees and slippage can be (``trading_costs``, R10): the order size,
-the position and the cash are checked on that cost.
+its amount plus the most its fees and slippage can be (``trading_costs``, R10), each part
+rounded up to the cent, for one execution: the order size, the position and the cash are
+checked on that cost. A sale is credited at its limit price, the least it may fetch.
 """
 
 from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
-from decimal import Decimal, localcontext
+from datetime import UTC, date, datetime, timedelta
+from decimal import ROUND_CEILING, Decimal, localcontext
 from typing import Annotated, Literal, get_args
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -69,6 +72,7 @@ NO_JOURNAL = "ordres acceptés du jour inconnus : journal des décisions live il
 MASKED = "masqué (livre)"  # what a check that reads the book records in place of its figure
 HOUR = timedelta(hours=1)  # the window of ``max_orders_per_hour``, rolling, bounds included
 NO_COSTS = "trading_costs absent de live.yaml (A_DEFINIR) : frais du courtier inconnus (R10)"
+CENT = Decimal("0.01")
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
@@ -145,8 +149,9 @@ class LiveBook(_Frozen):
 
     @model_validator(mode="after")
     def _point_in_time(self) -> LiveBook:
-        late = sorted(s for s, facts in self.instruments.items() if facts.priced_at > self.as_of)
-        late += sorted(f"taux {c}" for c, rate in self.fx.items() if rate.as_of > self.as_of)
+        as_of = _utc(self.as_of)
+        late = sorted(s for s, facts in self.instruments.items() if _utc(facts.priced_at) > as_of)
+        late += sorted(f"taux {c}" for c, rate in self.fx.items() if _utc(rate.as_of) > as_of)
         if late:
             raise ValueError(f"lu après le livre (R10) : {', '.join(late)}")
         if "EUR" in self.fx:
@@ -194,12 +199,26 @@ class _Costs:
     conversion_bps: Decimal
 
     def fee(self, gross: Decimal, currency: str) -> Decimal:
-        """The most the fees and the slippage of an order of ``gross`` euros can be (R10)."""
-        fee = self.fixed_eur + max(gross * self.commission_pct / 100, self.minimum_eur)
-        fee += gross * self.slippage_bps / 10_000
+        """The most the fees and the slippage of an order of ``gross`` euros can be, for one
+        execution (R10): each part rounded up to the cent, as a broker never charges less."""
+        parts = [
+            self.fixed_eur,
+            max(gross * self.commission_pct / 100, self.minimum_eur),
+            gross * self.slippage_bps / 10_000,
+        ]
         if currency != "EUR":
-            fee += gross * self.conversion_bps / 10_000
-        return fee
+            parts.append(gross * self.conversion_bps / 10_000)
+        return sum((_cent_up(part) for part in parts), Decimal(0))
+
+
+def _cent_up(amount: Decimal) -> Decimal:
+    return amount.quantize(CENT, rounding=ROUND_CEILING)
+
+
+def _utc(moment: datetime) -> datetime:
+    """An aware instant in UTC: Python compares and subtracts two datetimes of the same zone
+    in wall time, which a change of offset (summer time) makes wrong."""
+    return moment.astimezone(UTC)
 
 
 @dataclass(frozen=True)
@@ -324,10 +343,12 @@ def _book(inputs: _Inputs) -> LiveBook:
 
 
 def _now(inputs: _Inputs) -> datetime:
+    """The decision time in UTC: every instant is compared with it, every age measured from it,
+    in real time, whatever zone the clock gives (m2)."""
     now = inputs.now
     if now.tzinfo is None or now.utcoffset() is None:
         raise _Unknown("heure de décision sans fuseau horaire")
-    return now
+    return _utc(now)
 
 
 def _facts(inputs: _Inputs, symbol: str) -> LiveInstrument:
@@ -362,8 +383,9 @@ def _accepted(
 ) -> list[JournaledOrder]:
     """The orders accepted from ``since`` on, or during the day of ``now`` in ``zone``, that the
     book does not show yet: each counted once, in the order of their fingerprints; this very
-    intent is not one of them. One journaled after ``now`` counts too: only a clock set back
-    can write it, and an order it accepted is no less sent (the conservative side)."""
+    intent is not one of them. One journaled after ``now`` counts too, whatever its day: only a
+    clock set back can write it, and an order it accepted is no less sent (the conservative
+    side)."""
     if inputs.journaled is None:
         raise _Unknown(NO_JOURNAL)
     now, book = _now(inputs), _book(inputs)
@@ -374,7 +396,11 @@ def _accepted(
         if order.intent_sha256 not in book.known_intents
         and order.intent_sha256 != own
         and (since is None or order.decided_at >= since)
-        and (zone is None or local_date(order.decided_at, zone) == local_date(now, zone))
+        and (
+            zone is None
+            or order.decided_at > now
+            or local_date(order.decided_at, zone) == local_date(now, zone)
+        )
     }
     return [found[key] for key in sorted(found)]
 
@@ -454,27 +480,40 @@ def _too_old(now: datetime, moments: dict[str, datetime], limit: Decimal) -> lis
 
 
 def _book_age(inputs: _Inputs) -> _Verdict:
-    """The book and each of its rates read at most ``max_book_age_s`` before the decision."""
+    """The book, each of its rates and each of its last prices read at most ``max_book_age_s``
+    before the decision: the gate values holdings and orders at these prices, so they are as
+    fresh as the account reading itself (M1); an instrument without a recent price refuses."""
     limit = _number(_read(inputs.live, "max_book_age_s"), "max_book_age_s")
     now, book = _now(inputs), _book(inputs)
-    moments = {"livre": book.as_of, **{f"taux {c}": r.as_of for c, r in sorted(book.fx.items())}}
-    old = _too_old(now, moments, limit)
-    reason = f"trop ancien : {', '.join(old)}" if old else "livre et taux assez récents"
-    return _Verdict(not old, MASKED, f"{_num(limit)} s", reason)
-
-
-def _price_age(inputs: _Inputs) -> _Verdict:
-    """Every last price of the book, and the price the intent cites, read at most
-    ``max_price_age_s`` before the decision: a price too old values the order wrongly."""
-    limit = _number(_read(inputs.live, "max_price_age_s"), "max_price_age_s")
-    now, book = _now(inputs), _book(inputs)
     moments = {
-        "cours cité": inputs.intent.price_source.as_of,
+        "livre": book.as_of,
+        **{f"taux {c}": r.as_of for c, r in sorted(book.fx.items())},
         **{f"cours de {s}": facts.priced_at for s, facts in sorted(book.instruments.items())},
     }
     old = _too_old(now, moments, limit)
-    reason = f"trop ancien : {', '.join(old)}" if old else "cours assez récents"
+    reason = f"trop ancien : {', '.join(old)}" if old else "livre, taux et cours assez récents"
     return _Verdict(not old, MASKED, f"{_num(limit)} s", reason)
+
+
+def _cited_price_age(inputs: _Inputs) -> _Verdict:
+    """The price the intent cites read at most ``max_cited_price_age_s`` before the decision: an
+    intent drafted on an old price is refused. It values nothing: the book's prices do."""
+    name = "max_cited_price_age_s"
+    limit = _number(_read(inputs.live, name), name)
+    old = _too_old(_now(inputs), {"cours cité": inputs.intent.price_source.as_of}, limit)
+    reason = "cours cité trop ancien" if old else "cours cité assez récent"
+    return _Verdict(
+        not old, inputs.intent.price_source.as_of.isoformat(), f"{_num(limit)} s", reason
+    )
+
+
+def _known(inputs: _Inputs) -> _Verdict:
+    """An intent the broker already shows among the day's orders is never sent again: the
+    broker's own record, whatever the local journal says (m4). An intent goes out only on the
+    day it was drafted (``day``), so the day's orders cover every earlier sending of it."""
+    sent = fingerprint(inputs.intent) in _book(inputs).known_intents
+    reason = "déjà chez le courtier : jamais deux fois" if sent else "inconnue du courtier"
+    return _Verdict(not sent, MASKED, "unique", reason)
 
 
 def _whitelist(inputs: _Inputs) -> _Verdict:
@@ -622,7 +661,10 @@ def _leverage(inputs: _Inputs) -> _Verdict:
     """An order must be paid from the cash left after the open orders, fees included (R10):
     anything more borrows. The open buys commit their cost, the open sales their fees (what they
     bring in is not counted before it comes); a buy needs its cost, a sale the part of its fees
-    that what it brings in does not cover."""
+    that what it brings in does not cover. A sale may fill at its limit, so it brings in its
+    limit price at least, while its fees are bounded at the higher of its limit and the last
+    price: the worst case of each (m1). An open buy committing more than the cash refuses even a
+    sale without fees (m8): the account would already be borrowing."""
     intent, costs = inputs.intent, _costs(inputs)
     committed = _committed(inputs, _open(inputs, "BUY"))
     for order in _open(inputs, "SELL"):
@@ -630,8 +672,10 @@ def _leverage(inputs: _Inputs) -> _Verdict:
     if intent.side == "BUY":
         need = _order_cost(inputs)
     else:
-        gross = _gross(inputs)
-        need = max(costs.fee(gross, intent.instrument.currency) - gross, Decimal(0))
+        currency = intent.instrument.currency
+        fee = costs.fee(_gross(inputs), currency)
+        brings = intent.quantity * intent.limit_price * _rate(inputs, currency)
+        need = max(fee - brings, Decimal(0))
     ok = committed + need <= _book(inputs).cash_eur
     reason = (
         "payé par le cash disponible, frais compris"
@@ -646,9 +690,10 @@ CHECKS = (
     ("point_in_time", _point_in_time),
     ("day", _day),
     ("max_book_age_s", _book_age),
-    ("max_price_age_s", _price_age),
+    ("max_cited_price_age_s", _cited_price_age),
     ("instruments_whitelist", _whitelist),
     ("instrument", _instrument),
+    ("idempotence", _known),
     ("derivatives", _derivatives),
     ("allow", _allow),
     ("max_order_pct", _order_size),

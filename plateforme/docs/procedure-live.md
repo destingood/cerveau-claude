@@ -16,7 +16,7 @@ courtier (R3, §8.6).
 | `config/live.yaml` | `enabled: false`, limites à 0, liste blanche vide | condition 1 fausse : tout envoi est refusé |
 | Signature N3 | aucune dans `governance/approvals/` | conditions 3 et 4 fausses |
 | ACL | non posée sur ce poste (B173) | condition 2 fausse |
-| Porte live | écrite le 28/11/2026 (B353, ADR-075), devant les sept conditions ; sans source de livre, sans `capital_reference_eur`, `timezone`, `max_book_age_s`, `max_price_age_s`, `trading_costs` ni `limits.max_orders_per_hour` dans `live.yaml` | la Porte refuse tout ordre ; condition 7 toujours fausse |
+| Porte live | écrite le 28/11/2026 (B353, ADR-075), devant les sept conditions ; sans source de livre, sans `capital_reference_eur`, `timezone`, `max_book_age_s`, `max_cited_price_age_s`, `trading_costs` ni `limits.max_orders_per_hour` dans `live.yaml` | la Porte refuse tout ordre ; condition 7 toujours fausse |
 | Rotation des clés | `keys.rotation_days: A_DEFINIR` (`config/risk.yaml`) | prérequis 7 non rempli |
 
 Ce document fixe ce qui devra être vrai et l'ordre des gestes. Le client de courtier et la boucle
@@ -96,8 +96,8 @@ toi-même :
 |---|---|
 | `capital_reference_eur` | capital dont les limites en % sont des pourcentages |
 | `timezone` | nom IANA (par exemple celui de ta place de cotation) qui borne la journée |
-| `max_book_age_s` | âge maximal, en secondes, du livre et de ses taux de change au moment de décider |
-| `max_price_age_s` | âge maximal, en secondes, de chaque dernier cours du livre et du cours que cite l'intention ; une intention rédigée sur la clôture de la veille cite un cours de plusieurs heures |
+| `max_book_age_s` | âge maximal, en secondes, du livre, de ses taux de change et de chacun de ses derniers cours au moment de décider (ces cours valorisent détentions et ordres : un instrument sans cours récent, avant sa première cotation du jour par exemple, est refusé) |
+| `max_cited_price_age_s` | âge maximal, en secondes, du cours que cite l'intention ; une intention rédigée sur la clôture de la veille cite un cours de plusieurs heures (il ne valorise rien : les cours du livre le font) |
 | `limits.max_orders_per_hour` | ordres au plus sur une heure glissante (entier > 0) |
 | `trading_costs.fixed_fee_eur` | forfait en euros par ordre, en sus de la commission (0 si ton courtier n'en prend pas) |
 | `trading_costs.commission_pct` | commission en % du montant (0.1 pour 0,1 %) |
@@ -109,18 +109,32 @@ Absents ou à `A_DEFINIR`, tout est refusé ; `cerveau config check` les liste s
 `live_trading.risk_gate`. Un frais peut valoir 0 ; il ne peut être négatif, ni la commission
 dépasser 100 %, ni un `*_bps` 10 000. `live.yaml` se lit sans coercition : `true`/`false` en
 booléens, nombres sans guillemets. Un ordre coûte son montant plus le plus que ses frais et son
-glissement peuvent valoir : c'est ce coût que la Porte compare à la taille d'ordre, à la position et
-au cash. Un drapeau de `allow` à `true` refuse aussi tout : la Porte ne modélise ni levier, ni vente
-à découvert, ni dérivés. Un seul envoi à la fois (verrou `var/live/gate.lock`), et un ordre accepté
-que le livre ne montre pas encore compte dans le cash, la position, les ordres du jour et ceux de
-l'heure.
+glissement peuvent valoir, chaque part arrondie au centime supérieur : c'est ce coût que la Porte
+compare à la taille d'ordre, à la position et au cash. Une vente est créditée à sa limite, le moins
+qu'elle puisse rapporter. Des achats ouverts qui engagent plus que le cash refusent même une vente
+sans frais : le compte emprunterait déjà.
 
-Après la Porte, chaque refus (une condition fausse, une approbation disparue ou non consommée, un
-ordre déjà envoyé) laisse une entrée `POLICY` au journal : la condition, un code, l'empreinte de
-l'intention, rien du compte. Une intention n'est envoyée qu'une fois : une entrée `envoi` est
-écrite au journal avant l'appel au courtier et sa réponse après ; si le service s'arrête entre les
-deux, la relance est refusée et c'est le relevé du courtier qui dit si l'ordre est parti (à vérifier
-avant toute nouvelle intention).
+**Frais pour une exécution.** Les frais de `trading_costs` s'entendent pour un ordre exécuté en une
+fois. Relis la grille de ton courtier (`A_VERIFIER`) : s'il facture le forfait ou le minimum à
+chaque exécution partielle, porte dans `fixed_fee_eur` et `min_commission_eur` la somme sur le
+nombre d'exécutions que tu acceptes pour un ordre, ou n'ouvre pas le live.
+
+Un drapeau de `allow` à `true` refuse aussi tout : la Porte ne modélise ni levier, ni vente à
+découvert, ni dérivés. Un seul envoi à la fois (verrou `var/live/gate.lock`), et un ordre accepté que
+le livre ne montre pas encore compte dans le cash, la position, les ordres du jour et ceux de
+l'heure, même daté après la décision (horloge reculée). Les heures et les âges se comptent en
+temps réel (UTC), changement d'heure compris.
+
+Chaque refus de l'adaptateur (intention invalide, verrou indisponible, condition fausse,
+approbation disparue ou non consommée, ordre déjà envoyé, envoi impossible à enregistrer) laisse
+une entrée `POLICY` au journal : la condition ou l'étape, un code, l'empreinte de l'intention, rien
+du compte. Une intention n'est envoyée qu'une fois : elle est inscrite au registre des envois
+`var/live/sent.jsonl` puis au journal avant l'appel au courtier, sa réponse ensuite ; la Porte
+refuse aussi une intention que le courtier montre déjà parmi les ordres du jour. Si le service
+s'arrête entre l'envoi et la réponse, la relance est refusée et c'est le relevé du courtier qui dit
+si l'ordre est parti (à vérifier avant toute nouvelle intention). Ne supprime ni ne remplace le
+registre ou le journal : remettre tout `var/` d'une sauvegarde antérieure à un envoi effacerait
+deux des trois relevés (risque résiduel, ADR-075).
 
 L'annulation et la lecture restent permises sans condition : elles ne vont que dans le sens sûr.
 

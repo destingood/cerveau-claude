@@ -39,7 +39,9 @@ timeout shorter than the kill switch's target, which must be known, and raises
 from __future__ import annotations
 
 import contextlib
+import json
 import math
+import os
 import threading
 from collections.abc import Callable, Mapping
 from datetime import datetime
@@ -71,6 +73,8 @@ from core.risk_gate.live import (
 LIVE_FILE = Path("config") / "live.yaml"
 # Held from the gate to the broker's answer, across processes (M4): never under var/audit.
 LIVE_LOCK = Path("var") / "live" / "gate.lock"
+# Every intent sent to the broker, append-only, apart from the audit journal (m4).
+LIVE_SENT = Path("var") / "live" / "sent.jsonl"
 LIVE_REQUEST = "live-"  # the prefix of the gate's request ids in the journal
 GUARD_REQUEST = "live-garde-"  # a refusal after the gate, journaled by the actor ``policy``
 SUBMIT_ACTOR = "orchestrator"  # who journals a real order's sending and its answer
@@ -361,6 +365,33 @@ def journaled_orders(payloads: list[Any]) -> tuple[JournaledOrder, ...]:
     return tuple(orders)
 
 
+def read_sent(path: Path) -> frozenset[str]:
+    """The fingerprints and ``intent_id`` of every intent sent to the broker, from the send
+    register (m4); absent, it is empty: the audit journal is read as well. A line that cannot
+    be read raises, and the sending is refused: a record that cannot be read rules nothing out."""
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        return frozenset()
+    found: set[str] = set()
+    for line in data.splitlines():
+        entry = json.loads(line)
+        found |= {str(entry["intent_sha256"]), str(entry["intent_id"])}
+    return frozenset(found)
+
+
+def append_sent(path: Path, own: str, named: str, now: datetime) -> None:
+    """One line of the send register, written and synced before the broker is called."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    line = json.dumps({"intent_sha256": own, "intent_id": named, "at": now.isoformat()})
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    try:
+        os.write(fd, line.encode() + b"\n")
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def _order(intent: OrderIntent) -> dict[str, str | int]:
     """The order as the journal keeps it: the intent's own data, so that the next decision of
     the day counts it until the book shows it (M4); nothing of the account."""
@@ -533,12 +564,15 @@ class LiveAdapter:
     conditions that failed and their reason codes, the intent's fingerprint, nothing of the
     account (ADR-071); a journal that refuses it does not change the refusal. The gate's
     ``ACCEPTE`` of such an intent stays counted among the orders of the day and of the hour:
-    the conservative side. An intent is sent once (B353): under the lock, the journal is read
-    for an earlier sending of its fingerprint or of its ``intent_id`` (the client order id the
-    broker deduplicates on, ADR-032), and an entry ``envoi`` is written before the call, its
-    answer after; an earlier one, an unreadable journal or an entry that cannot be written
-    refuses (:class:`LiveNotSent`). A crash between the two entries leaves the ``envoi``:
-    the retry is refused, the broker's own record decides what was sent."""
+    the conservative side. An intent is sent once (B353): under the lock, the journal and the
+    send register ``var/live/sent.jsonl`` are read for an earlier sending of its fingerprint or
+    of its ``intent_id`` (the client order id the broker deduplicates on, ADR-032), then the
+    register and an entry ``envoi`` are written before the call, its answer after; an earlier
+    one in either, a record that cannot be read or an entry that cannot be written refuses
+    (:class:`LiveNotSent`), and the gate refuses an intent the broker already shows. A crash
+    between the two entries leaves the ``envoi``: the retry is refused, the broker's own record
+    decides what was sent. An object that is no valid intent, and a lock that cannot be taken,
+    are refused and journaled too (m5)."""
 
     def __init__(
         self,
@@ -571,6 +605,7 @@ class LiveAdapter:
         )
         self._journal = journal
         self._lock = root / LIVE_LOCK
+        self._sent_path = root / LIVE_SENT
         self._timeout_s = call_timeout_s
         self._clock = clock
 
@@ -579,8 +614,17 @@ class LiveAdapter:
         try:
             checked = live_intent(intent)
         except Exception as exc:  # never this object: a copy validated from its content
-            raise LiveGateRefused((f"intention invalide ({type(exc).__name__})",)) from exc
-        with _exclusive_lock(self._lock):
+            refused = LiveGateRefused((f"intention invalide ({type(exc).__name__})",))
+            refused.__cause__ = exc
+            self._refuse(None, self._clock(), (("schema", "intention_invalide"),), refused)
+        with contextlib.ExitStack() as held:
+            try:
+                held.enter_context(_exclusive_lock(self._lock))
+            except Exception as exc:  # no lock, no judgement on a shared book (M4, R7)
+                reason = f"verrou des envois live indisponible ({type(exc).__name__})"
+                refused = LiveNotSent(reason)
+                refused.__cause__ = exc
+                self._refuse(checked, self._clock(), (("verrou", "indisponible"),), refused)
             return self._submit(checked)
 
     def _submit(self, intent: OrderIntent) -> BrokerAck:
@@ -618,19 +662,21 @@ class LiveAdapter:
 
     def _refuse(
         self,
-        intent: OrderIntent,
+        intent: OrderIntent | None,
         now: datetime,
         codes: tuple[tuple[str, str], ...],
         refused: LiveDisabled,
     ) -> NoReturn:
-        """Journal a refusal after the gate, then raise ``refused``, journaled or not (R11):
-        each condition, or step, that refused and its reason code, the intent's fingerprint;
-        no reason text, no figure of the account, no broker (ADR-071)."""
+        """Journal a refusal of the adapter, then raise ``refused``, journaled or not (R11):
+        each condition, or step, that refused and its reason code, the intent's fingerprint
+        (None for an object that is no valid intent); no reason text, no figure of the
+        account, no broker (ADR-071)."""
+        named = None if intent is None else str(intent.intent_id)
         payload = {
             "environment": "live",
             "decided_at": now.isoformat(),
-            "intent_id": str(intent.intent_id),
-            "intent_sha256": fingerprint(intent),
+            "intent_id": named,
+            "intent_sha256": None if intent is None else fingerprint(intent),
             "result": "REFUSE",
             "refusals": [{"name": str(name), "code": code} for name, code in codes],
         }
@@ -638,7 +684,7 @@ class LiveAdapter:
             self._journal.append(
                 actor="policy",
                 event="POLICY",
-                request_id=f"{GUARD_REQUEST}{intent.intent_id}",
+                request_id=f"{GUARD_REQUEST}{named or 'intention-invalide'}",
                 payload=payload,
                 now=now,
             )
@@ -647,10 +693,16 @@ class LiveAdapter:
         raise refused
 
     def _send_once(self, intent: OrderIntent, now: datetime) -> None:
-        """Refuse an intent already sent to the broker, then journal that it is being sent,
-        before the call (B353): under the lock, nothing else can send it in between. An
-        unreadable journal, or one that refuses the entry, refuses: a second order could
-        not be ruled out, or the first would leave no trace."""
+        """Refuse an intent already sent to the broker, then record that it is being sent,
+        before the call (B353): under the lock, nothing else can send it in between.
+
+        Two records are read and written: the audit journal (``ORDER_STATE`` of
+        ``orchestrator``) and the send register ``var/live/sent.jsonl``, append-only, kept
+        apart from ``var/audit`` (m4). A sending found in either refuses, so a journal moved,
+        truncated or replaced, or a register lost, alone hides nothing; the broker's own
+        record of the day (``known_intents``) is checked by the gate in front. Either record
+        unreadable, or either entry impossible to write, refuses: a second order could not be
+        ruled out, or the first would leave no trace."""
         own, named = fingerprint(intent), str(intent.intent_id)
         try:
             sent = self._journal.payloads(
@@ -660,9 +712,20 @@ class LiveAdapter:
         except Exception as exc:
             reason = f"envois au courtier illisibles ({type(exc).__name__}) : doublon possible"
             self._refuse(intent, now, (("idempotence", "journal_illisible"),), LiveNotSent(reason))
-        if again:
+        try:
+            registered = read_sent(self._sent_path)
+        except Exception as exc:
+            reason = f"registre des envois illisible ({type(exc).__name__}) : doublon possible"
+            self._refuse(intent, now, (("idempotence", "registre_illisible"),), LiveNotSent(reason))
+        if again or own in registered or named in registered:
             reason = "intention déjà envoyée au courtier : jamais deux fois (idempotence)"
             self._refuse(intent, now, (("idempotence", "deja_envoyee"),), LiveNotSent(reason))
+        try:
+            append_sent(self._sent_path, own, named, now)
+        except Exception as exc:
+            reason = f"envoi non enregistré ({type(exc).__name__}) : aucun ordre sans trace"
+            code = (("idempotence", "registre_non_ecrit"),)
+            self._refuse(intent, now, code, LiveNotSent(reason))
         try:
             self._journal.append(
                 actor=SUBMIT_ACTOR,
@@ -673,7 +736,8 @@ class LiveAdapter:
             )
         except Exception as exc:
             reason = f"envoi non journalisé ({type(exc).__name__}) : aucun ordre sans trace (R11)"
-            raise LiveNotSent(reason) from exc
+            code = (("idempotence", "envoi_non_journalise"),)
+            self._refuse(intent, now, code, LiveNotSent(reason))
 
     def _sent(self, intent: OrderIntent, fields: dict[str, Any]) -> dict[str, Any]:
         return {

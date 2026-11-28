@@ -321,7 +321,7 @@ def test_another_content_under_the_same_client_order_id_is_refused(
     journal, client = MemoryJournal(), Client()
     root = project(tmp_path, live=LIVE)
     shown = LiveBook.model_validate(book_data(known_intents=frozenset({fingerprint(intent)})))
-    adapter(root, approvals, client, journal, book=lambda *_: shown).submit(intent, now=NOW)
+    adapter(root, approvals, client, journal).submit(intent, now=NOW)
     granted(restored, other)
     with pytest.raises(LiveNotSent):
         adapter(root, restored, client, journal, book=lambda *_: shown).submit(other, now=NOW)
@@ -384,11 +384,13 @@ def test_a_sending_that_cannot_be_journaled_is_not_made(
     intent = make_intent(0)
     granted(approvals, intent)
     client = Client()
-    live = adapter(project(tmp_path, live=LIVE), approvals, client, FailsOn(SUBMIT_ACTOR))
-    with pytest.raises(LiveNotSent, match=r"envoi non journalisé \(OSError\)") as caught:
+    journal = FailsOn(SUBMIT_ACTOR)
+    live = adapter(project(tmp_path, live=LIVE), approvals, client, journal)
+    with pytest.raises(LiveNotSent, match=r"envoi non journalisé \(OSError\)"):
         live.submit(intent, now=NOW)
-    assert isinstance(caught.value.__cause__, OSError)
     assert client.calls == []
+    entry = guard_entries(journal)[-1]  # m5: the refusal itself is journaled
+    assert entry["payload"]["refusals"] == [{"name": "idempotence", "code": "envoi_non_journalise"}]
 
 
 def test_an_answer_that_cannot_be_journaled_leaves_the_sending_known(
@@ -459,7 +461,10 @@ def test_the_sendings_of_other_intents_do_not_block(
     journal, client = MemoryJournal(), Client()
     # The book shows the first order once sent: the day's count stays within the limit.
     shown = LiveBook.model_validate(book_data(known_intents=frozenset({fingerprint(first)})))
-    live = adapter(project(tmp_path, live=LIVE), approvals, client, journal, book=lambda *_: shown)
+    seen = iter([LiveBook.model_validate(book_data()), shown])
+    live = adapter(
+        project(tmp_path, live=LIVE), approvals, client, journal, book=lambda *_: next(seen)
+    )
     assert live.submit(first, now=NOW).accepted
     assert live.submit(second, now=NOW).accepted
     assert client.calls == ["submit", "submit"]
