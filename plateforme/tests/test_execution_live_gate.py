@@ -44,7 +44,7 @@ from core.policy.engine import KILL_SWITCH_FILE
 from core.risk_gate.gate import RiskGateResult
 from core.risk_gate.live import NO_BOOK, NO_JOURNAL, LiveBook, fingerprint
 from tests.execution_cases import MemoryJournal, make_intent
-from tests.risk_gate.test_live_gate import book_data
+from tests.risk_gate.test_live_gate import NO_FEES, book_data
 from tests.test_execution_live import (
     COMPLETE,
     KEY,
@@ -61,6 +61,8 @@ LIVE = COMPLETE | {
     "capital_reference_eur": 200_000,
     "timezone": "Europe/Paris",
     "max_book_age_s": 600,
+    "max_price_age_s": 86_400,  # make_intent cites the close of the day before
+    "trading_costs": NO_FEES,
 }
 BOOK = LiveBook.model_validate(book_data())
 LATER = datetime(2026, 10, 21, 12, 1, 5, tzinfo=UTC)  # a code step after granted's
@@ -709,7 +711,7 @@ def test_two_orders_judged_on_the_same_book_cannot_spend_the_same_cash(
     # One order in the book, the first accepted, this one: 3 > 2 a day, and the cash is spent.
     assert caught.value.reasons == (
         "max_orders_per_day : trop d'ordres aujourd'hui",
-        "leverage : achat au-delà du cash : ce serait du levier",
+        "leverage : au-delà du cash, frais compris : ce serait du levier",
     )
     assert client.calls == ["submit"]
 

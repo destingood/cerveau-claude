@@ -45,13 +45,13 @@ from collections.abc import Callable, Mapping
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Protocol, TypeVar
+from typing import Any, NoReturn, Protocol, TypeVar
 from uuid import UUID
 
 from core.approvals.store import ApprovalError, ApprovalState, ApprovalStore
 from core.audit.chain import _exclusive_lock
 from core.config.loader import LEVELS, MARKERS, Config, ConfigError, LiveConfig, load_config
-from core.execution.broker import AccountStatement, BrokerAck, BrokerOrder, FillBatch
+from core.execution.broker import AccountStatement, AckCode, BrokerAck, BrokerOrder, FillBatch
 from core.execution.intent import OrderIntent
 from core.execution.ownership import protected
 from core.governance.signatures import SIGNATURES_DIR, effective_autonomy, read_signatures
@@ -72,6 +72,10 @@ LIVE_FILE = Path("config") / "live.yaml"
 # Held from the gate to the broker's answer, across processes (M4): never under var/audit.
 LIVE_LOCK = Path("var") / "live" / "gate.lock"
 LIVE_REQUEST = "live-"  # the prefix of the gate's request ids in the journal
+GUARD_REQUEST = "live-garde-"  # a refusal after the gate, journaled by the actor ``policy``
+SUBMIT_ACTOR = "orchestrator"  # who journals a real order's sending and its answer
+SUBMIT_REQUEST = "live-envoi-"  # their request ids: ``ORDER_STATE`` entries
+NOT_EVALUATED = "condition non évaluée"
 LIVE_DOMAIN = "finance"
 LIVE_FROM = "N3"  # the lowest level that may reach a real broker (ADR-036)
 _T = TypeVar("_T")
@@ -120,6 +124,16 @@ class LiveGateRefused(LiveDisabled):
         self.reasons = reasons
 
 
+class LiveNotSent(LiveDisabled):
+    """A submission refused after the gate and the conditions, before the broker: the intent
+    was already sent, or its sending could not be journaled or ruled out (B353)."""
+
+    def __init__(self, reason: str) -> None:
+        Exception.__init__(self, f"live refusé, aucun appel au courtier ({reason})")
+        self.failures = ()
+        self.reasons = (reason,)
+
+
 class BrokerClient(Protocol):
     """A real broker's client: the surface of ``BrokerAdapter``, without any guard (D8)."""
 
@@ -136,15 +150,27 @@ class BrokerClient(Protocol):
     def fills_since(self, cursor: int) -> FillBatch: ...
 
 
+def _above_zero(value: object) -> bool:
+    """A finite number above 0: an absent limit (None), a marker or NaN is not one."""
+    return (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value > 0
+    )
+
+
 def live_incomplete(live: LiveConfig) -> str | None:
     """Why ``live.yaml`` does not allow a real order, or None (condition 1)."""
     if not live.enabled:
         return "enabled = false (R3)"
     if not live.broker.strip() or live.broker in MARKERS:
         return f"broker non défini ({live.broker.strip() or 'vide'})"
-    zero = sorted(name for name, value in live.limits.model_dump().items() if value <= 0)
+    zero = sorted(
+        name for name, value in live.limits.model_dump().items() if not _above_zero(value)
+    )
     if zero:
-        return f"limites à 0 : {', '.join(zero)}"
+        return f"limites à 0 ou absentes : {', '.join(zero)}"
     if not live.instruments_whitelist:
         return "liste blanche vide"
     return None
@@ -248,6 +274,31 @@ class ActivationCheck:
         if request.intent_sha256 != fingerprint(intent):
             return "approbation accordée pour un autre contenu de l'intention"
         return None
+
+
+def _code(reason: str) -> str:
+    """The reason code journaled for a failed condition: its text may name what the journal
+    must not hold (a path, an approval's detail), so only its kind is kept (ADR-071)."""
+    if reason == NOT_EVALUATED:
+        return "non_evaluee"
+    if reason.startswith("conditions illisibles"):
+        return "illisible"
+    return "fausse"
+
+
+def _answer(ack: object) -> dict[str, Any]:
+    """The broker's answer as the journal keeps it: our closed vocabulary only, never its text
+    (B197); a code outside it reads ``inconnu``, a flag that is not ``True`` reads false."""
+    try:
+        code = AckCode(getattr(ack, "code", None)).value
+    except (ValueError, TypeError):
+        code = AckCode.INCONNU.value
+    return {
+        "step": "reponse",
+        "accepted": getattr(ack, "accepted", None) is True,
+        "code": code,
+        "duplicate": getattr(ack, "duplicate", None) is True,
+    }
 
 
 def no_live_book(intent: OrderIntent, now: datetime) -> LiveBook | None:
@@ -476,7 +527,18 @@ class LiveAdapter:
     that copy (an instance built without validation, or a subclass, is refused, M3); judges the
     gate, the conditions and the approval's expiry on ``clock``, never on the caller's ``now``
     (B230); and lets the conditions be read only on an ``ACCEPTE`` of the gate for this very
-    intent, at its very quantity, fingerprinted by :func:`fingerprint`."""
+    intent, at its very quantity, fingerprinted by :func:`fingerprint`.
+
+    After the gate, each refusal leaves one ``POLICY`` entry of the actor ``policy``: the
+    conditions that failed and their reason codes, the intent's fingerprint, nothing of the
+    account (ADR-071); a journal that refuses it does not change the refusal. The gate's
+    ``ACCEPTE`` of such an intent stays counted among the orders of the day and of the hour:
+    the conservative side. An intent is sent once (B353): under the lock, the journal is read
+    for an earlier sending of its fingerprint or of its ``intent_id`` (the client order id the
+    broker deduplicates on, ADR-032), and an entry ``envoi`` is written before the call, its
+    answer after; an earlier one, an unreadable journal or an entry that cannot be written
+    refuses (:class:`LiveNotSent`). A crash between the two entries leaves the ``envoi``:
+    the retry is refused, the broker's own record decides what was sent."""
 
     def __init__(
         self,
@@ -507,6 +569,7 @@ class LiveAdapter:
         self._gate = LiveRiskGate(
             root, journal, book_timeout_s=call_timeout_s, book=book, clock=clock
         )
+        self._journal = journal
         self._lock = root / LIVE_LOCK
         self._timeout_s = call_timeout_s
         self._clock = clock
@@ -523,19 +586,114 @@ class LiveAdapter:
     def _submit(self, intent: OrderIntent) -> BrokerAck:
         self._pass_gate(intent)
         now = self._clock()
-        verdict = self._check(intent, now)
-        reasons = {c: verdict.get(c, "condition non évaluée") for c in Condition}
+        try:
+            verdict = self._check(intent, now)
+            reasons = {c: verdict.get(c, NOT_EVALUATED) for c in Condition}
+        except Exception as exc:  # conditions that cannot be read do not hold (R7)
+            reasons = dict.fromkeys(Condition, f"conditions illisibles ({type(exc).__name__})")
         failures = tuple((c, reason) for c, reason in reasons.items() if reason is not None)
         if failures:
-            raise LiveDisabled(failures)
+            codes = tuple((c, _code(reason)) for c, reason in failures)
+            self._refuse(intent, now, codes, LiveDisabled(failures))
         request = self._approvals.for_intent(intent.intent_id, now=now)
         if request is None:
-            raise LiveDisabled(((Condition.APPROBATION, "demande disparue avant l'envoi"),))
+            gone = ((Condition.APPROBATION, "demande disparue avant l'envoi"),)
+            refused = LiveDisabled(gone)
+            self._refuse(intent, now, ((Condition.APPROBATION, "demande_disparue"),), refused)
         try:
             self._approvals.consume(request.approval_id, intent_sha256=fingerprint(intent), now=now)
         except ApprovalError as exc:
-            raise LiveDisabled(((Condition.APPROBATION, str(exc)),)) from exc
-        return self._bounded("submit", lambda: self._client.submit(intent, now=now))
+            refused = LiveDisabled(((Condition.APPROBATION, str(exc)),))
+            refused.__cause__ = exc
+            spent = ((Condition.APPROBATION, "approbation_non_consommee"),)
+            self._refuse(intent, now, spent, refused)
+        self._send_once(intent, now)
+        try:
+            ack = self._bounded("submit", lambda: self._client.submit(intent, now=now))
+        except Exception as exc:  # reached the broker or not, unknown: never sent again
+            self._record(intent, now, {"step": "erreur", "error": type(exc).__name__})
+            raise
+        self._record(intent, now, _answer(ack))
+        return ack
+
+    def _refuse(
+        self,
+        intent: OrderIntent,
+        now: datetime,
+        codes: tuple[tuple[str, str], ...],
+        refused: LiveDisabled,
+    ) -> NoReturn:
+        """Journal a refusal after the gate, then raise ``refused``, journaled or not (R11):
+        each condition, or step, that refused and its reason code, the intent's fingerprint;
+        no reason text, no figure of the account, no broker (ADR-071)."""
+        payload = {
+            "environment": "live",
+            "decided_at": now.isoformat(),
+            "intent_id": str(intent.intent_id),
+            "intent_sha256": fingerprint(intent),
+            "result": "REFUSE",
+            "refusals": [{"name": str(name), "code": code} for name, code in codes],
+        }
+        try:
+            self._journal.append(
+                actor="policy",
+                event="POLICY",
+                request_id=f"{GUARD_REQUEST}{intent.intent_id}",
+                payload=payload,
+                now=now,
+            )
+        except Exception as exc:  # the order is refused all the same
+            raise refused from exc
+        raise refused
+
+    def _send_once(self, intent: OrderIntent, now: datetime) -> None:
+        """Refuse an intent already sent to the broker, then journal that it is being sent,
+        before the call (B353): under the lock, nothing else can send it in between. An
+        unreadable journal, or one that refuses the entry, refuses: a second order could
+        not be ruled out, or the first would leave no trace."""
+        own, named = fingerprint(intent), str(intent.intent_id)
+        try:
+            sent = self._journal.payloads(
+                actor=SUBMIT_ACTOR, event="ORDER_STATE", request_prefix=SUBMIT_REQUEST
+            )
+            again = any(p["intent_sha256"] == own or p["intent_id"] == named for p in sent)
+        except Exception as exc:
+            reason = f"envois au courtier illisibles ({type(exc).__name__}) : doublon possible"
+            self._refuse(intent, now, (("idempotence", "journal_illisible"),), LiveNotSent(reason))
+        if again:
+            reason = "intention déjà envoyée au courtier : jamais deux fois (idempotence)"
+            self._refuse(intent, now, (("idempotence", "deja_envoyee"),), LiveNotSent(reason))
+        try:
+            self._journal.append(
+                actor=SUBMIT_ACTOR,
+                event="ORDER_STATE",
+                request_id=f"{SUBMIT_REQUEST}{named}",
+                payload=self._sent(intent, {"step": "envoi"}),
+                now=now,
+            )
+        except Exception as exc:
+            reason = f"envoi non journalisé ({type(exc).__name__}) : aucun ordre sans trace (R11)"
+            raise LiveNotSent(reason) from exc
+
+    def _sent(self, intent: OrderIntent, fields: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "environment": "live",
+            "intent_id": str(intent.intent_id),  # the client order id (ADR-032)
+            "intent_sha256": fingerprint(intent),
+        } | fields
+
+    def _record(self, intent: OrderIntent, now: datetime, fields: dict[str, Any]) -> None:
+        """Journal the broker's answer, or its error's type: the code, never its text (B197).
+        The order is out: a journal that refuses it changes nothing, the entry ``envoi``
+        already forbids a second one."""
+        with contextlib.suppress(Exception):
+            self._journal.append(
+                actor=SUBMIT_ACTOR,
+                event="ORDER_STATE",
+                request_id=f"{SUBMIT_REQUEST}{intent.intent_id}",
+                payload=self._sent(intent, fields),
+                now=now,
+            )
 
     def _pass_gate(self, intent: OrderIntent) -> None:
         """Raise :class:`LiveGateRefused` unless the gate accepts this very order (B353)."""

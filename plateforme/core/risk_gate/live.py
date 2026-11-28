@@ -13,8 +13,9 @@ fails closed (R7): a value absent, still ``A_DEFINIR`` or ``A_VERIFIER``, of the
 finite, zero or negative, or a percentage above 100 refuses; so do an instrument off the
 whitelist or missing from the book, a permission of ``allow`` switched on (the gate models no
 leverage, short sale or derivative), a book or an intent from another day in the configured
-time zone, a book or a rate older than ``max_book_age_s``, a datum published after the decision
-(R10), and any error.
+time zone, a book or a rate older than ``max_book_age_s``, a last price (of the book, or cited
+by the intent) older than ``max_price_age_s``, a datum published after the decision (R10), a
+fee of ``trading_costs`` unknown, and any error.
 
 Nothing is taken as given: the intent must be an exact ``OrderIntent`` and is validated again
 (an instance built without validation, or a subclass, is refused), the book and each of its
@@ -26,14 +27,16 @@ the same book cannot both spend the same cash (M4).
 A check that reads the book records no figure of it: its value is ``MASKED`` and its limit is
 the one ``live.yaml`` sets, so that the journal never holds the account's cash, holdings, P&L or
 exposure (ADR-071). Percentages (1 means 1 %) are of ``capital_reference_eur``; amounts are in
-euros, at the higher of the limit price and the last price, in exact decimals.
+euros, at the higher of the limit price and the last price, in exact decimals. An order costs
+its amount plus the most its fees and slippage can be (``trading_costs``, R10): the order size,
+the position and the cash are checked on that cost.
 """
 
 from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, localcontext
 from typing import Annotated, Literal, get_args
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -64,6 +67,8 @@ NON_DERIVATIVES: frozenset[str] = frozenset(get_args(AssetClass))
 NO_BOOK = "livre live inconnu : aucune source de positions, de cash ni de P&L du jour (B353)"
 NO_JOURNAL = "ordres acceptés du jour inconnus : journal des décisions live illisible (R7)"
 MASKED = "masqué (livre)"  # what a check that reads the book records in place of its figure
+HOUR = timedelta(hours=1)  # the window of ``max_orders_per_hour``, rolling, bounds included
+NO_COSTS = "trading_costs absent de live.yaml (A_DEFINIR) : frais du courtier inconnus (R10)"
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
@@ -135,6 +140,7 @@ class LiveBook(_Frozen):
     cash_eur: Amount
     day_pnl_eur: Amount
     orders_today: Sessions  # orders sent to the broker during ``day``
+    orders_last_hour: Sessions  # orders sent to the broker during the hour before ``as_of``
     known_intents: frozenset[Sha256] = frozenset()
 
     @model_validator(mode="after")
@@ -178,6 +184,25 @@ class _Inputs:
 
 
 @dataclass(frozen=True)
+class _Costs:
+    """``trading_costs`` of ``live.yaml``, checked: what an order may cost beyond its amount."""
+
+    fixed_eur: Decimal
+    commission_pct: Decimal
+    minimum_eur: Decimal
+    slippage_bps: Decimal
+    conversion_bps: Decimal
+
+    def fee(self, gross: Decimal, currency: str) -> Decimal:
+        """The most the fees and the slippage of an order of ``gross`` euros can be (R10)."""
+        fee = self.fixed_eur + max(gross * self.commission_pct / 100, self.minimum_eur)
+        fee += gross * self.slippage_bps / 10_000
+        if currency != "EUR":
+            fee += gross * self.conversion_bps / 10_000
+        return fee
+
+
+@dataclass(frozen=True)
 class _Open:
     """An order still committing: one the book shows, or one accepted that it does not show."""
 
@@ -199,8 +224,8 @@ def _limit(inputs: _Inputs, name: str) -> object:
     return _read(_read(inputs.live, "limits"), name)
 
 
-def _number(value: object, name: str) -> Decimal:
-    """A finite number above 0, or the reason it is not one."""
+def _finite(value: object, name: str) -> Decimal:
+    """A finite number, or the reason it is not one."""
     if value is None:
         raise _Unknown(f"{name} absent de live.yaml (A_DEFINIR)")
     if isinstance(value, str):
@@ -212,6 +237,12 @@ def _number(value: object, name: str) -> Decimal:
     number = Decimal(str(value))
     if not number.is_finite():
         raise _Unknown(f"{name} n'est pas un nombre fini")
+    return number
+
+
+def _number(value: object, name: str) -> Decimal:
+    """A finite number above 0, or the reason it is not one."""
+    number = _finite(value, name)
     if number <= 0:
         raise _Unknown(f"{name} vaut {_num(number)} : une valeur > 0 est requise")
     return number
@@ -231,6 +262,37 @@ def _count(value: object, name: str) -> int:
         return value
     _number(value, name)  # names why: absent, marker, text, boolean, not finite, not > 0
     raise _Unknown(f"{name} : nombre entier attendu ({type(value).__name__})")
+
+
+def _fee_value(value: object, name: str, ceiling: int | None) -> Decimal:
+    """A finite number of 0 or more (a fee may be nil), at most ``ceiling``, or why not."""
+    number = _finite(value, name)
+    if number < 0:
+        raise _Unknown(f"{name} vaut {_num(number)} : une valeur ≥ 0 est requise")
+    if ceiling is not None and number > ceiling:
+        raise _Unknown(f"{name} vaut {_num(number)} : au-delà de {ceiling}")
+    return number
+
+
+def _costs(inputs: _Inputs) -> _Costs:
+    """Every fee of ``trading_costs``, read even for an order in euros: an unknown one refuses
+    (R7, R10), as on the paper side."""
+    costs = _read(inputs.live, "trading_costs")
+    if costs is None:
+        raise _Unknown(NO_COSTS)
+    if isinstance(costs, str):
+        raise _Unknown(f"trading_costs vaut {costs} (R7, R10)")
+
+    def fee(name: str, ceiling: int | None = None) -> Decimal:
+        return _fee_value(_read(costs, name), f"trading_costs.{name}", ceiling)
+
+    return _Costs(
+        fixed_eur=fee("fixed_fee_eur"),
+        commission_pct=fee("commission_pct", 100),
+        minimum_eur=fee("min_commission_eur"),
+        slippage_bps=fee("slippage_bps", 10_000),
+        conversion_bps=fee("fx_conversion_bps", 10_000),
+    )
 
 
 def _capital(inputs: _Inputs) -> Decimal:
@@ -295,23 +357,39 @@ def _unit_eur(inputs: _Inputs) -> Decimal:
     return price * _rate(inputs, given.currency)
 
 
-def _pending(inputs: _Inputs) -> list[JournaledOrder]:
-    """The orders accepted today, up to ``now``, that the book does not show yet: each counted
-    once, in the order of their fingerprints; this very intent is not one of them."""
+def _accepted(
+    inputs: _Inputs, since: datetime | None, zone: ZoneInfo | None
+) -> list[JournaledOrder]:
+    """The orders accepted from ``since`` on, or during the day of ``now`` in ``zone``, that the
+    book does not show yet: each counted once, in the order of their fingerprints; this very
+    intent is not one of them. One journaled after ``now`` counts too: only a clock set back
+    can write it, and an order it accepted is no less sent (the conservative side)."""
     if inputs.journaled is None:
         raise _Unknown(NO_JOURNAL)
-    zone, now, book = _zone(inputs), _now(inputs), _book(inputs)
-    today = local_date(now, zone)
+    now, book = _now(inputs), _book(inputs)
     own = fingerprint(inputs.intent)
-    pending = {
+    found = {
         order.intent_sha256: order
         for order in inputs.journaled
         if order.intent_sha256 not in book.known_intents
         and order.intent_sha256 != own
-        and order.decided_at <= now
-        and local_date(order.decided_at, zone) == today
+        and (since is None or order.decided_at >= since)
+        and (zone is None or local_date(order.decided_at, zone) == local_date(now, zone))
     }
-    return [pending[key] for key in sorted(pending)]
+    return [found[key] for key in sorted(found)]
+
+
+def _pending(inputs: _Inputs) -> list[JournaledOrder]:
+    """The orders accepted today that the book does not show yet (M4)."""
+    if inputs.journaled is None:
+        raise _Unknown(NO_JOURNAL)
+    return _accepted(inputs, None, _zone(inputs))
+
+
+def _recent(inputs: _Inputs) -> list[JournaledOrder]:
+    """The orders accepted during the hour before ``now``, its first instant included, that the
+    book does not show yet: the hour is rolling, whatever the day."""
+    return _accepted(inputs, _now(inputs) - HOUR, None)
 
 
 def _open(inputs: _Inputs, side: str, symbol: str | None = None) -> list[_Open]:
@@ -369,15 +447,33 @@ def _day(inputs: _Inputs) -> _Verdict:
     return _Verdict(not other, today.isoformat(), str(zone), reason)
 
 
+def _too_old(now: datetime, moments: dict[str, datetime], limit: Decimal) -> list[str]:
+    return [
+        name for name, moment in moments.items() if Decimal((now - moment).total_seconds()) > limit
+    ]
+
+
 def _book_age(inputs: _Inputs) -> _Verdict:
     """The book and each of its rates read at most ``max_book_age_s`` before the decision."""
     limit = _number(_read(inputs.live, "max_book_age_s"), "max_book_age_s")
     now, book = _now(inputs), _book(inputs)
     moments = {"livre": book.as_of, **{f"taux {c}": r.as_of for c, r in sorted(book.fx.items())}}
-    old = [
-        name for name, moment in moments.items() if Decimal((now - moment).total_seconds()) > limit
-    ]
+    old = _too_old(now, moments, limit)
     reason = f"trop ancien : {', '.join(old)}" if old else "livre et taux assez récents"
+    return _Verdict(not old, MASKED, f"{_num(limit)} s", reason)
+
+
+def _price_age(inputs: _Inputs) -> _Verdict:
+    """Every last price of the book, and the price the intent cites, read at most
+    ``max_price_age_s`` before the decision: a price too old values the order wrongly."""
+    limit = _number(_read(inputs.live, "max_price_age_s"), "max_price_age_s")
+    now, book = _now(inputs), _book(inputs)
+    moments = {
+        "cours cité": inputs.intent.price_source.as_of,
+        **{f"cours de {s}": facts.priced_at for s, facts in sorted(book.instruments.items())},
+    }
+    old = _too_old(now, moments, limit)
+    reason = f"trop ancien : {', '.join(old)}" if old else "cours assez récents"
     return _Verdict(not old, MASKED, f"{_num(limit)} s", reason)
 
 
@@ -433,19 +529,37 @@ def _allow(inputs: _Inputs) -> _Verdict:
     return _Verdict(not on, ", ".join(on) or "aucun", "aucun", reason)
 
 
+def _gross(inputs: _Inputs) -> Decimal:
+    """The order's amount in euros, before any fee."""
+    return inputs.intent.quantity * _unit_eur(inputs)
+
+
+def _order_cost(inputs: _Inputs) -> Decimal:
+    """The order's amount plus the most its fees and slippage can be (R10)."""
+    gross = _gross(inputs)
+    return gross + _costs(inputs).fee(gross, inputs.intent.instrument.currency)
+
+
 def _order_size(inputs: _Inputs) -> _Verdict:
     limit = _pct(_limit(inputs, "max_order_pct"), "max_order_pct")
     capital = _capital(inputs)
-    amount = inputs.intent.quantity * _unit_eur(inputs)
-    ok = amount * 100 <= limit * capital
-    reason = "taille de l'ordre dans la limite" if ok else "ordre trop gros"
+    ok = _order_cost(inputs) * 100 <= limit * capital
+    reason = "taille de l'ordre, frais compris, dans la limite" if ok else "ordre trop gros"
     return _Verdict(ok, MASKED, _num(limit), reason)
 
 
+def _open_gross(inputs: _Inputs, order: _Open) -> Decimal:
+    return order.remaining * order.limit_price * _rate(inputs, order.currency)
+
+
 def _committed(inputs: _Inputs, orders: list[_Open]) -> Decimal:
-    return sum(
-        (o.remaining * o.limit_price * _rate(inputs, o.currency) for o in orders), Decimal(0)
-    )
+    """What the open buys may still cost: their amount at their limit, plus their fees."""
+    costs = _costs(inputs)
+    total = Decimal(0)
+    for order in orders:
+        gross = _open_gross(inputs, order)
+        total += gross + costs.fee(gross, order.currency)
+    return total
 
 
 def _position(inputs: _Inputs) -> _Verdict:
@@ -458,7 +572,7 @@ def _position(inputs: _Inputs) -> _Verdict:
     facts = _facts(inputs, symbol)
     held = _book(inputs).holdings.get(symbol, 0) * facts.last_price * _rate(inputs, facts.currency)
     buying = _committed(inputs, _open(inputs, "BUY", symbol))
-    after = held + buying + intent.quantity * _unit_eur(inputs)
+    after = held + buying + _order_cost(inputs)
     ok = after * 100 <= limit * capital
     reason = "la position dans la limite" if ok else "la position au-delà de la limite"
     return _Verdict(ok, MASKED, _num(limit), reason)
@@ -482,6 +596,16 @@ def _orders_per_day(inputs: _Inputs) -> _Verdict:
     return _Verdict(ok, MASKED, str(limit), reason)
 
 
+def _orders_per_hour(inputs: _Inputs) -> _Verdict:
+    """The orders of the rolling hour: those the book counts, plus those the gate accepted that
+    it does not show yet, each once, plus this one."""
+    limit = _count(_limit(inputs, "max_orders_per_hour"), "max_orders_per_hour")
+    after = _book(inputs).orders_last_hour + len(_recent(inputs)) + 1
+    ok = after <= limit
+    reason = "ordres de l'heure dans la limite" if ok else "trop d'ordres dans l'heure"
+    return _Verdict(ok, MASKED, str(limit), reason)
+
+
 def _short_selling(inputs: _Inputs) -> _Verdict:
     intent = inputs.intent
     if intent.side == "BUY":
@@ -495,13 +619,25 @@ def _short_selling(inputs: _Inputs) -> _Verdict:
 
 
 def _leverage(inputs: _Inputs) -> _Verdict:
-    """A buy must be paid from the cash left after the open buys: anything more borrows."""
-    intent = inputs.intent
-    if intent.side == "SELL":
-        return _Verdict(True, "vente", "cash", "une vente n'emprunte rien")
-    need = _committed(inputs, _open(inputs, "BUY")) + intent.quantity * _unit_eur(inputs)
-    ok = need <= _book(inputs).cash_eur
-    reason = "payé par le cash disponible" if ok else "achat au-delà du cash : ce serait du levier"
+    """An order must be paid from the cash left after the open orders, fees included (R10):
+    anything more borrows. The open buys commit their cost, the open sales their fees (what they
+    bring in is not counted before it comes); a buy needs its cost, a sale the part of its fees
+    that what it brings in does not cover."""
+    intent, costs = inputs.intent, _costs(inputs)
+    committed = _committed(inputs, _open(inputs, "BUY"))
+    for order in _open(inputs, "SELL"):
+        committed += costs.fee(_open_gross(inputs, order), order.currency)
+    if intent.side == "BUY":
+        need = _order_cost(inputs)
+    else:
+        gross = _gross(inputs)
+        need = max(costs.fee(gross, intent.instrument.currency) - gross, Decimal(0))
+    ok = committed + need <= _book(inputs).cash_eur
+    reason = (
+        "payé par le cash disponible, frais compris"
+        if ok
+        else "au-delà du cash, frais compris : ce serait du levier"
+    )
     return _Verdict(ok, MASKED, "cash disponible", reason)
 
 
@@ -510,6 +646,7 @@ CHECKS = (
     ("point_in_time", _point_in_time),
     ("day", _day),
     ("max_book_age_s", _book_age),
+    ("max_price_age_s", _price_age),
     ("instruments_whitelist", _whitelist),
     ("instrument", _instrument),
     ("derivatives", _derivatives),
@@ -518,6 +655,7 @@ CHECKS = (
     ("max_position_pct", _position),
     ("max_daily_loss_pct", _daily_loss),
     ("max_orders_per_day", _orders_per_day),
+    ("max_orders_per_hour", _orders_per_hour),
     ("short_selling", _short_selling),
     ("leverage", _leverage),
 )

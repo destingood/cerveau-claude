@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from core.config.loader import LiveAllow, LiveConfig, LiveLimits, load_config
+from core.config.loader import LiveAllow, LiveConfig, LiveLimits, LiveTradingCosts, load_config
 from core.execution.intent import OrderIntent
 from core.finance.model import PARIS
 from core.risk_gate import live as live_gate
@@ -37,6 +37,16 @@ LIMITS: dict[str, Any] = {
     "max_position_pct": 5,
     "max_daily_loss_pct": 1,
     "max_orders_per_day": 3,
+    "max_orders_per_hour": 2,
+}
+# Nil fees, so that each limit below is met on the order's amount alone; the fees have their
+# own tests (test_live_gate_costs).
+NO_FEES: dict[str, Any] = {
+    "fixed_fee_eur": 0,
+    "commission_pct": 0,
+    "min_commission_eur": 0,
+    "slippage_bps": 0,
+    "fx_conversion_bps": 0,
 }
 LIVE: dict[str, Any] = {
     "enabled": True,
@@ -47,6 +57,9 @@ LIVE: dict[str, Any] = {
     "capital_reference_eur": 100_000,
     "timezone": "Europe/Paris",
     "max_book_age_s": 600,
+    # make_intent cites the close of the day before, 20 h 30 before NOW.
+    "max_price_age_s": 86_400,
+    "trading_costs": NO_FEES,
 }
 
 
@@ -69,6 +82,7 @@ def book_data(**changes: Any) -> dict[str, Any]:
         "cash_eur": Decimal("10000"),
         "day_pnl_eur": Decimal("-500"),
         "orders_today": 1,
+        "orders_last_hour": 0,
     }
     return data | changes
 
@@ -87,6 +101,8 @@ def raw(limits: dict[str, Any] | None = None, **changes: Any) -> LiveConfig:
     fields["limits"] = LiveLimits.model_construct(**(LIMITS | (limits or {})))
     if isinstance(fields["allow"], dict):
         fields["allow"] = LiveAllow.model_construct(**fields["allow"])
+    if isinstance(fields["trading_costs"], dict):
+        fields["trading_costs"] = LiveTradingCosts.model_construct(**fields["trading_costs"])
     return LiveConfig.model_construct(**fields)
 
 
@@ -116,6 +132,7 @@ BOOKLESS = {"schema", "enabled", "instruments_whitelist", "allow", "short_sellin
 # the orders accepted today (M4).
 ZONED = ("day", "max_position_pct", "max_orders_per_day", "leverage")
 ORDER = {"symbol": "FICT-ACME", "remaining": 1, "limit_price": Decimal("0.01")}
+LEVERAGE = "au-delà du cash, frais compris : ce serait du levier"
 
 
 # Acceptance --------------------------------------------------------------------------------
@@ -220,8 +237,9 @@ def test_the_loader_keeps_a_marker_and_the_gate_refuses_it(marker: str) -> None:
 def test_a_live_file_without_limits_refuses() -> None:
     base = config()
     got = judge(LiveConfig.model_construct(**{k: getattr(base, k) for k in LIVE if k != "limits"}))
-    assert set(failed(got)) == {*PCTS, "max_orders_per_day"}
+    assert set(failed(got)) == {*PCTS, "max_orders_per_day", "max_orders_per_hour"}
     assert "absent de live.yaml" in failed(got)["max_orders_per_day"]
+    assert "absent de live.yaml" in failed(got)["max_orders_per_hour"]
 
 
 @pytest.mark.parametrize(
@@ -374,13 +392,13 @@ def test_the_orders_of_the_day(done: int, ok: bool) -> None:
 )
 def test_a_buy_beyond_the_cash_would_be_leverage(cash: str, ok: bool) -> None:
     got = judge(book=book_data(cash_eur=Decimal(cash)))
-    want = {} if ok else {"leverage": "achat au-delà du cash : ce serait du levier"}
+    want = {} if ok else {"leverage": LEVERAGE}
     assert failed(got) == want
 
 
 def test_the_open_buys_commit_cash() -> None:
     book = book_data(cash_eur=Decimal("1234.50"), open_orders=(ORDER | {"side": "BUY"},))
-    assert failed(judge(book=book)) == {"leverage": "achat au-delà du cash : ce serait du levier"}
+    assert failed(judge(book=book)) == {"leverage": LEVERAGE}
 
 
 def test_an_open_buy_of_an_instrument_the_book_does_not_know_refuses() -> None:
@@ -412,7 +430,7 @@ def test_a_sale_is_sized_at_the_higher_of_its_limit_and_the_last_price() -> None
     assert failed(got) == {"max_order_pct": "ordre trop gros"}
     checks = {check.name: check for check in got.checks}
     assert checks["max_position_pct"].reason == "une vente n'accroît pas la position"
-    assert checks["leverage"].reason == "une vente n'emprunte rien"
+    assert checks["leverage"].reason == "payé par le cash disponible, frais compris"
 
 
 # The decision's time and day (R10) --------------------------------------------------------
@@ -437,7 +455,7 @@ def test_an_intent_from_after_the_decision_refuses() -> None:
 def test_a_decision_time_without_a_zone_refuses() -> None:
     got = judge(now=datetime(2026, 10, 17, 14, 10))  # naive on purpose
     reason = "heure de décision sans fuseau horaire"
-    timed = ("point_in_time", "max_book_age_s", *ZONED)
+    timed = ("point_in_time", "max_book_age_s", "max_price_age_s", "max_orders_per_hour", *ZONED)
     assert failed(got) == dict.fromkeys(timed, reason)
 
 
@@ -450,9 +468,10 @@ def test_the_day_boundary_is_the_configured_zone() -> None:
     """23:30 UTC on the 17th: still the 17th in New York, already the 18th in Paris."""
     now = datetime(2026, 10, 17, 23, 30, tzinfo=UTC)
     book = book_data(as_of=now - timedelta(minutes=1))
-    new_york = judge(config(timezone="America/New_York"), book, now=now)
+    aged = {"max_price_age_s": 200_000}  # the cited close is 31 h 50 old here
+    new_york = judge(config(timezone="America/New_York", **aged), book, now=now)
     assert new_york.result == "ACCEPTE"
-    paris = judge(config(timezone="Europe/Paris"), book, now=now)
+    paris = judge(config(timezone="Europe/Paris", **aged), book, now=now)
     assert failed(paris) == {"day": "d'une autre journée : livre, intention"}
     day = next(check for check in paris.checks if check.name == "day")
     assert (day.value, day.limit) == ("2026-10-18", "Europe/Paris")
@@ -673,12 +692,13 @@ def test_an_order_accepted_but_not_yet_in_the_book_spends_its_cash() -> None:
     book = book_data(cash_eur=Decimal("1500"))
     assert judge(book=book).result == "ACCEPTE"
     second = judge(book=book, journaled=(accepted(1),))
-    assert failed(second) == {"leverage": "achat au-delà du cash : ce serait du levier"}
+    assert failed(second) == {"leverage": LEVERAGE}
 
 
 def test_an_order_accepted_counts_among_the_orders_of_the_day() -> None:
     sales = (accepted(1, side="SELL", quantity=1), accepted(2, side="SELL", quantity=1))
-    got = judge(book=book_data(orders_today=1), journaled=sales)
+    hourly = config(limits=LIMITS | {"max_orders_per_hour": 3})  # the hour has its own test
+    got = judge(hourly, book_data(orders_today=1), journaled=sales)
     assert failed(got) == {"max_orders_per_day": "trop d'ordres aujourd'hui"}  # 1 + 2 + 1 > 3
 
 
@@ -701,13 +721,20 @@ def test_a_sale_accepted_counts_against_the_holding() -> None:
         accepted(1, intent_sha256="b" * 64),  # known to the book, below
         accepted(0),  # this very intent, judged again
         accepted(1, decided_at=NOW - timedelta(days=1)),  # another day
-        accepted(1, decided_at=NOW + timedelta(seconds=1)),  # after the decision (R10)
     ],
-    ids=["in-the-book", "itself", "yesterday", "later"],
+    ids=["in-the-book", "itself", "yesterday"],
 )
 def test_an_order_the_book_shows_or_of_another_day_is_not_counted(order: JournaledOrder) -> None:
     book = book_data(cash_eur=Decimal("1500"), known_intents=frozenset({"b" * 64}))
     assert judge(book=book, journaled=(order,)).result == "ACCEPTE"
+
+
+def test_an_order_journaled_after_the_decision_still_counts() -> None:
+    """Only a clock set back journals an acceptance after ``now``: it is counted all the same
+    (the conservative side), in the cash, the day and the hour."""
+    book = book_data(cash_eur=Decimal("1500"))
+    later = accepted(1, decided_at=NOW + timedelta(seconds=1))
+    assert failed(judge(book=book, journaled=(later,))) == {"leverage": LEVERAGE}
 
 
 def test_an_order_journaled_twice_is_counted_once() -> None:
@@ -718,7 +745,7 @@ def test_an_order_journaled_twice_is_counted_once() -> None:
 def test_without_the_journal_the_counted_checks_refuse() -> None:
     got = judge(journaled=None)
     assert failed(got) == dict.fromkeys(
-        ("max_position_pct", "max_orders_per_day", "leverage"), NO_JOURNAL
+        ("max_position_pct", "max_orders_per_day", "max_orders_per_hour", "leverage"), NO_JOURNAL
     )
 
 

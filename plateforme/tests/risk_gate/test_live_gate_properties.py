@@ -1,9 +1,11 @@
 """The live Risk Gate against an oracle written apart, on orders drawn near every limit (B353).
 
 The oracle recomputes each limit in fractions, from the same plain values: the gate accepts an
-order if and only if the oracle finds it within every limit. Drawn faults (a marker, a missing,
-infinite, zero or negative value, a permission switched on, an instrument off the whitelist, a
-book of another day) must always refuse. Derandomized, so that the CI replays the same cases.
+order if and only if the oracle finds it within every limit, fees and slippage included (R10),
+the orders of the rolling hour counted. Drawn faults (a marker, a missing, infinite, zero or
+negative value, a permission switched on, an instrument off the whitelist, a book of another day
+or too old, a last price too old, a fee unknown) must always refuse. Derandomized, so that the
+CI replays the same cases.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from typing import Any
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from core.config.loader import LiveAllow, LiveConfig, LiveLimits
+from core.config.loader import LiveAllow, LiveConfig, LiveLimits, LiveTradingCosts
 from core.finance.model import PARIS
 from core.risk_gate.live import JournaledOrder, LiveBook, evaluate_live, fingerprint
 from tests.execution_cases import make_intent
@@ -45,8 +47,20 @@ FAULTS = (
     "day",
     "timezone",
     "stale",
+    "price",
+    "fee",
 )
 CENT = Decimal("0.01")
+KEYS = (
+    *PCTS,
+    "max_orders_per_day",
+    "max_orders_per_hour",
+    "capital_reference_eur",
+    "max_book_age_s",
+    "max_price_age_s",
+)
+FEES = tuple(LiveTradingCosts.model_fields)
+PRICE_AGE = {False: 1_200, True: 86_401}  # seconds; the fault "price" is a second too old
 
 
 @dataclass(frozen=True)
@@ -62,6 +76,8 @@ class World:
     cash: Decimal
     day_pnl: Decimal
     orders_today: int
+    orders_last_hour: int
+    fees: dict[str, float]
     capital: float
     limits: dict[str, Any]
     fault: str | None
@@ -83,16 +99,26 @@ def worlds(draw: st.DrawFn) -> World:
         open_buy=draw(st.integers(0, 10)),
         open_sell=draw(st.integers(0, 10)),
         accepted=draw(st.integers(0, 10)),
-        cash=draw(_cents(0, 5_000_000)),
+        # Often roomy: a sale now needs cash too, for the fees of the open orders (R10).
+        cash=draw(_cents(0, 5_000_000) | _cents(500_000, 5_000_000)),
         day_pnl=draw(_cents(-100_000, 100_000)),
         orders_today=draw(st.integers(0, 2)),
+        orders_last_hour=draw(st.integers(0, 1)),
+        fees={
+            "fixed_fee_eur": draw(st.integers(0, 500)) / 100,
+            "commission_pct": draw(st.integers(0, 100)) / 100,
+            "min_commission_eur": draw(st.integers(0, 500)) / 100,
+            "slippage_bps": float(draw(st.integers(0, 100))),
+            "fx_conversion_bps": float(draw(st.integers(0, 10_000))),  # an order in euros: none
+        },
         capital=draw(st.integers(50_000, 500_000).map(float)),
         limits={
             **{name: draw(st.integers(50, 10_000).map(lambda n: n / 100)) for name in PCTS},
             "max_orders_per_day": draw(st.integers(1, 8)),
+            "max_orders_per_hour": draw(st.integers(2, 8)),
         },
         fault=draw(st.none() | st.sampled_from(FAULTS)),
-        fault_key=draw(st.sampled_from((*PCTS, "max_orders_per_day", "capital_reference_eur"))),
+        fault_key=draw(st.sampled_from(KEYS)),
     )
 
 
@@ -106,7 +132,9 @@ def _live(world: World) -> LiveConfig:
         "capital_reference_eur": world.capital,
         "timezone": "Europe/Paris",
         "max_book_age_s": 600,
+        "max_price_age_s": 86_400,  # make_intent cites the close of the day before
     }
+    fees: dict[str, Any] = dict(world.fees)
     bad = {
         "marker": "A_DEFINIR",
         "absent": None,
@@ -125,8 +153,14 @@ def _live(world: World) -> LiveConfig:
         fields["enabled"] = False
     elif world.fault == "timezone":
         fields["timezone"] = "A_DEFINIR"
+    elif world.fault == "fee":
+        fees[FEES[KEYS.index(world.fault_key) % len(FEES)]] = -0.01
     fields["allow"] = LiveAllow.model_construct(**fields["allow"])
-    return LiveConfig.model_construct(limits=LiveLimits.model_construct(**limits), **fields)
+    return LiveConfig.model_construct(
+        limits=LiveLimits.model_construct(**limits),
+        trading_costs=LiveTradingCosts.model_construct(**fees),
+        **fields,
+    )
 
 
 def _book(world: World) -> LiveBook:
@@ -144,7 +178,7 @@ def _book(world: World) -> LiveBook:
                     "asset_class": "equity",
                     "currency": "EUR",
                     "last_price": world.last_price,
-                    "priced_at": NOW - timedelta(minutes=20),
+                    "priced_at": NOW - timedelta(seconds=PRICE_AGE[world.fault == "price"]),
                 }
             },
             "fx": {},
@@ -153,6 +187,7 @@ def _book(world: World) -> LiveBook:
             "cash_eur": world.cash,
             "day_pnl_eur": world.day_pnl,
             "orders_today": world.orders_today,
+            "orders_last_hour": world.orders_last_hour,
         }
     )
 
@@ -172,27 +207,44 @@ def _journaled(world: World) -> tuple[JournaledOrder, ...]:
     return (JournaledOrder.model_validate(order),)
 
 
+def _fee(world: World, gross: Fraction) -> Fraction:
+    """The most an order of ``gross`` euros pays in fees and slippage (an order in euros)."""
+    fee = {name: Fraction(str(value)) for name, value in world.fees.items()}
+    commission = max(gross * fee["commission_pct"] / 100, fee["min_commission_eur"])
+    return fee["fixed_fee_eur"] + commission + gross * fee["slippage_bps"] / 10_000
+
+
 def within_every_limit(world: World) -> bool:
-    """The oracle, in fractions: the order keeps within each limit of ``live.yaml``."""
+    """The oracle, in fractions: the order, fees included, keeps within each limit of
+    ``live.yaml``. Each open order, and the buy accepted, pays its own fees."""
     capital = Fraction(str(world.capital))
     pct = {name: Fraction(str(world.limits[name])) for name in PCTS}
     unit = Fraction(max(world.limit_price, world.last_price))
     amount = world.quantity * unit
-    buying = (world.open_buy + world.accepted) * Fraction(world.limit_price)
+    cost = amount + _fee(world, amount)
+    buys = [n * Fraction(world.limit_price) for n in (world.open_buy, world.accepted) if n]
+    buying = sum((g + _fee(world, g) for g in buys), Fraction(0))
+    sold = world.open_sell * Fraction(world.limit_price)
+    committed = buying + (_fee(world, sold) if world.open_sell else 0)
     loss = max(-Fraction(world.day_pnl), Fraction(0))
     if world.side == "BUY":
-        position = world.held * Fraction(world.last_price) + buying + amount
+        position = world.held * Fraction(world.last_price) + buying + cost
         sized = position * 100 <= pct["max_position_pct"] * capital
-        covered = buying + amount <= Fraction(world.cash)
+        covered = committed + cost <= Fraction(world.cash)
     else:
         sized = True
-        covered = world.quantity <= world.held - world.open_sell
+        need = max(_fee(world, amount) - amount, Fraction(0))
+        covered = world.quantity <= world.held - world.open_sell and committed + need <= Fraction(
+            world.cash
+        )
+    counted = bool(world.accepted)  # accepted three minutes ago: today and in the hour
     return (
-        amount * 100 <= pct["max_order_pct"] * capital
+        cost * 100 <= pct["max_order_pct"] * capital
         and sized
         and covered
         and loss * 100 < pct["max_daily_loss_pct"] * capital
-        and world.orders_today + bool(world.accepted) + 1 <= world.limits["max_orders_per_day"]
+        and world.orders_today + counted + 1 <= world.limits["max_orders_per_day"]
+        and world.orders_last_hour + counted + 1 <= world.limits["max_orders_per_hour"]
     )
 
 
