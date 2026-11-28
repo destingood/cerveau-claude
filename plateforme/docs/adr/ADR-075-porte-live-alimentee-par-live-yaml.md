@@ -2,7 +2,9 @@
 
 - Statut : proposé (plan validé par l'utilisateur le 28/11/2026 pour B353 ; les trois nouveaux champs de
   `live.yaml` et leurs valeurs restent ta décision ; amendé le 28/11/2026 après la revue
-  `risk-gate-auditor`, constats M1 à M4 et m1 à m5)
+  `risk-gate-auditor`, constats M1 à M4 et m1 à m5 ; amendé de nouveau le 28/11/2026 pour le
+  reste de B353, voir « Amendement » : frais, plafond horaire, refus des sept conditions
+  journalisés, idempotence côté courtier, âge des derniers cours)
 - Date : 2026-11-28
 - Phase : 8+ (plan v2, étape 15 « finance en réel » ; B353, suite de B200)
 
@@ -103,6 +105,64 @@ Option 3.
   acceptations du jour et livre trop ancien compris), journal des deux issues sans chiffre du livre,
   verrou tenu, deux achats sur un même cash, une mutation par constat qui fait échouer un test.
   `core/risk_gate` et `core.execution.live` restent couverts à 100 % (lignes et branches).
-- Reste (B353) : frais du courtier dans le contrôle du levier (R10) ; plafond d'ordres par heure ;
-  journalisation des refus des sept conditions ; idempotence côté courtier ; fraîcheur des cours
-  (le seuil d'âge couvre le livre et les taux, pas encore le dernier cours de chaque instrument).
+- Reste (B353) : traité par l'amendement ci-dessous ; restent tes décisions (les valeurs de
+  `live.yaml`, puis l'ouverture de la 7e condition avec un client de courtier).
+
+## Amendement du 28/11/2026 : le reste de B353
+
+Cinq ajouts, chacun en échec fermé ; aucun ne relâche un contrôle existant. Sept nouveaux champs de
+`live.yaml`, facultatifs et écrits par toi seul (R3) : absents ou marqués, tout ordre est refusé et
+`cerveau config check` les liste sous `live_trading.risk_gate`.
+
+1. **Frais et glissement (R10).** Bloc `trading_costs` de `live.yaml`, aux noms du bloc paper de
+   `risk.yaml` (`commission_pct` en %, `min_commission_eur`, `slippage_bps`, `fx_conversion_bps`),
+   plus `fixed_fee_eur`, un forfait par ordre en sus de la commission (certains courtiers cumulent
+   les deux ; à 0 sinon). Les frais d'un ordre de montant M (en euros) sont bornés par
+   `fixed_fee_eur + max(M × commission_pct / 100, min_commission_eur) + M × slippage_bps / 10 000`,
+   plus `M × fx_conversion_bps / 10 000` hors euro. Le coût d'un ordre, montant plus frais, sert
+   à la taille de l'ordre, à la position et au cash ; chaque achat ouvert ou accepté et pas encore
+   au livre engage son coût, chaque vente ouverte ses frais (ce qu'elle rapporte ne compte pas
+   avant d'arriver) ; une vente dont les frais dépassent ce qu'elle rapporte doit payer l'écart
+   sur le cash (sinon, levier). Un frais peut valoir 0 (comme côté paper) ; absent, marqué, non
+   fini, négatif, `commission_pct` > 100 ou un `*_bps` > 10 000 : refus. Chaque frais est lu,
+   même pour un ordre en euros. Le bloc entier à `A_DEFINIR` se charge et refuse.
+2. **Plafond d'ordres par heure.** `limits.max_orders_per_hour` (entier > 0). Ordres de l'heure
+   glissante = `orders_last_hour` du livre (nouveau champ requis de `LiveBook`, l'heure avant son
+   relevé) + acceptations de la Porte relues au journal depuis `now − 1 h` incluse, absentes du
+   livre, une fois par empreinte, + cet ordre ; même relecture que pour les ordres du jour.
+   L'heure ne dépend pas du fuseau. Une acceptation datée après la décision (horloge reculée)
+   compte désormais, à l'heure comme au jour, au cash et à la position : le côté prudent.
+3. **Refus des sept conditions journalisés (R11).** Après la Porte, tout refus de `LiveAdapter`
+   laisse une entrée `POLICY` de l'acteur `policy` (`live-garde-<intent_id>`) : nom de chaque
+   condition fausse et un code (`fausse`, `non_evaluee`, `illisible`, `demande_disparue`,
+   `approbation_non_consommee`), empreinte de l'intention ; jamais le texte de la raison, ni
+   compte, ni courtier, ni position (ADR-071). Des conditions qui lèvent une erreur sont toutes
+   fausses (`illisible`). Un journal qui refuse l'entrée ne change rien : l'ordre est refusé.
+   L'`ACCEPTE` de la Porte qui précède reste compté parmi les ordres du jour et de l'heure et
+   engage le cash : le côté prudent, au prix d'un ordre de moins possible.
+4. **Idempotence côté courtier.** Sous le verrou de la Porte, juste avant l'appel au courtier
+   (après la consommation de l'approbation), `LiveAdapter` relit au journal les entrées
+   `ORDER_STATE` de l'acteur `orchestrator` (`live-envoi-<intent_id>`) ; une entrée de la même
+   empreinte ou du même `intent_id` refuse (`LiveNotSent`, journalisé, code `deja_envoyee`), un
+   journal illisible aussi (`journal_illisible`). Sinon une entrée `envoi` est écrite avant
+   l'appel (son échec refuse, sans appel), puis la réponse (`reponse` : acceptée, code de notre
+   vocabulaire seul, doublon) ou le type de l'erreur (`erreur`). Une panne entre `envoi` et la
+   réponse laisse `envoi` : la relance est refusée et le relevé du courtier dit ce qui est parti.
+   L'interface du courtier n'a pas d'autre identifiant d'ordre client que l'`intent_id` (ADR-032),
+   que l'empreinte couvre et sur lequel le courtier déduplique (`BrokerAck.duplicate`) : rien
+   d'autre à lui passer. Le magasin d'approbations refuse déjà une seconde demande pour une même
+   intention ; ce contrôle tient même si ce magasin était restauré ou contourné.
+5. **Âge des derniers cours.** `max_price_age_s` (secondes, > 0) borne chaque dernier cours du
+   livre et le cours que cite l'intention. Un champ propre plutôt que `max_book_age_s` : le livre
+   mesure la fraîcheur du relevé du compte (quelques secondes), un cours celle du marché, et une
+   intention rédigée sur la clôture de la veille cite un cours de plusieurs heures ; un seul seuil
+   forcerait soit un livre trop vieux, soit le refus de toute intention sur clôture. Tous les
+   cours du livre sont bornés, même ceux d'un autre instrument : plus prudent, au prix d'un refus
+   si la source livre un cours rassis.
+
+Tests : chaque frais au centime près, chaque limite atteinte puis franchie d'une unité (centime,
+ordre, microseconde), chaque valeur absente, marquée, de mauvais type, non finie ou hors bornes,
+propriété Hypothesis étendue (frais, heure glissante, cours rassis et frais invalides parmi les
+fautes, 3 000 cas), une panne entre `envoi` et la réponse puis la relance refusée sur le même
+journal, une mutation par point qui fait échouer un test ; `core/risk_gate` et
+`core.execution.live` couverts à 100 % (lignes et branches).
