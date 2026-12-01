@@ -180,7 +180,12 @@ def test_the_abstracts_read_are_never_those_of_a_withdrawn_record() -> None:
     bare = _record(url="https://doi.example/b", abstract=None)
     case = _case(records=[kept.model_dump(), retracted.model_dump(), bare.model_dump()])
     assert _abstracts_read(case, WebLog()) == []  # no scholarly search, nothing read
-    assert _abstracts_read(case, WebLog(scholar=["méthode"])) == [(kept.url, ABSTRACT)]
+    # Headed by the record's title and date, as in the answer's list of sources (B368).
+    expected = f"Une méthode (publiée : inconnue)\n\n{ABSTRACT}"
+    assert _abstracts_read(case, WebLog(scholar=["méthode"])) == [(kept.url, expected)]
+    dated = _case(records=[_record(published="2025-06-01").model_dump()])
+    [(_, text)] = _abstracts_read(dated, WebLog(scholar=["méthode"]))
+    assert text.startswith("Une méthode (publiée : 2025-06-01)\n\n")
 
 
 def _scope(root: Path) -> RequestScope:
