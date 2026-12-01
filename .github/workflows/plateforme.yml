@@ -54,7 +54,8 @@ jobs:
       # engine, the approvals, the governance, the live adapter, the network guard-rails of the
       # reader plugins (ADR-043), the deep research engine (ADR-045), the code pack (ADR-047), the
       # memory reader (ADR-072), the business, learning, reports, cyber packs, the Claude Code
-      # eval bench (ADR-074) and the audit key with its enrolment (ADR-077).
+      # eval bench (ADR-074), the audit key with its enrolment (ADR-077) and the user's figures
+      # journaled by the hooks (ADR-076).
       - run: >-
           uv run pytest --cov=core/risk_gate --cov=core/policy --cov=core/approvals
           --cov=core/governance --cov=core.execution.live --cov=core/net --cov=core/research
@@ -70,6 +71,7 @@ jobs:
           --cov=plugins.cyber_cve.server --cov=plugins.cyber_cve.settings
           --cov=plugins.cyber_attack.models --cov=plugins.cyber_attack.search
           --cov=plugins.cyber_attack.server --cov=core.audit.keyed --cov=interfaces.cli.audit_key
+          --cov=core.verification.user_said
           --cov-branch --cov-fail-under=100
           --cov-report=term-missing:skip-covered
       - run: uv run cerveau config check
