@@ -74,6 +74,42 @@
             "onFailure": "block"
           }
         ]
+      },
+      {
+        "matcher": "^(?:mcp__.+|CronCreate|ScheduleWakeup|Agent|Task|SendMessage)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard_bridge.py"],
+            "timeout": 15,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/record_prompt.py"],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard_answer.py"],
+            "timeout": 30
+          }
+        ]
       }
     ],
     "PostToolUse": [
