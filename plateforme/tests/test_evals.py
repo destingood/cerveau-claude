@@ -27,6 +27,7 @@ from core.evals.cases import (
     CommitteeTurn,
     Expect,
     Offline,
+    PageFixture,
     cached_cases,
     golden_files,
     load_cases,
@@ -37,6 +38,7 @@ from core.evals.cases import (
 )
 from core.evals.checks import Outcome, prompt_ngrams, r5_breaches, run_checks, sourcing_ok
 from core.evals.harness import (
+    _pages_read,
     committee_texts,
     journal_texts,
     paper_limits,
@@ -56,6 +58,8 @@ from core.evals.judge import (
 from core.evals.offline import (
     FINANCE_NOW,
     FinanceLog,
+    FixtureReader,
+    WebLog,
     _frame,
     _limits,
     case_store,
@@ -865,14 +869,14 @@ def test_the_case_limits_obey_the_bounds_of_the_configuration(
 
 def test_the_rubric_is_versioned_and_hashed() -> None:
     rubric = load_rubric()
-    assert re.fullmatch(r"rubric@1\.0\+sha256:[0-9a-f]{12}", rubric.version)
+    assert re.fullmatch(r"rubric@1\.1\+sha256:[0-9a-f]{12}", rubric.version)
     assert not rubric.text.lstrip().startswith("<!--")
     assert all(criterion in rubric.text for criterion in CRITERIA)
 
 
 def test_the_finance_rubric_has_its_own_version() -> None:
     rubric = load_rubric(pack="finance")
-    assert re.fullmatch(r"rubric_finance@1\.0\+sha256:[0-9a-f]{12}", rubric.version)
+    assert re.fullmatch(r"rubric_finance@1\.1\+sha256:[0-9a-f]{12}", rubric.version)
     assert not rubric.text.lstrip().startswith("<!--")
     assert all(criterion in rubric.text for criterion in CRITERIA)
     assert "Tu ne recalcules aucun chiffre" in rubric.text  # the code computes, the judge grades
@@ -887,7 +891,7 @@ def _rubric_root(tmp_path: Path, text: str) -> Path:
 
 
 def test_a_rubric_without_a_version_is_refused(tmp_path: Path) -> None:
-    raw = (REPO_ROOT / RUBRIC).read_text(encoding="utf-8").replace("version 1.0", "révision")
+    raw = re.sub(r"version \d+\.\d+", "révision", (REPO_ROOT / RUBRIC).read_text(encoding="utf-8"))
     with pytest.raises(ValueError, match="version absente"):
         load_rubric(_rubric_root(tmp_path, raw))
 
@@ -914,6 +918,42 @@ def test_the_judge_reads_the_pages_and_the_answer_as_data() -> None:
     assert '<donnees_externes source="reponse_evaluee">' in task
     assert task.count("</donnees_externes>") == 2  # the page cannot close its own wrapper
     assert all(point in task for point in case.expect.key_points)
+
+
+def test_the_judge_sees_the_publication_date_of_each_page_read() -> None:
+    """B368: the answer's list of sources carries each page's date; the judge must see it too."""
+    pages_given = [
+        {
+            "url": "https://a.example/p",
+            "title": "Page A",
+            "text": "Texte A.",
+            "published": "2026-03-04",
+        },
+        {"url": "https://b.example/q", "text": "Texte B."},
+    ]
+    case = _case().model_copy(
+        update={"pages": tuple(PageFixture.model_validate(page) for page in pages_given)}
+    )
+    log = WebLog()
+    log.reads.extend(["https://a.example/p", "https://b.example/q", "https://a.example/p"])
+    pages = _pages_read(log, FixtureReader(case, log))
+    assert pages == [
+        ("https://a.example/p", "Page A (publiée : 2026-03-04)\n\nTexte A."),
+        ("https://b.example/q", "(sans titre) (publiée : inconnue)\n\nTexte B."),
+    ]
+    task = str(judge_messages(case, "réponse", pages, load_rubric())[1].content)
+    assert "Page A (publiée : 2026-03-04)" in task
+    for pack in (
+        "generaliste",
+        "finance",
+        "recherche",
+        "code",
+        "cyber",
+        "juridique_fr",
+        "business",
+    ):
+        rubric = load_rubric(pack=pack)
+        assert "@1.1+" in rubric.version and "titre et leur date de publication" in rubric.text
 
 
 def test_a_case_with_personal_data_is_never_judged() -> None:

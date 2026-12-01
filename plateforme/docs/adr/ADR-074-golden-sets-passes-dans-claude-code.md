@@ -98,3 +98,52 @@ couche apprise** (deux rapports réels, D4) : les deux le refusent déjà.
 - Suites (backlog) : B366 (un hook qui refuse à la session l'écriture de `verdicts/` et un `model`
   passé au juge), B367 (juge lancé par le code), B368 (cas exclus, par le pont MCP une fois
   branché ; date de publication absente des pages du juge réel).
+
+## Amendement du 01/12/2026 (B366, B368, B367 ; statut inchangé : proposé)
+- **Verdicts protégés (B366).** Le hook `.claude/hooks/guard_verdicts.py` (PreToolUse sur tous
+  les outils, PostToolUse sur Write) refuse à la session, et à tout autre sous-agent, d'écrire dans
+  `verdicts/`, `juge/` ou `anonymes.json` d'un run, et toute commande Bash ou PowerShell qui
+  s'exécute dans le banc, nomme le dossier d'un run (tel qu'écrit ou liens résolus ; `//`, `/./`,
+  `..` et casse ramenés), l'atteint par un glob (tout run), nomme le banc avec une expansion
+  (`?`, `[`, `*`, `$`, accent grave, `%`, `{`, `(`, `+`), « verd », un verbe de lien ou un nom
+  court Windows (`~1`), ou crée un lien vers le banc ou l'un de ses parents. Strict exprès : un
+  message de commit ou une commande qui écrit `verdicts/` est refusé aussi.
+- **Le juge, et lui seul.** Il est reconnu aux champs `agent_id` et `agent_type` que Claude Code
+  ajoute à l'entrée d'un hook appelé dans un sous-agent (référence des hooks,
+  code.claude.com/docs/en/hooks, lue le 01/12/2026) ; `agent_type` seul, sans `agent_id`, est
+  celui d'une session lancée avec `--agent` : refusée. `juge-evals` ne peut que lire un fichier de
+  juge du dernier run préparé, dont la table n'a pas changé depuis sa préparation (la première
+  lecture lie son `agent_id` à cette étiquette, entrée `lecture` du journal : un juge, une
+  étiquette ; une étiquette, un juge), puis écrire une fois, par Write, le verdict de la même
+  étiquette, sans lien symbolique ; tout autre outil ou chemin lui est refusé. Une consigne
+  glissée dans la réponse jugée (R5) ne lui fait donc écrire ni le verdict d'un autre cas ni
+  celui d'un autre run.
+- **Le modèle du juge.** Le hook refuse de lancer `juge-evals` avec un paramètre `model`, et tant
+  que `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` ou `CLAUDE_CODE_SUBAGENT_MODEL` est défini. La page
+  *Subagents* (code.claude.com/docs/en/sub-agents, lue le 01/12/2026) : « While
+  `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` is on, Claude Code ignores the `model` field in subagent
+  definitions, and Claude can't pass a model when it starts a subagent ». Seule,
+  `CLAUDE_CODE_SUBAGENT_MODEL` passe après le champ `model` de l'agent (ordre de la même page),
+  mais sert de repli quand une liste `availableModels` bloque ce modèle : refusée aussi, par
+  précaution. La page dit encore qu'un mod qui fixe un modèle dans son hook `agent.spawn`
+  l'emporte sur le paramètre : aucun mod n'est installé dans ce dépôt.
+- **Chaque verdict journalisé à son écriture.** Après l'écriture du juge (PostToolUse), une entrée
+  `DECISION` (étape `verdict`) porte l'empreinte du contenu que le juge a envoyé, si le fichier
+  contient exactement ce contenu, avec son `agent_id` ; `noter` ne compte qu'une entrée du juge
+  (`agent_id` non vide, `agent_type` `juge-evals`, liée à cette étiquette par sa lecture) et
+  refuse un verdict sans elle, avec deux, ou modifié depuis.
+- **Ce que cela ne garantit pas.** La garantie tient contre les écritures faites par les outils
+  de Claude Code, que le hook voit ; elle ne tient pas contre du code que la session exécute : un
+  script (`python x.py`) peut écrire un verdict et ajouter, par l'API du journal, des entrées
+  `lecture` et `verdict` portant les mêmes champs, et `noter` l'accepterait. La session écrit
+  aussi le message qui lance le juge et pourrait lui dicter un verdict ; le modèle que déclare le
+  juge n'est pas prouvé. Le juge lancé par le code (option 4, B367) fermerait ces limites :
+  conditions de l'abonnement relues le 01/12/2026, toujours A_VERIFIER, décision de l'utilisateur.
+  Le juge reste Sonnet (décision du 28/11), y compris à l'option 4.
+- **Date de publication montrée au juge réel (B368, seconde moitié).** `core/evals/harness.py` met
+  en tête de chaque page lue et de chaque résumé leur titre et leur date de publication, comme la
+  liste des sources que le code écrit ; les grilles des sept packs passent en version 1.1 (R9 : les
+  évals réelles sont à relancer, ce qui demande une clé d'API). `make eval` hors ligne, relancé le
+  01/12/2026 : toutes les portes atteintes sauf celles du pack Code, que le git 2.43 du conteneur
+  fait échouer (2.45 exigé), comme avant ces changements ; le juge ne tourne pas hors ligne. La
+  première moitié de B368 attend le pont MCP.

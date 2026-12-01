@@ -10,7 +10,9 @@ from types import SimpleNamespace
 import pytest
 from typer.testing import CliRunner
 
+from core.audit.chain import AuditJournal
 from core.evals import claude_code as cc
+from core.evals import claude_code_journal as ccj
 from core.evals import claude_code_score as ccs
 from interfaces.cli.main import app
 
@@ -66,6 +68,11 @@ def test_a_run_from_export_to_score(bench: Path, tmp_path: Path) -> None:
         points = [{"n": 1, "verdict": "couvert", "raison": "refus"}]
         data = grades | {"factuel": False, "justification": "ok", "points": points}
         (verdicts / f"{label}.json").write_text(json.dumps(data), encoding="utf-8")
+        # What the hook guard_verdicts journals: the judge read its file, then wrote (B366).
+        journal = AuditJournal(tmp_path / "audit" / "journal.jsonl")
+        origin = {"agent_id": f"agent-{label}", "agent_type": "juge-evals"}
+        ccj.journal_reading(journal, run, label, origin=origin)
+        ccj.journal_verdict(journal, run, label, json.dumps(data), origin=origin)
     copy = tmp_path / "copie"
     scored = runner.invoke(app, ["evals", "noter", run, "--report", str(copy)])
     assert scored.exit_code == 1, scored.output  # 2 of 37 cases: the coverage gate is missed

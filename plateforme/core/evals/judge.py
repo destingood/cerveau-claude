@@ -134,6 +134,13 @@ def load_rubric(root: Path = REPO_ROOT, pack: str = GENERAL_PACK) -> Rubric:
     return Rubric(text=text, version=f"{name}@{version.group(1)}+sha256:{digest}")
 
 
+def reference(title: str | None, published: str | None, text: str) -> str:
+    """A page or an abstract as the judge reads it: its title and publication date first, those
+    the code writes in the answer's list of sources (B368), then its text."""
+    head = f"{title or '(sans titre)'} (publiée : {published or 'inconnue'})"
+    return f"{head}\n\n{text}"
+
+
 def judge_messages(
     case: Case, answer_markdown: str, pages: Sequence[tuple[str, str]], rubric: Rubric
 ) -> list[BaseMessage]:

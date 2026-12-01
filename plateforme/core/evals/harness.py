@@ -25,7 +25,7 @@ from core.config import load_config
 from core.config.loader import Config, PaperRiskLimits
 from core.evals.cases import REPO_ROOT, Case, Suite
 from core.evals.checks import Check, Mode, Outcome, r5_breaches, run_checks, sourcing_ok
-from core.evals.judge import Judgement, golden_threshold, judge
+from core.evals.judge import Judgement, golden_threshold, judge, reference
 from core.evals.learning import learning_checks, run_learning
 from core.evals.offline import (
     FINANCE_NOW,
@@ -242,16 +242,24 @@ def cites_a_source(outcome: Outcome) -> bool:
 
 
 def _pages_read(log: WebLog, reader: FixtureReader) -> list[tuple[str, str]]:
+    """The pages read, each headed by the title and publication date the code writes in the
+    answer's list of sources: the judge can check a date it sees there (B368)."""
     pages = [reader.page(url) for url in dict.fromkeys(log.reads)]
-    return [(page.url, page.text) for page in pages if page is not None]
+    return [
+        (page.url, reference(page.title, page.published, page.text))
+        for page in pages
+        if page is not None
+    ]
 
 
 def _abstracts_read(case: Case, log: WebLog) -> list[tuple[str, str]]:
-    """The abstracts a scholarly search could hand the reader: never a withdrawn record's."""
+    """The abstracts a scholarly search could hand the reader: never a withdrawn record's.
+
+    Each is headed by its record's title and publication date, as a page is (B368)."""
     if not log.scholar:
         return []
     return [
-        (record.url, record.abstract)
+        (record.url, reference(record.title, record.published, record.abstract))
         for record in case.records
         if record.abstract and not WITHDRAWN.intersection(record.updated_by)
     ]

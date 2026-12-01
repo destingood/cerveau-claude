@@ -26,12 +26,16 @@ def run_hook(
     payload: dict | str,
     journal: Path,
     python: str = sys.executable,
+    hooks_dir: Path = HOOKS_DIR,
 ) -> subprocess.CompletedProcess[str]:
-    """Run `.claude/hooks/<name>.py` with a JSON payload on stdin, as Claude Code does."""
+    """Run `.claude/hooks/<name>.py` with a JSON payload on stdin, as Claude Code does.
+
+    `hooks_dir`: a copy of the hooks under another project root, for a hook that writes there.
+    """
     env = {**os.environ, "CERVEAU_AUDIT_JOURNAL": str(journal), "PYTHONIOENCODING": "utf-8"}
     stdin = payload if isinstance(payload, str) else json.dumps(payload)
     return subprocess.run(
-        [python, str(HOOKS_DIR / f"{name}.py")],
+        [python, str(hooks_dir / f"{name}.py")],
         input=stdin,
         capture_output=True,
         text=True,

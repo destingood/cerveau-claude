@@ -16,7 +16,9 @@ A run lives in ``var/evals/claude-code/<run>/``:
 3. ``preparer-juge`` checks each answer, writes one judge file per answer under an anonymous
    label, in a shuffled order, and journals the answers' digests: an answer edited afterwards is
    refused when the run is scored.
-4. The judge subagent writes ``verdicts/<label>.json`` (``BenchVerdict``);
+4. The judge subagent writes ``verdicts/<label>.json`` (``BenchVerdict``); the hook
+   ``.claude/hooks/guard_verdicts.py`` lets no one else write there and journals each verdict as
+   soon as it is written (``core/evals/claude_code_journal.py``, B366);
    ``core/evals/claude_code_score.py`` scores the run.
 
 Held-out cases (``learning.holdout_percent`` of ``config/evals.yaml``, ``core/learning/gate.py``)
@@ -26,7 +28,6 @@ written where the learning loop reads (no FEEDBACK nor ERROR entry, no learned s
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from collections.abc import Iterable, Sequence
@@ -41,6 +42,14 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from core.audit.chain import AuditJournal
 from core.config.loader import Config
 from core.evals.cases import Case, PageFixture, cached_web, load_cases
+from core.evals.claude_code_journal import (
+    BENCH_DIR,
+    RUN_ID,
+    STATUS,
+    VERDICTS_DIR,
+    request_id,
+    sha256,
+)
 from core.evals.judge import MAX_GRADE, JudgeVerdict, judge_messages, load_rubric
 from core.guardrails.input import mark_untrusted
 from core.learning.gate import held_out
@@ -57,18 +66,15 @@ from core.orchestrator.state import (
 from core.verification.citations import citation_numbers
 from core.verification.quotes import MAX_QUOTE_CHARS, check_quote
 
-BENCH_DIR = Path("var") / "evals" / "claude-code"
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 ANSWER_PROMPT = "reponse_claude_code.md"
 JUDGE_PROMPT = "juge_claude_code.md"
 JUDGE_AGENT = Path(".claude") / "agents" / "juge-evals.md"
 MANIFEST = "manifeste.json"
 LABELS = "anonymes.json"
-QUESTIONS_DIR, ANSWERS_DIR, JUDGE_DIR, VERDICTS_DIR = "questions", "reponses", "juge", "verdicts"
-RUN_ID = re.compile(r"^[0-9]{8}T[0-9]{6}-[0-9a-f]{6}$")
+QUESTIONS_DIR, ANSWERS_DIR, JUDGE_DIR = "questions", "reponses", "juge"
 FAMILIES = ("opus", "sonnet", "haiku", "fable")  # the Claude Code aliases (docs read 2026-11-28)
 OPTIONAL = "(facultatif)"  # a key point a complete answer may leave out (golden sets)
-STATUS = "evals_claude_code"  # never campagne_eval nor rapport_eval: no promotion (ADR-074)
 APP_CONTEXT = "banc d'évals dans Claude Code (ADR-074) : aucun outil, pages fournies"
 _VERSION = re.compile(r"\bversion (\d+\.\d+)\b")
 Step = Literal["export", "juge", "notation"]
@@ -230,10 +236,6 @@ def is_optional(point: str) -> bool:
     return OPTIONAL in point.casefold()
 
 
-def sha256(text: str) -> str:
-    return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
 def prompt_version(name: str) -> str:
     """``<stem>@<version>+sha256:<12 hex>`` of a bench prompt, journaled with the run (R11)."""
     raw = (PROMPTS_DIR / name).read_text(encoding="utf-8")
@@ -303,7 +305,7 @@ def journal_step(
     journal.append(
         actor="interface",
         event="DECISION",
-        request_id=f"evals-cc-{run}",
+        request_id=request_id(run),
         versions={"config": config.digest},
         payload={"status": STATUS, "etape": step, "run": run, **payload},
     )
@@ -316,7 +318,7 @@ def journaled(journal: AuditJournal, run: str, step: Step) -> dict[str, Any] | N
         return None
     for line in journal.path.read_text(encoding="utf-8").splitlines():
         entry = json.loads(line)
-        if entry.get("request_id") != f"evals-cc-{run}" or entry.get("payload_ref") is None:
+        if entry.get("request_id") != request_id(run) or entry.get("payload_ref") is None:
             continue
         payload = journal.read_payload(entry["payload_ref"])
         if payload.get("status") == STATUS and payload.get("etape") == step:
