@@ -69,3 +69,18 @@ l'activer :
    commande `uv`, arguments `run --project <dossier de la plateforme> python -m interfaces.mcp_server`.
 2. Ajouter ses cinq outils à la liste d'autorisation de `.claude/hooks/guard_mcp.py`
    (`PROJECT_TOOLS`) ; sans cela, le garde-fou les refuse.
+
+## Amendement du 01/12/2026 : les hooks de B360 viennent avec `.mcp.json` (ADR-076)
+Trois hooks de `.claude/settings.json` (`record_prompt`, `guard_bridge`, `guard_answer`) ne font
+rien tant que `.mcp.json` ne déclare pas `cerveau-plateforme` ; dès qu'il le déclare, ils
+journalisent les chiffres des messages, la poignée de main de chaque `verifier` et refusent la fin
+d'un tour dont les chiffres ne sont pas vérifiés. Sans eux, `verifier` répond par une erreur.
+Avant l'étape 1 ci-dessus :
+- la clé d'empreinte enrôlée (ADR-077) ;
+- Claude Code en version 2.1.295 au moins (`onFailure` des hooks ; `mcp_server.source`, que
+  `guard_bridge` exige, demande 2.1.274) ;
+- après l'étape 2, les essais et les points `A_VERIFIER` de l'ADR-076 (« Mise en service »).
+
+L'étape 1 se fait désormais dans le `.mcp.json` du projet seulement : `guard_bridge` refuse un
+outil du pont dont la source n'est pas la configuration du projet (`mcp_server.source`), et les
+hooks ne s'activent qu'avec ce fichier.

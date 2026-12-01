@@ -58,7 +58,8 @@ Pour le pont (`trace(..., metrics=True, user=...)`, `Bridge.verify`) :
 ## Conséquences
 - Corpus après ce changement : 21 refus sur 21, 18 acceptations sur 18 ; ces planchers ne
   peuvent que monter (R9).
-- **Limite honnête des citations** : Claude les écrit lui-même ; le pont ne voit pas le message de
+- **Limite honnête des citations** (levée le 01/12/2026 : citations retirées, voir l'amendement
+  B360 en fin de page) : Claude les écrit lui-même ; le pont ne voit pas le message de
   l'utilisateur. Un chiffre inventé recopié dans `citations_utilisateur` passe, mais il reste
   visible dans la liste `utilisateur` et compté au journal ; il ne peut ni porter une mesure ni
   contredire une source. La vraie preuve viendra quand le pont recevra le message de
@@ -70,7 +71,8 @@ Pour le pont (`trace(..., metrics=True, user=...)`, `Bridge.verify`) :
   refusée ; « rendement » et « performance » seuls ne sont pas des mesures (un taux d'OAT, un
   indice).
 - `verifier` reste facultatif (G-9) : il devient obligatoire quand le pont recevra la réponse
-  finale avant envoi, hors de ce changement (B360).
+  finale avant envoi, hors de ce changement (B360). *Fait le 01/12/2026 par les hooks
+  (ADR-076) : voir l'amendement B360.*
 - L'orchestrateur, le comité et les évals gardent `metrics=False` : la règle des mesures leur
   sera appliquée après une mesure de leurs golden sets (R9, B361).
 - Réversible : chaque règle a son test (`tests/test_verification_numbers.py`,
@@ -146,3 +148,27 @@ d'espèces », « cinq milliards d'années »), lues désormais comme nombres et
 mêmes pages ; B93 en change 22, toutes côté source (heure de Paris et heure UTC ajoutées). Les
 suites d'évals hors ligne (`make eval`) n'ont pas pu tourner dans la session de mise en œuvre
 (hook) : à lancer avant la fusion.
+
+## Amendement du 01/12/2026 : les chiffres de l'utilisateur et la vérification obligatoire (B360)
+Plan validé par l'utilisateur le 01/12/2026 ; détail et limites dans l'ADR-076.
+- **`citations_utilisateur` est retiré** de `verifier`, et `trace(..., user=...)` remplacé par
+  `trace(..., said=...)`. Un chiffre de l'utilisateur ne se prouve plus par ce que Claude recopie :
+  le hook `UserPromptSubmit` (`record_prompt`) journalise chaque message par les empreintes à clé
+  `user-figure` de ses nombres et de ses dates (`core/verification/user_said.py`), et le pont lit
+  celles de la session de l'appel, apprise par la poignée de main du hook `guard_bridge`. La règle
+  d'appariement devient celle d'une même valeur : mêmes valeur, arrondi, pourcentage et devise,
+  quelle que soit l'écriture (« 25000 euros », « vingt-cinq mille euros » pour « 25 000 € » ;
+  jamais « 25 k€ »), et un signe qui concorde. Un chiffre de l'utilisateur ne porte toujours jamais
+  une mesure, ne contredit jamais une source et reste listé à part (`utilisateur`).
+- **G-9 est levé** : `verifier` est obligatoire. Dans une session qui a utilisé le pont, le hook
+  `Stop` (`guard_answer`) refuse la fin d'un tour dont la réponse cite un nombre ou une date sans
+  vérification réussie de ce texte exact (même session, même message). Ce qui reste : le texte
+  s'est déjà affiché ; le plafond de huit continuations de Claude Code peut finir le tour, ce qui
+  est journalisé et dit à l'utilisateur.
+- L'entrée de chaque vérification porte désormais `session_id`, `prompt_id`, `tool_use_id`, la
+  poignée de main et l'empreinte à clé du brouillon, en plus des comptes (`citations_utilisateur`
+  n'y figure plus) ; la date du jour est prise à Paris.
+- Corpus du pont : les cas de citation deviennent des messages journalisés ; trois brouillons
+  s'ajoutent (un nombre recopié en citation mais absent du message, un nombre du message d'une
+  autre session, un montant de l'utilisateur écrit en lettres) : 26/28 et 21/22 avant, 28/28 et
+  22/22 après ; planchers relevés (R9).
