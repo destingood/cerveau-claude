@@ -41,6 +41,13 @@ from the tool outputs, the question and the pages.
 
 - Every number is checked, small bare counts included (B33): the system prompt asks the model to
   write the counts that structure an answer in letters ("trois options").
+- Numbers written in words (B34, ``words.py``) are read when they carry a percent (``douze pour
+  cent``, ``twelve percent``), a currency (``quatre-vingt-dix-neuf euros``, ``trois millions
+  d'euros``), a scale of a million or more (``deux milliards``) or decimals (``deux virgule
+  cinq``, ``two point five``); their sign and metric are read as for digits. A bare word stays
+  unread, as the counts of B33 (``trois options``, ``l'un des``, ``mille mercis``, ``en deux
+  mille vingt-six``), and so does a lone ``un``, ``une`` or ``one`` without a percent: an
+  article as often as a number (``pour un euro investi``).
 - Not read: dates and times (``dates.py`` checks them; a year alone is a number, supported by
   the years of the source dates), citation markers ``[n]``, pseudonyms ``<PERSONNE_1>``, URLs,
   list markers at the start of a line, ordinals (``1er``, ``2e``, ``3rd``) and numbers glued to
@@ -51,7 +58,6 @@ from the tool outputs, the question and the pages.
   number to check.
 - A number given as a computed metric (``metrics.py``) is supported by a tool figure of that
   metric only, when the caller asks for it (``supporting(..., metrics=True)``).
-- Numbers written in words ("trois millions") are not read: the system prompt asks for digits.
 """
 
 from __future__ import annotations
@@ -66,6 +72,7 @@ from typing import Literal
 from core.verification.citations import CITATION
 from core.verification.dates import date_spans, extract_dates, years
 from core.verification.metrics import draft_metric
+from core.verification.words import WordNumber, word_numbers
 
 Sign = Literal["-", "+"]
 Form = Literal["pourcent", "fraction", "decimal", "entier"]  # how a text writes a number
@@ -159,6 +166,10 @@ _WORD = re.compile(r"[^\W\d_][\w-]*")  # l'augmentation: two words
 _CLAUSE_END = re.compile(r"[;!?\n]|[.,:](?=\s|$)")
 _AFTER = re.compile(r"\s*(?:(?i:de|en)\s+|(?i:d)['’])?(?P<word>[^\W\d_][\w-]*)")
 _LEVEL = re.compile(r"(?i)(?<![^\W\d_])(?:à|to|at)\s*[€$£]?\s*$")  # « a reculé à 182,40 € »
+_WORD_PERCENT = re.compile(r"\s?(?:%|(?i:pour\s?cent|per\s?cent|percent)\b)")
+_WORD_CURRENCY = re.compile(
+    r"\s?(?:(?i:d['’]|de\s+))?(?P<currency>[€$£]|(?i:euros?|dollars?|eur|usd)\b)"
+)
 WORDS_BEFORE = 5  # how far before a number a direction word still applies to it
 _LOOK_BEHIND = 160  # characters read before a number for its clause
 
@@ -361,12 +372,68 @@ def _written_sign(text: str, start: int) -> Sign | None:
     return "-" if before in _MINUS else "+" if before in _PLUS else None
 
 
+def _word_mention(
+    text: str, cleaned: str, index: list[int], number: WordNumber
+) -> tuple[NumberMention, int] | None:
+    """B34: a number in words, when a percent, a currency, a scale or decimals make it a claim."""
+    start, end = number.start, number.end
+    if cleaned[:start].rstrip()[-1:].isdecimal():  # « 3  millions »: the scale of digits
+        return None
+    percent = _WORD_PERCENT.match(cleaned, end)
+    end = percent.end() if percent else end
+    money = _WORD_CURRENCY.match(cleaned, end)
+    currency = _currency(money.group("currency")) if money else None
+    end = money.end() if money else end
+    article = number.single and number.readings[0][0] == 1  # un, une, one
+    if article and not percent:
+        return None
+    if not (percent or currency or number.large or number.decimal):
+        return None
+    readings: list[Reading] = []
+    for value, half in number.readings:
+        readings.append(Reading(value, half))
+        if percent:
+            readings.append(Reading(value / 100, half / 100, fraction=True))
+    first, last = index[start], index[end - 1] + 1
+    mention = NumberMention(
+        text=text[first:last].strip(),
+        start=first,
+        end=last,
+        readings=tuple(dict.fromkeys(readings)),
+        percent=percent is not None,
+        currency=currency,
+        bare=not (number.large or percent or currency),
+        sign=_word_sign(cleaned, start, end),
+        metric=draft_metric(cleaned, start, end),
+        level=_LEVEL.search(cleaned, max(0, start - 8), start) is not None,
+    )
+    return mention, end
+
+
+def _word_mentions(
+    text: str, cleaned: str, index: list[int], digits: list[tuple[int, int]]
+) -> list[NumberMention]:
+    """The numbers in words of ``cleaned`` that no number in digits overlaps."""
+    mentions: list[NumberMention] = []
+    taken = 0  # where the unit of the last number read ends: « douze pour cent »
+    for number in word_numbers(cleaned):
+        if number.start < taken or any(s < number.end and number.start < e for s, e in digits):
+            continue
+        found = _word_mention(text, cleaned, index, number)
+        if found is not None:
+            mentions.append(found[0])
+            taken = found[1]
+    return mentions
+
+
 def extract_numbers(text: str) -> list[NumberMention]:
     joined, index = _joined(masked(text))
     cleaned = _NOT_NUMBERS.sub(_blank, _without_dates(joined))
     mentions: list[NumberMention] = []
+    digits: list[tuple[int, int]] = []
     for match in _NUMBER.finditer(cleaned):
         start, end = match.span()
+        digits.append((start, end))
         if _label(cleaned, start, match):
             continue
         before = cleaned[start - 1] if start else ""
@@ -389,7 +456,8 @@ def extract_numbers(text: str) -> list[NumberMention]:
                 level=_LEVEL.search(cleaned, max(0, start - 8), start) is not None,
             )
         )
-    return mentions
+    mentions += _word_mentions(text, cleaned, index, digits)
+    return sorted(mentions, key=lambda mention: mention.start)
 
 
 def _form(mention: NumberMention, reading: Reading) -> Form:

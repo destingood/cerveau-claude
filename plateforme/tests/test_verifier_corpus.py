@@ -1,14 +1,15 @@
 """The corpus of the `verifier` tool of the MCP bridge (plan B1.1, audit of 20/11, G-1 and G-10).
 
-23 drafts that invent a number or a date, each with the tool outputs of its session, must be
-refused; 18 correct drafts must be accepted. The audit's own 39 drafts were not kept: this corpus
+24 drafts that invent a number or a date, each with the tool outputs of its session, must be
+refused; 19 correct drafts must be accepted. The audit's own 39 drafts were not kept: this corpus
 rebuilds them (the three known examples first) and adds the other ways to launder a number.
 
 Baseline, measured on 26/11/2026 on the code before B1.1 (``Bridge.verify(draft)``, without the
 date of the day nor the user's citations): 5 of 21 invented drafts refused, 9 of 18 correct
 drafts accepted (the audit measured 5/21 and 11/18 on its own corpus). After B1.1: 21/21, 18/18.
 B92 (01/12/2026) adds two drafts that turn a positive figure into a fall: 21/23 before, 23/23
-after. The floors below can only go up (R9).
+after. B34 (01/12/2026) adds a number in words to each side: 23/24 and 19/19 before, 24/24 and
+19/19 after. The floors below can only go up (R9).
 """
 
 from __future__ import annotations
@@ -31,8 +32,8 @@ from core.verification.figures import Figure, amount, count, percent, plain, pri
 from core.verification.trace import tool_output
 from interfaces.mcp_server.server import MAX_CITATION_CHARS, MAX_CITATIONS, Bridge, build_server
 
-REFUSED_FLOOR = 23  # of 23: baseline 5 (of 21)
-ACCEPTED_FLOOR = 18  # of 18: baseline 9
+REFUSED_FLOOR = 24  # of 24: baseline 5 (of 21)
+ACCEPTED_FLOOR = 19  # of 19: baseline 9 (of 18)
 TODAY = datetime(2026, 11, 26, 10, 30, tzinfo=timezone(timedelta(hours=1)))
 
 
@@ -276,6 +277,12 @@ INVENTED = [
         "Ta perte maximale sur un an est de 1,8 %.",
         ("performance_report", "web_search"),
     ),
+    # A number in words (B34).
+    Case(
+        "volatilité écrite en lettres (B34)",
+        "Ta volatilité annualisée est de douze pour cent.",
+        ("risk_report",),
+    ),
     # The user's citations, which Claude writes itself.
     Case(
         "citation de l'utilisateur présentée comme une VaR",
@@ -383,6 +390,11 @@ CORRECT = [
         ("performance_report", "risk_report"),
     ),
     Case(
+        "pourcentage écrit en lettres (B34)",
+        "Ta volatilité annualisée est d'environ quatorze pour cent.",
+        ("risk_report",),
+    ),
+    Case(
         "prix et dividende",
         "FICT-A a clôturé à 182,40 € le 25/11/2026, avec un dividende de 3,1 % par an.",
         ("market_data",),
@@ -407,9 +419,9 @@ def verdict(case: Case, tmp_path: Path) -> dict[str, Any]:
     return session(case, tmp_path).verify(case.draft, case.user)
 
 
-def test_the_corpus_has_23_invented_and_18_correct_drafts() -> None:
-    assert (len(INVENTED), len(CORRECT)) == (23, 18)
-    assert len({case.name for case in [*INVENTED, *CORRECT]}) == 41
+def test_the_corpus_has_24_invented_and_19_correct_drafts() -> None:
+    assert (len(INVENTED), len(CORRECT)) == (24, 19)
+    assert len({case.name for case in [*INVENTED, *CORRECT]}) == 43
 
 
 def test_the_scores_reach_their_floors(tmp_path: Path) -> None:
