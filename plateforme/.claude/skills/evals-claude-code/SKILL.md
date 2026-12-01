@@ -33,8 +33,11 @@ de lancer le banc depuis une session Opus.
    corrige pas après coup : relance un nouveau run.
 4. **Juger.** Pour chaque fichier `juge/jNN.md` listé, lance le sous-agent `juge-evals` avec ce
    seul message : « Juge le fichier <chemin>. » Un sous-agent par fichier, **sans paramètre
-   `model`** (il remplacerait celui du fichier de l'agent). Ne lis pas, n'écris pas et ne modifie
-   pas un verdict toi-même.
+   `model`** : il remplacerait celui du fichier de l'agent, et le hook `guard_verdicts` refuse
+   l'appel. Ne lis pas, n'écris pas et ne modifie pas un verdict toi-même : le hook refuse toute
+   écriture et toute commande sur `verdicts/` hors du juge, et journalise chaque verdict dès que
+   le juge l'écrit ; `noter` refuse un verdict absent du journal, écrit deux fois ou modifié
+   depuis (B366). Un refus du hook se signale à l'utilisateur ; il ne se contourne pas.
 5. **Noter.**
    ```bash
    uv run cerveau evals noter <run> [--report evals/reports/claude-code-<pack>-<AAAA-MM-JJ>]

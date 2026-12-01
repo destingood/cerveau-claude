@@ -9,8 +9,10 @@ agrees with the key points. The score of a case is the mean of the judge's grade
 ``config/evals.yaml``, which is read, never written (R9).
 
 A case fails with an error, and is not judged, when its answer is missing, malformed or edited
-after the judge files were prepared, when its verdict is missing or malformed, or when the judge
-is of the answering model's family: a model never grades itself.
+after the judge files were prepared, when its verdict is missing or malformed, when its verdict is
+not the one the judge subagent wrote (journaled once, at its writing, by the hook
+``guard_verdicts``: B366), or when the judge is of the answering model's family: a model never
+grades itself.
 """
 
 from __future__ import annotations
@@ -51,6 +53,7 @@ from core.evals.claude_code import (
     run_dir,
     sha256,
 )
+from core.evals.claude_code_journal import journaled_verdicts
 from core.evals.harness import CaseResult, cites_a_source, save_result
 from core.evals.judge import Judgement, golden_threshold, score
 from core.evals.report import Gate, Report, suite_report, write_report
@@ -112,6 +115,16 @@ def read_verdict(path: Path, case: Case) -> BenchVerdict:
         raise BenchError(f"verdict du juge invalide : {reason}") from None
 
 
+def check_journaled(digests: list[str], digest: str) -> None:
+    """The verdict is the judge's: journaled once, when the judge wrote it, unchanged since."""
+    if not digests:
+        raise BenchError("verdict absent du journal : écrit hors du sous-agent juge (B366)")
+    if len(digests) > 1:
+        raise BenchError(f"verdict écrit {len(digests)} fois : seule une écriture compte (B366)")
+    if digests[0] != digest:
+        raise BenchError("verdict modifié depuis son écriture par le juge (B366)")
+
+
 def judge_model(verdict: BenchVerdict, agent: str) -> str:
     """The model the judge says it is, when it names a family; else the subagent's own field."""
     return verdict.modele if family(verdict.modele) is not None else agent
@@ -146,8 +159,12 @@ def score_case(
     sources: list[ExportedSource],
     held: bool,
     question: str,
+    written: dict[str, list[str]],
 ) -> Scored:
-    """One case of the run: its checks, its judgement and whether it passes."""
+    """One case of the run: its checks, its judgement and whether it passes.
+
+    ``written``: the digests journaled for each verdict as the judge wrote it (B366).
+    """
     try:
         path = directory / QUESTIONS_DIR / f"{case.id}.md"
         sent = path.read_text(encoding="utf-8") if path.is_file() else ""
@@ -159,6 +176,8 @@ def score_case(
         label = next(lab for lab, cid in table["anonymes"].items() if cid == case.id)
         verdict_path = directory / VERDICTS_DIR / f"{label}.json"
         verdict = read_verdict(verdict_path, case)
+        verdict_digest = sha256(verdict_path.read_text(encoding="utf-8"))
+        check_journaled(written.get(label, []), verdict_digest)
         judged_by = judge_model(verdict, table["juge"])
         if family(judged_by) == family(manifest["modele_reponse"]):
             raise BenchError(f"juge du même modèle que la réponse ({judged_by})")
@@ -187,7 +206,6 @@ def score_case(
         judgement=judgement,
         markdown=seen.markdown,
     )
-    verdict_digest = sha256(verdict_path.read_text(encoding="utf-8"))
     return Scored(result, held, answer_digest, verdict_digest)
 
 
@@ -236,6 +254,7 @@ def score_run(
     threshold = golden_threshold(config, pack)
     cases = {case.id: case for case in pack_cases(root, pack)}
     web = cached_web(root)
+    written = journaled_verdicts(journal, run)
     scored = [
         score_case(
             cases[item["id"]],
@@ -247,6 +266,7 @@ def score_run(
             sources=list(case_sources(cases[item["id"]], web)),
             held=bool(item["tenu_a_l_ecart"]),
             question=item["question"],
+            written=written,
         )
         for item in manifest["cas"]
     ]

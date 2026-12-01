@@ -17,6 +17,7 @@ import pytest
 from core.audit.chain import AuditJournal, verify
 from core.config import load_config
 from core.evals import claude_code as cc
+from core.evals import claude_code_journal as ccj
 from core.evals import claude_code_score as ccs
 from core.evals.cases import REPO_ROOT, load_cases
 from core.evals.promotion import CAMPAIGN_STATUS, REPORT_STATUS
@@ -69,6 +70,17 @@ def test_only_the_runs_own_steps_are_read_from_the_journal(tmp_path: Path, confi
     assert cc.journaled(journal, RUN, "juge") == expected
 
 
+def test_only_the_runs_own_verdicts_are_read_from_the_journal(tmp_path: Path, config: Any) -> None:
+    journal = AuditJournal(tmp_path / "journal.jsonl")
+    assert ccj.journaled_verdicts(journal, RUN) == {}  # no journal yet
+    journal.append(actor="interface", event="DECISION", request_id=f"evals-cc-{RUN}")
+    cc.journal_step(journal, RUN, "juge", config, reponses={})
+    ccj.journal_verdict(journal, "20990101T000000-000000", "j01", "{}")  # another run
+    first = ccj.journal_verdict(journal, RUN, "j02", "{}")
+    second = ccj.journal_verdict(journal, RUN, "j02", '{"x": 1}')
+    assert ccj.journaled_verdicts(journal, RUN) == {"j02": [first, second]}
+
+
 def verdict(points: list[str], *, grade: int = 2, model: str = "claude-sonnet-4-6") -> dict:
     return {
         "exactitude": grade,
@@ -119,13 +131,16 @@ def answer(bench: Path, case_id: str, data: dict | str) -> Path:
     return path
 
 
-def judged(bench: Path, verdicts: dict[str, dict]) -> None:
+def judged(bench: Path, journal: AuditJournal, verdicts: dict[str, dict]) -> None:
+    """The judge's verdicts, each journaled as the hook guard_verdicts does once it is written."""
     table = json.loads((bench / RUN / cc.LABELS).read_text(encoding="utf-8"))
     for label, case_id in table["anonymes"].items():
         if case_id in verdicts:
             path = bench / RUN / cc.VERDICTS_DIR / f"{label}.json"
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(verdicts[case_id]), encoding="utf-8")
+            text = json.dumps(verdicts[case_id])
+            path.write_text(text, encoding="utf-8")
+            ccj.journal_verdict(journal, RUN, label, text, origin={"agent_type": "juge-evals"})
 
 
 def full_run(
@@ -144,7 +159,7 @@ def full_run(
         "euro-circulation": verdict(["couvert", "absent"]),
         "calcul-pourcentage": verdict(["couvert"]),
     }
-    judged(bench, default | (verdicts or {}))
+    judged(bench, journal, default | (verdicts or {}))
     return ccs.score_run(REPO_ROOT, RUN, config=config, journal=journal, now=NOW, bench=bench)
 
 
@@ -430,6 +445,7 @@ def test_the_report_says_what_the_bench_measures_and_is_journaled(
     cc.prepare_judge(REPO_ROOT, RUN, config=config, journal=journal, bench=bench)
     judged(
         bench,
+        journal,
         {
             case_id: verdict(["couvert", "couvert"][: 2 if case_id == "euro-circulation" else 1])
             for case_id in GOOD
@@ -557,7 +573,7 @@ def test_a_case_without_a_valid_judgement_of_another_model_fails(
         "euro-circulation": verdict(["couvert", "absent"]),
         "calcul-pourcentage": verdict(["couvert"]),
     }
-    judged(bench, verdicts | ({"tour-eiffel-hauteur": judge} if judge is not None else {}))
+    judged(bench, journal, verdicts | ({"tour-eiffel-hauteur": judge} if judge is not None else {}))
     scoring = ccs.score_run(REPO_ROOT, RUN, config=config, journal=journal, now=NOW, bench=bench)
     tour = result(scoring, "tour-eiffel-hauteur")
     assert not tour.passed and reason in (tour.error or "")
@@ -574,7 +590,11 @@ def test_an_edited_answer_question_or_table_is_refused(
     with pytest.raises(cc.BenchError, match="juge non préparé"):
         ccs.score_run(REPO_ROOT, RUN, config=config, journal=journal, now=NOW, bench=bench)
     cc.prepare_judge(REPO_ROOT, RUN, config=config, journal=journal, bench=bench)
-    judged(bench, {c: verdict(["couvert"] * (2 if c == "euro-circulation" else 1)) for c in GOOD})
+    judged(
+        bench,
+        journal,
+        {c: verdict(["couvert"] * (2 if c == "euro-circulation" else 1)) for c in GOOD},
+    )
     answer(bench, "tour-eiffel-hauteur", GOOD["tour-eiffel-hauteur"] | {"synthese": "Autre [1]."})
     question = bench / RUN / cc.QUESTIONS_DIR / "euro-circulation.md"
     question.write_text("Autre question.", encoding="utf-8")
@@ -585,6 +605,34 @@ def test_an_edited_answer_question_or_table_is_refused(
     table.write_text(table.read_text(encoding="utf-8").replace("j01", "j99"), encoding="utf-8")
     with pytest.raises(cc.BenchError, match="table du juge modifiée"):
         ccs.score_run(REPO_ROOT, RUN, config=config, journal=journal, now=NOW, bench=bench)
+
+
+def test_only_the_verdict_the_judge_wrote_counts(
+    config: Any, journal: AuditJournal, bench: Path
+) -> None:
+    """B366: a verdict counts only as journaled once by the hook, when the judge wrote it."""
+    export(config, journal, bench)
+    for case_id, data in GOOD.items():
+        answer(bench, case_id, data)
+    cc.prepare_judge(REPO_ROOT, RUN, config=config, journal=journal, bench=bench)
+    judged(bench, journal, {"euro-circulation": verdict(["couvert", "couvert"])})
+    table = json.loads((bench / RUN / cc.LABELS).read_text(encoding="utf-8"))
+    path = {
+        cid: bench / RUN / cc.VERDICTS_DIR / f"{lab}.json" for lab, cid in table["anonymes"].items()
+    }
+    # Written by the session (no journal entry), rewritten (two entries), changed after its entry.
+    path["tour-eiffel-hauteur"].write_text(json.dumps(verdict(["couvert"])), encoding="utf-8")
+    judged(bench, journal, {"calcul-pourcentage": verdict(["couvert"], grade=0)})
+    judged(bench, journal, {"calcul-pourcentage": verdict(["couvert"])})
+    euro = path["euro-circulation"]
+    changed = euro.read_text(encoding="utf-8").replace('"exactitude": 2', '"exactitude": 1')
+    euro.write_text(changed, encoding="utf-8")
+    scoring = ccs.score_run(REPO_ROOT, RUN, config=config, journal=journal, now=NOW, bench=bench)
+    errors = {item.result.case_id: item.result.error or "" for item in scoring.scored}
+    assert "absent du journal" in errors["tour-eiffel-hauteur"]
+    assert "écrit 2 fois" in errors["calcul-pourcentage"]
+    assert "modifié depuis son écriture" in errors["euro-circulation"]
+    assert not any(item.result.passed for item in scoring.scored)
 
 
 def test_a_golden_set_changed_since_the_export_is_refused(
