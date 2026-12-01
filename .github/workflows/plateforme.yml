@@ -49,17 +49,27 @@ jobs:
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      # Same as make test (GATE_COVERAGE in the Makefile): full line and branch coverage of the
-      # Risk Gate (ADR-031), the policy engine, the approvals, the governance, the live adapter,
-      # the network guard-rails of the reader plugins (ADR-043), the deep research engine
-      # (ADR-045) and the git reader of the code pack (ADR-047).
+      # Exactly GATE_COVERAGE in the Makefile (B364; tests/test_ci_coverage_gate.py fails if the
+      # two lists differ): full line and branch coverage of the Risk Gate (ADR-031), the policy
+      # engine, the approvals, the governance, the live adapter, the network guard-rails of the
+      # reader plugins (ADR-043), the deep research engine (ADR-045), the code pack (ADR-047), the
+      # memory reader (ADR-072), the business, learning, reports, cyber packs and the Claude Code
+      # eval bench (ADR-074).
       - run: >-
           uv run pytest --cov=core/risk_gate --cov=core/policy --cov=core/approvals
-          --cov=core/governance
-          --cov=core.execution.live --cov=core/net --cov=core/research --cov=core/code
-          --cov=core/memory
-          --cov-branch
-          --cov-fail-under=100
+          --cov=core/governance --cov=core.execution.live --cov=core/net --cov=core/research
+          --cov=core/code --cov=plugins/legifrance --cov=core/business --cov=core/memory
+          --cov=plugins/business_calc --cov=plugins/entreprises --cov=plugins/insee_stats
+          --cov=core.learning.calibration --cov=core.learning.forecasts --cov=core.learning.layer
+          --cov=core.learning.gate --cov=core.learning.patterns --cov=core.learning.champion
+          --cov=core/reports --cov=interfaces.cli.report --cov=core.evals.claude_code
+          --cov=core.evals.claude_code_journal --cov=core.evals.claude_code_score
+          --cov=interfaces.cli.claude_code_evals --cov=core/cyber --cov=plugins.cyber_cve.common
+          --cov=plugins.cyber_cve.epss --cov=plugins.cyber_cve.kev --cov=plugins.cyber_cve.models
+          --cov=plugins.cyber_cve.nvd --cov=plugins.cyber_cve.priority
+          --cov=plugins.cyber_cve.server --cov=plugins.cyber_cve.settings
+          --cov=plugins.cyber_attack.models --cov=plugins.cyber_attack.search
+          --cov=plugins.cyber_attack.server --cov-branch --cov-fail-under=100
           --cov-report=term-missing:skip-covered
       - run: uv run cerveau config check
 

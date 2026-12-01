@@ -568,8 +568,9 @@ hook au-dessus de 150 ms, premier démarrage après un changement compris ; `bra
   pour le pack routé et pseudonymise ; `cerveau memoire chercher "<texte>" --domaine <pack>` montre
   ce qui serait lu. Mesuré : 51 à 73 ms par requête sur un cerveau d'essai de 3 000 souvenirs ; 59
   tests, dont un qui vérifie qu'aucun fichier du cerveau ne change. Reste : valider la
-  correspondance des packs, mesurer la qualité du classement (B363), et aligner la couverture de
-  la CI sur le `Makefile` (B364).
+  correspondance des packs, mesurer la qualité du classement (B363). ✅ B364 fait le 01/12 : la CI
+  exige la couverture complète des 38 cibles du `Makefile`, et un test échoue si les deux listes
+  diffèrent.
 - **Réglages** : 42 fonctions bloquées ; Claude propose une valeur prudente par marqueur, tu fixes
   celles de gouvernance (courtier, capital, limites de perte, seuils d'autonomie, comptes à créer).
   ✅ Étape B3 faite le 27/11 (ton GO du 27/11) : 42 → 26 fonctions bloquées, 19 → 35 disponibles.

@@ -100,7 +100,7 @@ d'origine reste entre parenthèses. Dans chaque tableau, les éléments ouverts 
 ## Chaîne de livraison
 | # | Élément | Origine | Suite (phase d'origine) |
 |---|---|---|---|
-| B364 | La CI (`.github/workflows/plateforme.yml`, à la racine du dépôt) exige 100 % de couverture sur 8 modules seulement, contre la liste plus longue de `GATE_COVERAGE` du `Makefile` (dont `core/business`, `core/memory`, les plugins des packs) : l'y reprendre telle quelle | étape B2 (ADR-072), `Makefile` | Plan du cerveau, Bloc B |
+| B364 | ~~La CI (`.github/workflows/plateforme.yml`, à la racine du dépôt) exige 100 % de couverture sur 8 modules seulement, contre la liste plus longue de `GATE_COVERAGE` du `Makefile` (dont `core/business`, `core/memory`, les plugins des packs) : l'y reprendre telle quelle~~ : fait le 01/12/2026, la CI reprend la liste du `Makefile` (38 cibles) et `tests/test_ci_coverage_gate.py` échoue si les deux listes diffèrent | étape B2 (ADR-072), `Makefile` | Plan du cerveau, Bloc B |
 | B10 | Épingler les actions GitHub par SHA ; Dependabot ou Renovate | T6 | Plan v2 ét. 15 : amélioration continue (phase 1) |
 | B11 | Épingler les images Docker par digest | T6, ADR-004 | Plan v2 ét. 15 : amélioration continue (phase 1) |
 | B12 | Version de promptfoo définie à un seul endroit (Makefile et CI) | phase 0 | Plan v2 ét. 15 : amélioration continue (phase 1) |
