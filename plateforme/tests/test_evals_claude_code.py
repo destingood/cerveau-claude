@@ -70,15 +70,46 @@ def test_only_the_runs_own_steps_are_read_from_the_journal(tmp_path: Path, confi
     assert cc.journaled(journal, RUN, "juge") == expected
 
 
+JUDGE_OF = {"agent_type": "juge-evals"}
+
+
+def judge_wrote(journal: AuditJournal, run: str, label: str, text: str, agent: str = "") -> str:
+    """What the hook guard_verdicts journals: the judge's reading of its file, then its verdict."""
+    origin = JUDGE_OF | {"agent_id": agent or f"agent-{label}"}
+    ccj.journal_reading(journal, run, label, origin=origin)
+    return ccj.journal_verdict(journal, run, label, text, origin=origin)
+
+
 def test_only_the_runs_own_verdicts_are_read_from_the_journal(tmp_path: Path, config: Any) -> None:
     journal = AuditJournal(tmp_path / "journal.jsonl")
     assert ccj.journaled_verdicts(journal, RUN) == {}  # no journal yet
+    assert ccj.latest_prepared(journal) is None
     journal.append(actor="interface", event="DECISION", request_id=f"evals-cc-{RUN}")
+    journal.append(actor="interface", event="DECISION", request_id=f"evals-cc-{RUN}", payload=[1])
     cc.journal_step(journal, RUN, "juge", config, reponses={})
-    ccj.journal_verdict(journal, "20990101T000000-000000", "j01", "{}")  # another run
-    first = ccj.journal_verdict(journal, RUN, "j02", "{}")
-    second = ccj.journal_verdict(journal, RUN, "j02", '{"x": 1}')
+    judge_wrote(journal, "20990101T000000-000000", "j01", "{}")  # another run
+    first = judge_wrote(journal, RUN, "j02", "{}")
+    second = judge_wrote(journal, RUN, "j02", '{"x": 1}')
     assert ccj.journaled_verdicts(journal, RUN) == {"j02": [first, second]}
+    assert ccj.latest_prepared(journal) == {
+        "status": cc.STATUS,
+        "etape": "juge",
+        "run": RUN,
+        "reponses": {},
+    }
+
+
+def test_only_the_judges_own_entries_count(tmp_path: Path) -> None:
+    """B366: an entry without the judge's fields, or of a judge bound to another label, is
+    ignored; what a script appends with the same fields still counts (ADR-074, limits)."""
+    journal = AuditJournal(tmp_path / "journal.jsonl")
+    ccj.journal_verdict(journal, RUN, "j01", "{}")  # no origin: written outside the hook
+    ccj.journal_verdict(journal, RUN, "j01", "{}", origin={"agent_id": "a", "agent_type": "x"})
+    ccj.journal_verdict(journal, RUN, "j01", "{}", origin=JUDGE_OF | {"agent_id": " "})
+    ccj.journal_reading(journal, RUN, "j02", origin=JUDGE_OF | {"agent_id": "b"})
+    ccj.journal_verdict(journal, RUN, "j01", "{}", origin=JUDGE_OF | {"agent_id": "b"})
+    assert ccj.journaled_verdicts(journal, RUN) == {}
+    assert ccj.readings(journal, RUN) == [("j02", "b")]
 
 
 def verdict(points: list[str], *, grade: int = 2, model: str = "claude-sonnet-4-6") -> dict:
@@ -140,7 +171,7 @@ def judged(bench: Path, journal: AuditJournal, verdicts: dict[str, dict]) -> Non
             path.parent.mkdir(parents=True, exist_ok=True)
             text = json.dumps(verdicts[case_id])
             path.write_text(text, encoding="utf-8")
-            ccj.journal_verdict(journal, RUN, label, text, origin={"agent_type": "juge-evals"})
+            judge_wrote(journal, RUN, label, text)
 
 
 def full_run(

@@ -62,7 +62,7 @@
         ]
       },
       {
-        "matcher": "Edit|Write|NotebookEdit|Bash|PowerShell|Agent|Task",
+        "matcher": "*",
         "hooks": [
           {
             "type": "command",
