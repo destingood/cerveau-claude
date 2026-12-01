@@ -79,5 +79,6 @@ Contraintes : R5 (un souvenir est une donnée), R6 (aucun secret dans un prompt)
   lu, le déduit et l'automatique ne le sont pas. Lire seulement ce que tu as dit ou vérifié :
   `min_confidence: eleve`.
 - Mesuré le 26/11 sur un cerveau d'essai de 3 000 souvenirs (2,1 Mo) : lecture, règles, tri et
-  rendu en 51 à 73 ms. À mesurer : la qualité du classement (aucun jeu de requêtes ; B363).
+  rendu en 51 à 73 ms. Qualité du classement mesurée le 01/12 (B363,
+  `docs/rapports/memoire-classement-2026-12-01.md`) : aucun souvenir interdit rendu, rappel@5 0,81.
 - Réversible : `enabled: false` coupe tout ; aucune donnée n'est à migrer.
