@@ -28,6 +28,7 @@ Two options of ``trace`` (B1.1), used by the MCP bridge:
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal
@@ -51,6 +52,11 @@ from core.verification.numbers import (
 
 TraceKind = Literal["nombre", "date", "mois", "jour", "heure"]
 FIGURE_ORIGIN = " › "  # call › figure id
+MAGNITUDE_METRICS = frozenset({"var", "cvar", "drawdown"})  # a loss a tool may give unsigned
+_COST_ID = re.compile(  # a figure id that names a loss or a cost (B92)
+    r"(?<![a-z])(?:frais|fees?|co[uû]ts?|costs?|commissions?|charges?|pertes?|loss(?:es)?"
+    r"|d[ée]penses?|imp[oô]ts?|tax(?:es)?)(?![a-z])"
+)
 USER_ORIGIN = "utilisateur"  # the user's own words, as the caller quotes them
 CallId = Annotated[str, Field(min_length=1, max_length=120)]
 
@@ -115,6 +121,7 @@ def figure_supports(figure: Figure, origin: str) -> list[Support]:
     percent = figure.unit == "%"
     value = abs(Decimal(repr(figure.value)))
     metric = figure_metric(figure.id)
+    magnitude = metric in MAGNITUDE_METRICS or _COST_ID.search(figure.id.casefold()) is not None
     supports = [
         Support(
             frozenset({value}),
@@ -124,6 +131,7 @@ def figure_supports(figure: Figure, origin: str) -> list[Support]:
             sign,
             exact=True,
             metric=metric,
+            magnitude=magnitude,
         )
     ]
     for shown in extract_numbers(figure.display):
@@ -131,7 +139,16 @@ def figure_supports(figure: Figure, origin: str) -> list[Support]:
         values = frozenset(r.value for r in french if r.fraction is shown.percent)
         currencies = frozenset({shown.currency}) if shown.currency else frozenset()
         supports.append(
-            Support(values, origin, shown.percent, currencies, sign, exact=True, metric=metric)
+            Support(
+                values,
+                origin,
+                shown.percent,
+                currencies,
+                sign,
+                exact=True,
+                metric=metric,
+                magnitude=magnitude,
+            )
         )
     return supports
 

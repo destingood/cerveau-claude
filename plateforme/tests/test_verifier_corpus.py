@@ -1,13 +1,14 @@
 """The corpus of the `verifier` tool of the MCP bridge (plan B1.1, audit of 20/11, G-1 and G-10).
 
-21 drafts that invent a number or a date, each with the tool outputs of its session, must be
+23 drafts that invent a number or a date, each with the tool outputs of its session, must be
 refused; 18 correct drafts must be accepted. The audit's own 39 drafts were not kept: this corpus
 rebuilds them (the three known examples first) and adds the other ways to launder a number.
 
 Baseline, measured on 26/11/2026 on the code before B1.1 (``Bridge.verify(draft)``, without the
 date of the day nor the user's citations): 5 of 21 invented drafts refused, 9 of 18 correct
 drafts accepted (the audit measured 5/21 and 11/18 on its own corpus). After B1.1: 21/21, 18/18.
-The floors below can only go up (R9).
+B92 (01/12/2026) adds two drafts that turn a positive figure into a fall: 21/23 before, 23/23
+after. The floors below can only go up (R9).
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from core.verification.figures import Figure, amount, count, percent, plain, pri
 from core.verification.trace import tool_output
 from interfaces.mcp_server.server import MAX_CITATION_CHARS, MAX_CITATIONS, Bridge, build_server
 
-REFUSED_FLOOR = 21  # of 21: baseline 5
+REFUSED_FLOOR = 23  # of 23: baseline 5 (of 21)
 ACCEPTED_FLOOR = 18  # of 18: baseline 9
 TODAY = datetime(2026, 11, 26, 10, 30, tzinfo=timezone(timedelta(hours=1)))
 
@@ -234,6 +235,16 @@ INVENTED = [
         ("performance_report",),
     ),
     Case(
+        "baisse d'une figure positive (B92)",
+        "Ton TWR a baissé de 8,80 % sur un an.",
+        ("performance_report",),
+    ),
+    Case(
+        "gain présenté comme une perte (B92)",
+        "Tu as perdu 101 420,35 € sur la période.",
+        ("performance_report",),
+    ),
+    Case(
         "signe contraire d'une page",
         "Le CAC 40 a reculé de 0,8 % lundi.",
         ("web_read",),
@@ -396,9 +407,9 @@ def verdict(case: Case, tmp_path: Path) -> dict[str, Any]:
     return session(case, tmp_path).verify(case.draft, case.user)
 
 
-def test_the_corpus_has_21_invented_and_18_correct_drafts() -> None:
-    assert (len(INVENTED), len(CORRECT)) == (21, 18)
-    assert len({case.name for case in [*INVENTED, *CORRECT]}) == 39
+def test_the_corpus_has_23_invented_and_18_correct_drafts() -> None:
+    assert (len(INVENTED), len(CORRECT)) == (23, 18)
+    assert len({case.name for case in [*INVENTED, *CORRECT]}) == 41
 
 
 def test_the_scores_reach_their_floors(tmp_path: Path) -> None:

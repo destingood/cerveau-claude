@@ -31,9 +31,13 @@ from the tool outputs, the question and the pages.
   - a negative tool figure keeps its minus or a down word (``-0,08``, ``une perte de 60 €``,
     ``60 € de frais``: a cost word counts as a down word);
   - a written minus never matches a positive source, nor an up word a negative one;
-  - a down word before a positive tool figure is accepted, since a loss is often given as a
-    magnitude (a drawdown of 15,10 %, ``une baisse de 15,10 %``). Not caught: ``a baissé de
-    5 %`` for a figure of +5 %; the claim check reads the wording.
+  - a down word before a positive tool figure is *contrary* (B92: ``a baissé de 8,80 %`` for a
+    TWR of +8,80 %), unless the figure names a loss or a cost, which a tool often gives as a
+    magnitude (``Support.magnitude``: a VaR, a CVaR, a drawdown, or an id that says frais, fees,
+    coût, cost, commission, charge, perte, loss, dépense, impôt or tax: ``une perte de
+    15,10 %`` for a drawdown of +15,10 %), or unless the number is a level, right after ``à``,
+    ``to`` or ``at`` (``FICT-A a reculé à 182,40 €``): the word says where it went, not its sign.
+    A text source keeps the rule of a sign: a down word never matches its up word.
 
 - Every number is checked, small bare counts included (B33): the system prompt asks the model to
   write the counts that structure an answer in letters ("trois options").
@@ -154,6 +158,7 @@ _DIRECTION = re.compile(rf"(?i)\b(?:(?P<up>{_UP})|(?P<down>{_DOWN}))\b")
 _WORD = re.compile(r"[^\W\d_][\w-]*")  # l'augmentation: two words
 _CLAUSE_END = re.compile(r"[;!?\n]|[.,:](?=\s|$)")
 _AFTER = re.compile(r"\s*(?:(?i:de|en)\s+|(?i:d)['’])?(?P<word>[^\W\d_][\w-]*)")
+_LEVEL = re.compile(r"(?i)(?<![^\W\d_])(?:à|to|at)\s*[€$£]?\s*$")  # « a reculé à 182,40 € »
 WORDS_BEFORE = 5  # how far before a number a direction word still applies to it
 _LOOK_BEHIND = 160  # characters read before a number for its clause
 
@@ -177,6 +182,7 @@ class NumberMention:
     sign: Sign | None = None
     explicit: bool = False  # the sign is written (-3 %, +3 %), not read from a word
     metric: str | None = None  # the computed metric the number is given as (metrics.py)
+    level: bool = False  # right after « à », « to » or « at »: a level the words do not sign
 
     @property
     def negative(self) -> bool:
@@ -207,6 +213,7 @@ class Support:
     years_only: bool = False  # the years of the source dates: a bare four-digit draft number
     form: Form | None = None  # a text: how it wrote the number (None for a tool figure)
     metric: str | None = None  # a tool figure: the metric its id names (metrics.py)
+    magnitude: bool = False  # a tool figure of a loss or a cost: a down word may give it (B92)
 
 
 def _blank(match: re.Match[str]) -> str:
@@ -379,6 +386,7 @@ def extract_numbers(text: str) -> list[NumberMention]:
                 sign=sign,
                 explicit=written is not None,
                 metric=draft_metric(cleaned, start, end),
+                level=_LEVEL.search(cleaned, max(0, start - 8), start) is not None,
             )
         )
     return mentions
@@ -455,7 +463,8 @@ def sign_agrees(mention: NumberMention, support: Support) -> bool:
         return source != "-"
     if source != "+":
         return True
-    return support.exact and not mention.explicit  # a loss given as a magnitude
+    # a loss or a cost given as a magnitude, or a level (B92)
+    return support.exact and not mention.explicit and (support.magnitude or mention.level)
 
 
 def supporting(

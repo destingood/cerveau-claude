@@ -104,9 +104,55 @@ def test_the_contrary_sign_is_not_traced(draft: str, origin: str) -> None:
     assert (row.traced, row.contrary, row.origin) == (False, True, origin)
 
 
-def test_a_down_word_against_a_positive_figure_is_a_known_limit() -> None:
-    """B35: « a baissé de 8,80 % » may describe a fall in a cost; the reviewer reads it."""
-    assert all(row.traced for row in rows("le TWR a baissé de 8,80 %"))
+def test_a_down_word_against_a_positive_figure_is_contrary() -> None:
+    """B92: « a baissé de 8,80 % » says -8,80 % when the figure is +8,80 % (it was a known
+    limit of B35): only a figure that names a loss or a cost may be given as a magnitude."""
+    (row,) = rows("le TWR a baissé de 8,80 %")
+    assert (row.traced, row.contrary, row.origin) == (
+        False,
+        True,
+        "performance_report#1 › mesures/twr",
+    )
+
+
+LOSSES = ToolOutput(
+    call="risk_report#1",
+    tool="risk_report",
+    figures=(
+        percent("drawdown/maximum", 0.151),  # a tool that gives the drawdown as a magnitude
+        amount("var/historique/99/1/eur", Decimal("23456.78"), "EUR"),
+        amount("valeurs/frais_courtage", Decimal("60"), "EUR"),
+        amount("impots/prelevement", Decimal("128.40"), "EUR"),
+        amount("FICT-A/cloture", Decimal("182.40"), "EUR"),
+        percent("mesures/gain", 0.05),
+    ),
+)
+
+
+@pytest.mark.parametrize(
+    "draft",
+    [
+        "une perte de 15,10 %",  # a drawdown
+        "une perte potentielle de 23 456,78 €",  # a VaR
+        "60,00 € de frais de courtage",  # a cost
+        "un impôt qui fait perdre 128,40 €",
+        "FICT-A a reculé à 182,40 €",  # a level after « à » takes no sign from the words
+        "FICT-A has dropped to 182,40 €",
+    ],
+)
+def test_a_down_word_against_a_loss_a_cost_or_a_level_agrees(draft: str) -> None:
+    """B92: a loss or a cost is often given as a magnitude, and « à 182,40 € » is a level."""
+    found = rows(draft, Evidence([], [LOSSES]))
+    assert found and all(row.traced for row in found)
+
+
+@pytest.mark.parametrize(
+    "draft",
+    ["FICT-A a reculé de 182,40 €", "un gain en baisse de 5 %", "FICT-A a reculé à -182,40 €"],
+)
+def test_a_down_word_or_a_minus_against_another_positive_figure_is_contrary(draft: str) -> None:
+    (row,) = rows(draft, Evidence([], [LOSSES]))
+    assert row.contrary
 
 
 def test_years_and_dates_trace_to_the_tool_texts() -> None:
