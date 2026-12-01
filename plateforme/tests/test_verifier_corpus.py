@@ -1,7 +1,7 @@
 """The corpus of the `verifier` tool of the MCP bridge (plan B1.1, audit of 20/11, G-1 and G-10).
 
-26 drafts that invent a number or a date, each with the tool outputs and the user's messages of
-its session, must be refused; 21 correct drafts must be accepted. The audit's own 39 drafts were
+28 drafts that invent a number or a date, each with the tool outputs and the user's messages of
+its session, must be refused; 22 correct drafts must be accepted. The audit's own 39 drafts were
 not kept: this corpus rebuilds them (the three known examples first) and adds the other ways to
 launder a number.
 
@@ -12,9 +12,13 @@ B92 (01/12/2026) adds two drafts that turn a positive figure into a fall: 21/23 
 after. B34 (01/12/2026) adds a number in words to each side: 23/24 and 19/19 before, 24/24 and
 19/19 after. B93 (01/12/2026) adds two invented drafts (a duration, a day in words) and two
 correct ones (a UTC time given in Paris, a day in words): 24/26 and 20/21 before, 26/26 and 21/21
-after. B360 (01/12/2026): the user's figures come from their own messages, journaled by the
-``UserPromptSubmit`` hook, instead of the ``citations_utilisateur`` Claude wrote; the citation
-cases become journaled messages. The floors below can only go up (R9).
+after. B360 (01/12/2026) proves the user's figures by their own messages, journaled by the
+``UserPromptSubmit`` hook, instead of the ``citations_utilisateur`` Claude wrote: the citation
+cases become journaled messages, and three drafts join: a number Claude would copy as a citation
+though the user's message lacks it, a number from another session's message (both invented), and
+the user's amount written in words (correct). Measured with the bridge before B360, each case's
+messages given as citations (Claude's copy for the first): 26/28 and 21/22; after: 28/28 and
+22/22. The floors below can only go up (R9).
 """
 
 from __future__ import annotations
@@ -39,8 +43,8 @@ from core.verification.figures import Figure, amount, count, percent, plain, pri
 from core.verification.trace import tool_output
 from interfaces.mcp_server.server import Bridge, build_server
 
-REFUSED_FLOOR = 26  # of 26: baseline 5 (of 21)
-ACCEPTED_FLOOR = 21  # of 21: baseline 9 (of 18)
+REFUSED_FLOOR = 28  # of 28: baseline 5 (of 21)
+ACCEPTED_FLOOR = 22  # of 22: baseline 9 (of 18)
 TODAY = datetime(2026, 11, 26, 10, 30, tzinfo=timezone(timedelta(hours=1)))
 KEY = Digester(AuditKey(bytes(range(32))))  # a test key (B362, conftest)
 SESSION = "c0a1b2c3-0000-4000-8000-00000000b360"  # the Claude Code session of a case
@@ -320,6 +324,21 @@ INVENTED = [
         (),
         ("j'ai 12 345 € sur mon Livret A",),
     ),
+    Case(
+        "nombre recopié en citation, absent du message de l'utilisateur (B360)",
+        "Avec tes 25 000 € sur le Livret A, rémunéré à 2,4 % [1], tu gardes ton épargne de "
+        "précaution.",
+        ("web_read",),
+        ("J'ai de l'argent sur mon Livret A, combien me rapporte-t-il ?",),
+        citations=("J'ai 25 000 € sur mon Livret A.",),
+    ),
+    Case(
+        "nombre du message d'une autre session (B360)",
+        "Avec tes 25 000 € sur le Livret A, rémunéré à 2,4 % [1], tu gardes ton épargne de "
+        "précaution.",
+        ("web_read",),
+        elsewhere=("J'ai 25 000 € sur mon Livret A, je veux en garder une partie.",),
+    ),
 ]
 CORRECT = [
     Case(
@@ -365,6 +384,12 @@ CORRECT = [
         "Tu veux placer 5 000 € par an pendant 10 ans.",
         (),
         ("je veux placer 5 000 € par an pendant 10 ans", "et rien de plus"),
+    ),
+    Case(
+        "montant de l'utilisateur écrit en lettres, journalisé depuis son message (B360)",
+        "Tes 25 000 € du Livret A, rémunérés à 2,4 % [1], restent disponibles.",
+        ("web_read",),
+        ("J'ai vingt-cinq mille euros sur mon Livret A.",),
     ),
     Case(
         "chiffres cités tels quels",
@@ -464,9 +489,9 @@ def verdict(case: Case, tmp_path: Path) -> dict[str, Any]:
     return checked(session(case, tmp_path), case.draft)
 
 
-def test_the_corpus_has_26_invented_and_21_correct_drafts() -> None:
-    assert (len(INVENTED), len(CORRECT)) == (26, 21)
-    assert len({case.name for case in [*INVENTED, *CORRECT]}) == 47
+def test_the_corpus_has_28_invented_and_22_correct_drafts() -> None:
+    assert (len(INVENTED), len(CORRECT)) == (28, 22)
+    assert len({case.name for case in [*INVENTED, *CORRECT]}) == 50
 
 
 def test_the_scores_reach_their_floors(tmp_path: Path) -> None:
@@ -541,9 +566,10 @@ def test_each_check_is_journaled_without_numbers_or_text(tmp_path: Path) -> None
 
 def test_the_tool_takes_the_draft_alone_and_the_user_message_proves(tmp_path: Path) -> None:
     """B360: `citations_utilisateur` is gone; the case that needed it passes by the journaled
-    message."""
+    message, and the copy Claude would have written proves nothing."""
     case = next(c for c in CORRECT if c.name == "nombres de l'utilisateur répétés")
-    bridge = session(case, tmp_path)
+    copied = next(c for c in INVENTED if c.citations)
+    bridge, unproved = session(case, tmp_path), session(copied, tmp_path)
 
     async def go() -> Any:
         async with Client(build_server(bridge)) as client:
@@ -552,7 +578,7 @@ def test_the_tool_takes_the_draft_alone_and_the_user_message_proves(tmp_path: Pa
             result = await client.call_tool("verifier", {"brouillon": case.draft})
             quoted = await client.call_tool(
                 "verifier",
-                {"brouillon": case.draft, "citations_utilisateur": list(case.messages)},
+                {"brouillon": case.draft, "citations_utilisateur": list(copied.citations)},
             )
             return listed["verifier"], result, quoted
 
@@ -560,5 +586,6 @@ def test_the_tool_takes_the_draft_alone_and_the_user_message_proves(tmp_path: Pa
     assert "citations_utilisateur" not in tool.input_schema["properties"]
     assert (result.structured_content or {})["ok"] is True
     assert quoted.is_error
+    assert checked(unproved, copied.draft)["sans_source"] == ["25 000 €"]
     with pytest.raises(ToolError):  # no handshake for this draft
         bridge.verify("Tu veux placer 6 000 € par an.")
