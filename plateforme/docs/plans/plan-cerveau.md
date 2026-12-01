@@ -550,6 +550,19 @@ hook au-dessus de 150 ms, premier démarrage après un changement compris ; `bra
      plafonds d'appels suffisent) ; l'exception `strategy_lab` (ses essais gardés en clair pour
      rejouer et compter les backtests, ADR-027) est acceptée ; les empreintes à clé viendront
      avant de brancher le pont (B362).
+     ✅ B362 fait le 01/12 (tes choix : Gestionnaire d'identification, pont seul, clé jamais affichée,
+     ancienne clé détruite ; ADR-077, proposé). Arguments et résumés d'action du pont au journal en
+     HMAC-SHA256 à ta clé, avec un nonce par empreinte : sans la clé, une valeur devinée ne se
+     confirme plus, et le pont n'est pas un oracle (une relecture indépendante l'avait montré ;
+     corrigé, avec 5 autres trous des hooks). Le pont refuse de démarrer sans la clé enrôlée en
+     dernier. `cerveau audit enroll` dans ton terminal ; hooks et deux `settings.json` durcis.
+     Limite écrite : tout code lancé par la session peut lire ou remplacer la clé. À toi :
+     l'enrôlement et le test aller-retour sous Windows.
+     ✅ B92, B34, B93 faits le 01/12 (ton GO, pour tous les appelants) : un mot de baisse face à un
+     chiffre positif est contraire, sauf perte, coût ou niveau après « à » ; nombres en lettres lus
+     avec une unité, une échelle ou des décimales ; heures converties en heure de Paris, jours en
+     lettres, durées. Corpus 26/26 inventés refusés, 21/21 justes acceptés ; golden sets des quatre
+     appelants inchangés.
   4. Plus tard : `proposer_action` ne mène à rien (le résumé est perdu, son empreinte se devine) ; il
      faudra une file d'intentions hors de portée de Claude (étape de la chaîne d'approbation). Chaque
      appel lance un nouveau processus : 1,2 à 1,6 s pour un outil de 8 ms.
