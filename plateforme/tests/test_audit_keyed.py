@@ -28,16 +28,18 @@ from core.audit.keyed import (
     AuditKeyError,
     CredentialStore,
     Digester,
-    FileKeyStore,
     bridge_digester,
     load_audit_key,
     record_enrolment,
 )
-from core.keystore import wincred
+from core.keystore import posixfile, wincred
+from core.keystore.posixfile import FileKeyStore
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST_KEY = AuditKey(bytes(range(32)))
 OTHER_KEY = AuditKey(bytes(range(1, 33)))
+# The key file is the POSIX backend (ADR-077): its tests run there only, as the real Credential
+# Manager round trip runs on Windows only. Everything else runs on both.
 POSIX = pytest.mark.skipif(sys.platform == "win32", reason="droits Unix")
 # Taken at import, before conftest replaces it: only ever called to build a store, not to read.
 REAL_DEFAULT_STORE = keyed.default_store
@@ -260,7 +262,7 @@ def test_saving_syncs_the_folder_and_leaves_no_temporary_file(
         synced.append(stat.S_ISDIR(os.fstat(fd).st_mode))
         real_fsync(fd)
 
-    monkeypatch.setattr(keyed.os, "fsync", fsync)
+    monkeypatch.setattr(posixfile.os, "fsync", fsync)
     store = key_file(tmp_path)
     store.save(TEST_KEY)
     assert synced == [False, True]  # the file, then its folder after the move
@@ -268,7 +270,7 @@ def test_saving_syncs_the_folder_and_leaves_no_temporary_file(
     def broken(src: object, dst: object) -> None:
         raise OSError("disque plein")
 
-    monkeypatch.setattr(keyed.os, "replace", broken)
+    monkeypatch.setattr(posixfile.os, "replace", broken)
     with pytest.raises(OSError, match="disque plein"):
         store.save(OTHER_KEY)
     assert sorted(p.name for p in store.path.parent.iterdir()) == ["audit.key"]
@@ -284,21 +286,40 @@ def test_an_account_without_a_home_is_an_audit_key_error(monkeypatch: pytest.Mon
 
     monkeypatch.setattr(pwd, "getpwuid", missing)
     with pytest.raises(AuditKeyError, match="base des comptes"):
-        keyed.default_key_path()
+        posixfile.default_key_path()
 
 
 def test_the_platform_store_is_built_without_reading_anything(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The real lookup (conftest replaces it): only built here, never loaded."""
-    posix_host = sys.platform != "win32"
-    monkeypatch.setattr(keyed.sys, "platform", "win32")
-    windows = REAL_DEFAULT_STORE()
+    """The real lookup (conftest replaces it), each branch on every OS: one backend per platform,
+    the other one never imported. Only built here, never loaded."""
+    with monkeypatch.context() as windows_host:
+        windows_host.setattr(keyed.sys, "platform", "win32")
+        windows_host.setitem(sys.modules, "core.keystore.posixfile", None)  # unimportable
+        windows = REAL_DEFAULT_STORE()
     assert isinstance(windows, CredentialStore) and windows.target == "CERVEAU/audit-key"
-    if posix_host:
-        monkeypatch.setattr(keyed.sys, "platform", "linux")
-        posix = REAL_DEFAULT_STORE()
-        assert isinstance(posix, FileKeyStore) and posix.path == keyed.default_key_path()
+    elsewhere = tmp_path / "home" / ".config" / "cerveau" / "audit.key"
+    monkeypatch.setattr(keyed.sys, "platform", "linux")
+    monkeypatch.setattr(posixfile, "default_key_path", lambda: elsewhere)  # no account database
+    posix = REAL_DEFAULT_STORE()
+    assert isinstance(posix, FileKeyStore) and posix.path == elsewhere
+    assert not posix.exists()
+
+
+@POSIX
+def test_the_posix_store_is_the_key_file_of_the_account() -> None:
+    posix = REAL_DEFAULT_STORE()
+    assert isinstance(posix, FileKeyStore) and posix.path == posixfile.default_key_path()
+
+
+def test_the_digest_module_holds_no_platform_backend() -> None:
+    """One backend per platform (ADR-077): the key file, the account database and the uids live in
+    ``core.keystore.posixfile``, so that this module is fully covered on Windows too."""
+    for name in ("FileKeyStore", "account_home", "default_key_path", "_too_open", "_OPEN_FLAGS"):
+        assert not hasattr(keyed, name), name
+    source = Path(keyed.__file__).read_text(encoding="utf-8")
+    assert "getuid" not in source and "import pwd" not in source
 
 
 def test_an_unreadable_journal_refuses_the_enrolment_check(tmp_path: Path) -> None:
@@ -308,6 +329,7 @@ def test_an_unreadable_journal_refuses_the_enrolment_check(tmp_path: Path) -> No
         keyed.enrolled_key_id(journal)
 
 
+@POSIX
 def test_a_missing_key_file_says_how_to_enroll(tmp_path: Path) -> None:
     store = key_file(tmp_path)
     store.path.parent.mkdir(mode=0o700, parents=True)
@@ -318,10 +340,10 @@ def test_a_missing_key_file_says_how_to_enroll(tmp_path: Path) -> None:
 @POSIX
 def test_no_environment_variable_moves_the_key_file(monkeypatch: pytest.MonkeyPatch) -> None:
     """D1: a key path Claude Code could choose would be a key it knows."""
-    before = keyed.default_key_path()
+    before = posixfile.default_key_path()
     monkeypatch.setenv("HOME", "/tmp/ailleurs")
     monkeypatch.setenv("XDG_CONFIG_HOME", "/tmp/ailleurs/config")
-    after = keyed.default_key_path()
+    after = posixfile.default_key_path()
     assert after == before
     assert after.parts[-3:] == (".config", "cerveau", "audit.key")
 
@@ -497,7 +519,7 @@ def test_the_module_imports_under_isolated_mode_without_site() -> None:
     """Like ``chain``: stdlib only, so that the hooks' Python can load it."""
     code = (
         "import sys; sys.path.insert(0, sys.argv[1]); "
-        "import core.audit.keyed, core.keystore.wincred; "
+        "import core.audit.keyed, core.keystore.wincred, core.keystore.posixfile; "
         "print(core.audit.keyed.PLAIN_SHA256.digest('bridge-argument', 1))"
     )
     result = subprocess.run(

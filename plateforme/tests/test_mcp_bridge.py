@@ -25,6 +25,7 @@ from core.audit import AuditJournal, keyed, verify
 from core.audit.keyed import PLAIN_SHA256, AuditKey, AuditKeyError, Digester
 from core.config.loader import PerBridge, load_config
 from core.finance.fixtures import REFERENCE_READ_AT, reference_store
+from core.keystore.posixfile import FileKeyStore
 from core.registry.manifest import ToolSpec
 from core.verification.figures import figures_in
 from interfaces.mcp_server import server as server_module
@@ -33,6 +34,7 @@ from plugins.finance_risk.server import build_server as risk_server
 from plugins.web_research.models import PageText
 from plugins.web_research.search import Hit
 from plugins.web_research.server import build_server as web_server
+from tests.test_audit_keyed import POSIX, FakeVault
 
 ROOT = Path(__file__).resolve().parents[1]
 ACTIONS = {"ECRITURE_INTERNE", "COMMUNICATION_EXTERNE", "IRREVERSIBLE", "FINANCIERE"}
@@ -419,14 +421,48 @@ def test_the_bridge_refuses_to_start_without_its_key(
     assert Bridge(journal=journal).keyed.key_id == KEYED_KEY.key_id
 
 
+def refused_credential(tmp_path: Path) -> keyed.KeyStore:
+    """A credential of 33 bytes, the key and one more (put there by hand), through a fake
+    advapi32: the Windows store, refused on every OS, and its bytes never shown."""
+    vault = FakeVault()
+    vault.blobs[keyed.AUDIT_KEY_TARGET] = KEYED_KEY.raw() + b"\x00"
+    return keyed.CredentialStore(api=vault.api())
+
+
+def refused_file(tmp_path: Path) -> keyed.KeyStore:
+    """A key file readable by others (POSIX): refused, and the key never shown."""
+    store = FileKeyStore(tmp_path / "home" / ".config" / "cerveau" / "audit.key")
+    store.save(KEYED_KEY)
+    store.path.chmod(0o644)
+    return store
+
+
+def no_credential(tmp_path: Path) -> keyed.KeyStore:
+    return keyed.CredentialStore(api=FakeVault().api())
+
+
+def no_file(tmp_path: Path) -> keyed.KeyStore:
+    return FileKeyStore(tmp_path / "home" / ".config" / "cerveau" / "audit.key")
+
+
+@pytest.mark.parametrize(
+    ("refused", "reason"),
+    [
+        (refused_credential, "32 octets attendus"),
+        pytest.param(refused_file, "chmod 600", marks=POSIX),
+    ],
+    ids=["credential-manager", "key-file"],
+)
 def test_main_exits_2_and_journals_the_refusal(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    refused: Callable[[Path], keyed.KeyStore],
+    reason: str,
 ) -> None:
     path = tmp_path / "audit" / "journal.jsonl"
     monkeypatch.setenv("CERVEAU_AUDIT_JOURNAL", str(path))
-    store = keyed.FileKeyStore(tmp_path / "home" / ".config" / "cerveau" / "audit.key")
-    store.save(KEYED_KEY)
-    store.path.chmod(0o644)  # readable by others: refused, and the key never shown
+    store = refused(tmp_path)
     monkeypatch.setattr(keyed, "default_store", lambda: store)
     with pytest.raises(SystemExit) as stopped:
         server_module.main()
@@ -436,19 +472,27 @@ def test_main_exits_2_and_journals_the_refusal(
     [entry] = entries(AuditJournal(path))
     assert (entry["actor"], entry["event"]) == ("interface", "ERROR")
     assert entry["payload"]["error"] == "cle_empreinte"
-    assert "chmod 600" in entry["payload"]["reason"]
+    assert reason in entry["payload"]["reason"]
     for text in (error, journal_text(AuditJournal(path))):
         assert KEYED_KEY.to_text().strip() not in text and KEYED_KEY.raw().hex() not in text
         assert str(tmp_path) not in text  # G-15
     assert verify(path).ok
 
 
+@pytest.mark.parametrize(
+    "absent",
+    [no_credential, pytest.param(no_file, marks=POSIX)],
+    ids=["credential-manager", "key-file"],
+)
 def test_main_without_any_key_says_how_to_enroll(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    absent: Callable[[Path], keyed.KeyStore],
 ) -> None:
     path = tmp_path / "audit" / "journal.jsonl"
     monkeypatch.setenv("CERVEAU_AUDIT_JOURNAL", str(path))
-    store = keyed.FileKeyStore(tmp_path / "home" / ".config" / "cerveau" / "audit.key")
+    store = absent(tmp_path)
     monkeypatch.setattr(keyed, "default_store", lambda: store)
     with pytest.raises(SystemExit) as stopped:
         server_module.main()

@@ -9,6 +9,8 @@ settings deny reading and editing its folder. Naming them as text stays allowed.
 from __future__ import annotations
 
 import json
+import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -177,6 +179,9 @@ ENROLMENTS = [  # item 5: the enrolment forged in code, or run behind the reserv
     ('python -c "from core.audit import keyed as k; print(k.bridge_digester(j).key.raw())"', False),
     ('python -c "from interfaces.mcp_server.server import Bridge; print(Bridge().keyed)"', False),
     ('uv run python -c "import core.keystore.wincred as w"', False),
+    ('uv run python -c "from core.keystore.posixfile import default_key_path as p; p()"', False),
+    ("python -c \"import importlib as i; i.import_module('core.' + 'keystore.posixfile')\"", False),
+    ("python -c \"import sys; sys.path[:0] = ['core/keystore']; import posixfile\"", False),
     ("python -c \"import sys; sys.argv=[0,'audit']; from interfaces.cli.main import app\"", False),
     ('python -c "from interfaces.cli.audit_key import enroll_command as e; e(True)"', False),
     ('uv run python -c "import core.audit.keyed"', False),
@@ -210,6 +215,9 @@ STILL_ALLOWED = [  # ordinary commands of the project
     ("cat ~/.gitconfig", False),
     ("cat ~/.config/cerveau-autre/x", False),
     ("git grep -n FileKeyStore", False),
+    ("git grep -n posixfile", False),
+    ("uv run ruff check core/keystore/posixfile.py", False),
+    ("uv run pytest --cov=core/keystore --cov-branch tests/test_audit_keyed.py", False),
     ("uv run cerveau audit verify", True),
 ]
 
@@ -252,14 +260,28 @@ def test_the_module_path_is_not_the_key_file() -> None:
     assert guard.analyse(command, False, CWD) == audit_key.CODE_REFUSAL
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="base des comptes : POSIX")
 def test_the_hooks_find_the_home_where_the_store_does(monkeypatch: pytest.MonkeyPatch) -> None:
     """D1: a HOME moved by the session moves neither the key nor the hooks' idea of it."""
-    from core.audit import keyed
+    from core.keystore import posixfile
 
     before = c.audit_key_folder()
     monkeypatch.setenv("HOME", "/tmp/ailleurs")
     assert c.audit_key_folder() == before
-    assert c.normalise(str(keyed.default_key_path().parent)) == before
+    assert c.normalise(str(posixfile.default_key_path().parent)) == before
+
+
+def test_without_an_account_database_the_hooks_take_the_user_profile(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Windows has no ``pwd`` (its key is in the Credential Manager): the hooks still guard the
+    folder under the user's profile. Simulated on every OS by making ``pwd`` unimportable."""
+    monkeypatch.setenv("HOME", "/tmp/ailleurs")  # read by expanduser on POSIX only
+    monkeypatch.setitem(sys.modules, "pwd", None)
+    profile = os.path.expanduser("~")
+    assert c.account_home() == profile
+    expected = f"{c.normalise(profile).rstrip('/')}/{c._fold(c.AUDIT_KEY_DIR)}"
+    assert c.audit_key_folder() == expected
 
 
 def test_the_refusals_cite_adr_077() -> None:
@@ -273,11 +295,12 @@ def test_the_refusals_cite_adr_077() -> None:
 def test_the_hook_names_the_code_constants() -> None:
     """The names the guard refuses are those of the code: a rename would open the door."""
     from core.audit import keyed
+    from core.keystore import posixfile
 
     assert keyed.AUDIT_KEY_TARGET.lower() == audit_key.TARGET
     assert callable(keyed.load_audit_key)
-    assert keyed.default_key_path.__doc__ and ".config/cerveau/audit.key" in (
-        keyed.default_key_path.__doc__
+    assert posixfile.default_key_path.__doc__ and ".config/cerveau/audit.key" in (
+        posixfile.default_key_path.__doc__
     )
     assert (c.AUDIT_KEY_DIR, c.AUDIT_KEY_FILE) == (".config/cerveau", "audit.key")
 

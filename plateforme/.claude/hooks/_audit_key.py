@@ -5,8 +5,9 @@ The key lives outside the repository: a generic credential of the Windows Creden
 
 - inline code that names a Credential Manager reader or writer (``CredRead``, ``CredWrite``,
   ``CredEnumerate``, ``CredDelete``, ``Get-StoredCredential``), ``keyring get|set``, or the code
-  that loads, stores, enrols or uses the key (``core.audit.keyed``, ``core.keystore``,
-  ``load_audit_key``, ``AuditKey``, ``default_store``, ``record_enrolment``, ``.raw(``...), or
+  that loads, stores, enrols or uses the key (``core.audit.keyed``, ``core.keystore``, its
+  ``posixfile`` backend however it is reached, ``load_audit_key``, ``AuditKey``,
+  ``default_store``, ``record_enrolment``, ``.raw(``...), or
   that runs the command line from Python: in an interpreter (``python -c``, ``-m``, a heredoc,
   ``node -e``...) and in any PowerShell command but a search;
 - ``cmdkey`` anywhere in a command, and the target ``CERVEAU/audit-key`` written anywhere, except
@@ -56,7 +57,8 @@ _KEY_CODE = re.compile(
     r"cred(?:read|write|enumerate|delete)|get-storedcredential|\bkeyring\b[\s\"',.()-]+(?:get|set)"
     r"|\bload_audit_key\b|\bAUDIT_KEY_TARGET\b"
     # the code that loads, stores, enrols or uses the key, and the command line run from Python
-    r"|core\.audit\.keyed|core\.keystore|from\s+core\.audit\s+import[^\n;]*\bkeyed\b"
+    r"|core\.audit\.keyed|core\.keystore|\bposixfile\b"
+    r"|from\s+core\.audit\s+import[^\n;]*\bkeyed\b"
     r"|\brecord_enrolment\b|\bAuditKey\b|\bDigester\b|\bdefault_store\b|\bFileKeyStore\b"
     r"|\bCredentialStore\b|\bread_generic\b|\bwrite_generic\b|\bbridge_digester\b"
     r"|\.raw\(|\.mac\(|\.to_text\(|\.matches\(|\.keyed\b|interfaces\.cli\.(?:main|audit_key)"

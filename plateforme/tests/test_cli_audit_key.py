@@ -1,7 +1,8 @@
 """`cerveau audit enroll [--rotate]` (B362, ADR-077): the user's key, never shown, never ours.
 
-The store lookup is replaced by a store under tmp_path (or a fake Credential Manager): no test
-reads or writes the user's key (conftest).
+The store lookup is replaced by a store in memory (every OS), the key file under tmp_path (POSIX
+only: one backend per platform) or a fake Credential Manager: no test reads or writes the user's
+key (conftest).
 """
 
 from __future__ import annotations
@@ -14,12 +15,39 @@ import pytest
 from typer.testing import CliRunner
 
 from core.audit import AuditError, AuditJournal, keyed, verify
-from core.audit.keyed import AuditKey, AuditKeyError, CredentialStore, FileKeyStore
+from core.audit.keyed import MISSING, AuditKey, AuditKeyError, CredentialStore, KeyStore
+from core.keystore.posixfile import FileKeyStore
 from interfaces.cli.main import app as cli
 from interfaces.mcp_server.server import Bridge
-from tests.test_audit_keyed import FakeVault
+from tests.test_audit_keyed import POSIX, FakeVault
 
 runner = CliRunner()
+
+
+class HeldKey:
+    """A key store in memory, the same on every OS; ``refusal`` makes it refuse to store a key,
+    as a store whose folder is too open or a Credential Manager that says no."""
+
+    def __init__(self, refusal: str | None = None) -> None:
+        self.key: AuditKey | None = None
+        self.refusal = refusal
+
+    def exists(self) -> bool:
+        return self.key is not None
+
+    def load(self) -> AuditKey:
+        if self.key is None:
+            raise AuditKeyError(MISSING)
+        return self.key
+
+    def save(self, key: AuditKey) -> None:
+        if self.refusal is not None:
+            raise AuditKeyError(self.refusal)
+        self.key = key
+
+
+def key_file(tmp_path: Path) -> FileKeyStore:
+    return FileKeyStore(tmp_path / "home" / ".config" / "cerveau" / "audit.key")
 
 
 @pytest.fixture
@@ -29,9 +57,21 @@ def journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AuditJournal:
     return AuditJournal(path)
 
 
+@pytest.fixture(params=["memory", pytest.param("file", marks=POSIX)])
+def store(
+    request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> KeyStore:
+    """Each test of the command, on every OS with a store in memory, and with the key file too
+    where it is the platform's store."""
+    held: KeyStore = HeldKey() if request.param == "memory" else key_file(tmp_path)
+    monkeypatch.setattr(keyed, "default_store", lambda: held)
+    return held
+
+
 @pytest.fixture
-def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FileKeyStore:
-    held = FileKeyStore(tmp_path / "home" / ".config" / "cerveau" / "audit.key")
+def file_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FileKeyStore:
+    """The key file alone, for the tests of its folder (POSIX)."""
+    held = key_file(tmp_path)
     monkeypatch.setattr(keyed, "default_store", lambda: held)
     return held
 
@@ -57,7 +97,7 @@ def shows_no_key(text: str, key: AuditKey) -> bool:
 
 
 def test_enrolling_is_refused_without_a_terminal(
-    journal: AuditJournal, store: FileKeyStore, monkeypatch: pytest.MonkeyPatch
+    journal: AuditJournal, store: KeyStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("interfaces.cli.audit_key.interactive_terminal", lambda: False)
     refused = runner.invoke(cli, ["audit", "enroll"])
@@ -68,7 +108,7 @@ def test_enrolling_is_refused_without_a_terminal(
 
 @pytest.mark.usefixtures("terminal")
 def test_enrolling_stores_32_bytes_and_shows_only_the_key_id(
-    journal: AuditJournal, store: FileKeyStore
+    journal: AuditJournal, store: KeyStore
 ) -> None:
     result = runner.invoke(cli, ["audit", "enroll"])
     assert result.exit_code == 0, result.output
@@ -83,7 +123,7 @@ def test_enrolling_stores_32_bytes_and_shows_only_the_key_id(
 
 @pytest.mark.usefixtures("terminal")
 def test_an_existing_key_is_replaced_only_with_rotate(
-    journal: AuditJournal, store: FileKeyStore
+    journal: AuditJournal, store: KeyStore
 ) -> None:
     assert runner.invoke(cli, ["audit", "enroll"]).exit_code == 0
     first = store.load()
@@ -94,16 +134,27 @@ def test_an_existing_key_is_replaced_only_with_rotate(
     assert rotated.exit_code == 0, rotated.output
     second = store.load()
     assert second.key_id != first.key_id and "remplacée" in rotated.output
-    assert sorted(p.name for p in store.path.parent.iterdir()) == ["audit.key"]  # no archive
     assert [p["audit_key"] for p in enrolments(journal)] == ["enrolled", "rotated"]
     assert [p["key_id"] for p in enrolments(journal)] == [first.key_id, second.key_id]
     for key in (first, second):
         assert shows_no_key(rotated.output + everything(journal), key)
 
 
+@POSIX
+@pytest.mark.usefixtures("terminal", "journal")
+def test_rotating_the_key_file_leaves_no_archive(file_store: FileKeyStore) -> None:
+    """D3: the former key is gone, not kept beside the new one."""
+    assert runner.invoke(cli, ["audit", "enroll"]).exit_code == 0
+    first = file_store.load()
+    rotated = runner.invoke(cli, ["audit", "enroll", "--rotate"])
+    assert rotated.exit_code == 0, rotated.output
+    assert file_store.load().key_id != first.key_id
+    assert sorted(p.name for p in file_store.path.parent.iterdir()) == ["audit.key"]  # no archive
+
+
 @pytest.mark.usefixtures("terminal")
 def test_the_bridge_refuses_a_key_that_is_not_the_latest_enrolled(
-    journal: AuditJournal, store: FileKeyStore
+    journal: AuditJournal, store: KeyStore
 ) -> None:
     with pytest.raises(AuditKeyError, match="absente"):
         Bridge(journal=journal)
@@ -116,10 +167,24 @@ def test_the_bridge_refuses_a_key_that_is_not_the_latest_enrolled(
 
 @pytest.mark.usefixtures("terminal")
 def test_a_rejected_store_is_reported_without_a_journal_entry(
-    journal: AuditJournal, store: FileKeyStore
+    journal: AuditJournal, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    store.save(AuditKey(bytes(range(32))))
-    store.path.parent.chmod(0o755)
+    """On every OS: whatever the store refuses is said, and nothing is journaled."""
+    refusing = HeldKey(refusal="Gestionnaire d'identification : CredWriteW : erreur Win32 5")
+    monkeypatch.setattr(keyed, "default_store", lambda: refusing)
+    result = runner.invoke(cli, ["audit", "enroll", "--rotate"])
+    assert result.exit_code == 1 and "Enrôlement impossible" in result.output
+    assert "erreur Win32 5" in result.output
+    assert refusing.key is None and not journal.path.exists()
+
+
+@POSIX
+@pytest.mark.usefixtures("terminal")
+def test_a_key_folder_open_to_others_is_reported_without_a_journal_entry(
+    journal: AuditJournal, file_store: FileKeyStore
+) -> None:
+    file_store.save(AuditKey(bytes(range(32))))
+    file_store.path.parent.chmod(0o755)
     result = runner.invoke(cli, ["audit", "enroll", "--rotate"])
     assert result.exit_code == 1 and "chmod 700" in result.output
     assert not journal.path.exists()
@@ -142,7 +207,7 @@ def test_on_windows_the_key_goes_to_the_credential_manager(
 
 @pytest.mark.usefixtures("terminal")
 def test_a_journal_that_refuses_the_enrolment_is_said(
-    journal: AuditJournal, store: FileKeyStore, monkeypatch: pytest.MonkeyPatch
+    journal: AuditJournal, store: KeyStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The key is stored but not journaled: the bridge will refuse it, and the user is told."""
 
@@ -160,7 +225,7 @@ def test_a_journal_that_refuses_the_enrolment_is_said(
 
 @pytest.mark.usefixtures("terminal")
 def test_the_enrolment_check_reads_the_journal_the_bridge_writes(
-    journal: AuditJournal, store: FileKeyStore
+    journal: AuditJournal, store: KeyStore
 ) -> None:
     """CERVEAU_AUDIT_JOURNAL moves the enrolment and the bridge's journal together (ADR-077)."""
     assert runner.invoke(cli, ["audit", "enroll"]).exit_code == 0
