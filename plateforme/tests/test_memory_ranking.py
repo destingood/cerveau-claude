@@ -30,17 +30,18 @@ from core.memory.rank import tokens
 from tests.memory_ranking_cases import BRAIN_SIZE, CASES, CORE, TODAY, Case, Kind, build_brain
 from tests.test_memory import settings
 
-# Baseline of 01/12/2026, rounded down to 3 decimals (one miss more falls below): never lower
-# (R9). Measured: 26 of the 32 expected memories in the top 3 and top 5, MRR 25.5 / 32, 26 of the
-# 64 memories given were expected, 6 of the 8 off-domain requests empty. The precision@k ceiling
-# is 1 / k: each case expects one memory.
+# Measured on 01/12/2026, rounded down to 3 decimals (one miss more falls below): never lower
+# (R9). Baseline: 26 of the 32 expected memories in the top 3 and top 5, MRR 25.5 / 32, 26 of the
+# 64 memories given were expected, 6 of the 8 off-domain requests empty. With the plugin's
+# keywords (meta.keys): 28 of 32 in the top 3 and top 5, MRR 27.5 / 32, 28 of 66 given expected.
+# The precision@k ceiling is 1 / k: each case expects one memory.
 FLOORS = {
-    "recall@3": 0.812,
-    "recall@5": 0.812,
-    "precision@3": 0.270,
-    "precision@5": 0.162,
-    "mrr": 0.796,
-    "returned_precision": 0.406,
+    "recall@3": 0.875,
+    "recall@5": 0.875,
+    "precision@3": 0.291,
+    "precision@5": 0.175,
+    "mrr": 0.859,
+    "returned_precision": 0.424,
     "off_domain_empty": 0.75,
 }
 

@@ -143,7 +143,8 @@ class BrainMemory:
             elif not mine and candidate.kind in preference_types:
                 in_scope.append((candidate, True))
         documents = [
-            tokens(f"{c.title} {c.title} {c.body} {' '.join(c.tags)}") for c, _pref in in_scope
+            tokens(f"{c.title} {c.title} {c.body} {' '.join(c.tags)} {c.keys}")
+            for c, _pref in in_scope
         ]
         scores = bm25(tokens(text), documents)
         ranked = sorted(

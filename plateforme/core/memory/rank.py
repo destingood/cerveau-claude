@@ -3,7 +3,8 @@
 Words are folded (lower case, accents removed: « préférée » and « PREFEREE » are one word), short
 words and common French and English function words are dropped, and a final « s » or « x » of a
 long word is removed so that a plural matches its singular. The score is Okapi BM25 (k1 = 1.2,
-b = 0.75) over the memories in scope; the title counts twice.
+b = 0.75) over the memories in scope; the title counts twice, the body, the tags and the plugin's
+keywords (``meta.keys``) once.
 """
 
 from __future__ import annotations

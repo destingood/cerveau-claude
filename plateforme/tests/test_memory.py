@@ -458,6 +458,33 @@ def test_words_are_folded_and_plurals_match() -> None:
     assert bm25(["etf"], [[], []]) == [0.0, 0.0]
 
 
+def test_the_plugins_keywords_are_ranked_and_a_malformed_one_ignored(tmp_path: Path) -> None:
+    """``meta.keys`` (B363): the plugin's keywords find a memory its text does not name."""
+    finance = {"domaine": "finance"}
+    memories = [
+        node("crypto", "Pas de cryptomonnaies", meta={**finance, "keys": "bitcoin, ethereum"}),
+        node("liste", "Sauvegardes", meta={**finance, "keys": ["backup", 7, "copies"]}),
+        *(
+            node(f"bizarre-{i}", f"Bitcoin {i}", meta={**finance, "keys": keys})
+            for i, keys in enumerate((None, 42, {"mot": "ethereum"}, True))
+        ),
+    ]
+    write_brain(tmp_path, memories)
+    reader = memory_for(tmp_path, preferences_k=0)
+    assert ids(reader, "Est-ce que j'achète de l'ethereum ?", "finance") == ["crypto"]
+    assert ids(reader, "Où est le backup ?", "finance") == ["liste"]
+    assert ids(reader, "mot", "finance") == []  # a malformed field gives no word
+    assert "ethereum" not in reader.render(reader.search("ethereum", "finance", TODAY))
+    assert {c.id: c.keys for c in reader.read(TODAY).candidates} == {
+        "crypto": "bitcoin, ethereum",
+        "liste": "backup copies",
+        "bizarre-0": "",
+        "bizarre-1": "",
+        "bizarre-2": "",
+        "bizarre-3": "",
+    }
+
+
 def test_the_best_matches_come_first_within_top_k(tmp_path: Path) -> None:
     many = [
         node(f"etf-{i}", f"ETF numéro {i}", "ETF " * i + "obligations", meta={"domaine": "finance"})
