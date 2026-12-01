@@ -98,3 +98,30 @@ couche apprise** (deux rapports réels, D4) : les deux le refusent déjà.
 - Suites (backlog) : B366 (un hook qui refuse à la session l'écriture de `verdicts/` et un `model`
   passé au juge), B367 (juge lancé par le code), B368 (cas exclus, par le pont MCP une fois
   branché ; date de publication absente des pages du juge réel).
+
+## Amendement du 01/12/2026 (B366, B368, B367 ; statut inchangé : proposé)
+- **Verdicts protégés (B366).** Le hook `.claude/hooks/guard_verdicts.py` refuse à la session, et à
+  tout autre sous-agent, d'écrire dans `var/evals/claude-code/<run>/verdicts/` : Write, Edit,
+  NotebookEdit, et toute commande Bash ou PowerShell qui nomme ce dossier, un glob qui l'atteint ou
+  une expansion dans un chemin du banc. Seul `juge-evals` y crée son verdict, une fois, par Write,
+  sans lien symbolique, et n'écrit nulle part ailleurs. Le juge est reconnu aux champs `agent_id`
+  et `agent_type` que Claude Code ajoute à l'entrée d'un hook appelé dans un sous-agent (référence
+  des hooks, code.claude.com/docs/en/hooks, lue le 01/12/2026) ; `agent_type` seul, sans
+  `agent_id`, est celui d'une session lancée avec `--agent` : refusée. Le hook refuse aussi de
+  lancer `juge-evals` avec un paramètre `model`.
+- **Chaque verdict journalisé à son écriture.** Après l'écriture du juge (PostToolUse), une entrée
+  `DECISION` (étape `verdict`, empreinte seule, `agent_id` du juge) ; `noter` refuse un verdict
+  absent du journal, journalisé deux fois ou modifié depuis.
+- **Limites qui restent** : la session écrit le message qui lance le juge et pourrait lui dicter
+  un verdict ; un script peut écrire un fichier et une entrée du journal par l'API (la chaîne reste
+  vérifiable) ; le modèle que déclare le juge n'est pas prouvé. Le juge lancé par le code
+  (option 4) les fermerait : conditions de l'abonnement relues le 01/12/2026, toujours A_VERIFIER,
+  décision de l'utilisateur (B367). Le juge reste Sonnet (décision du 28/11), y compris à
+  l'option 4.
+- **Date de publication montrée au juge réel (B368, seconde moitié).** `core/evals/harness.py` met
+  en tête de chaque page lue et de chaque résumé leur titre et leur date de publication, comme la
+  liste des sources que le code écrit ; les grilles des sept packs passent en version 1.1 (R9 : les
+  évals réelles sont à relancer, ce qui demande une clé d'API). `make eval` hors ligne, relancé le
+  01/12/2026 : toutes les portes atteintes sauf celles du pack Code, que le git 2.43 du conteneur
+  fait échouer (2.45 exigé), comme avant ces changements ; le juge ne tourne pas hors ligne. La
+  première moitié de B368 attend le pont MCP.
