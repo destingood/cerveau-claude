@@ -89,6 +89,7 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
 | 28/11 | « Fusionne et continue le plan » | PR #39 fusionnée ; étape 22 (8.45.0) : le hook « retiens que… » sous ses 150 ms |
 | 28/11 | « Fusionne et continue le plan » (PR #40) | Bloc B, étape B4 : bac à sable borné (B282), 263 cas candidats à valider (B62), banc d'évals dans Claude Code (ADR-074). Tes réponses : les trois, B282 d'abord ; une page à cocher pour valider les cas ; un autre modèle Claude juge |
 | 28/11 | « Fusionne et continue le plan », « fusion et continue, publie et committe tout » | PR #41 et #42 fusionnées ; détecteur d'injection corrigé (ton choix) ; B353, la Porte live (ton GO sur le plan) ; juge des évals : Sonnet ; sessions d'essai archivées |
+| 01/12 | « Fusionne et continue le plan » (PR #43, #44) | Reste de B353 (ton choix), PR #44 fusionnée ; puis suites du banc d'évals (ton choix) : B366, B368 seconde moitié, recherche B367 |
 
 ## 2. Comment l'audit a été fait, et ses limites
 
@@ -642,6 +643,18 @@ hook au-dessus de 150 ms, premier démarrage après un changement compris ; `bra
     le juge note la grille et chaque point attendu ; seuils lus, jamais écrits (R9). Mode `claude_code` : ni
     promotion ni couche apprise. Essai sur 3 cas : 2 réussis, 1 verdict de Haiku refusé (points manquants).
     Suites : B366 à B368.
+  - ✅ B366 fait le 01/12 (ton choix « suites du banc d'évals ») : hook `guard_verdicts`. Seul le sous-agent
+    `juge-evals` crée un verdict (une fois, par Write, sans lien) ; aucune commande ne touche `verdicts/` ;
+    `juge-evals` n'est jamais lancé avec un `model`. Chaque verdict est journalisé dès son écriture ; `noter`
+    refuse un verdict absent du journal, journalisé deux fois ou modifié. Limites dans l'amendement de l'ADR-074
+    (la session écrit encore le message qui lance le juge ; un script peut forger verdict et entrée).
+  - ✅ B368, seconde moitié, faite le 01/12 : le juge réel voit le titre et la date de publication de chaque page
+    et de chaque résumé lus ; grilles en 1.1. Évals réelles à relancer avec une clé (R9). Première moitié : quand
+    le pont MCP sera branché.
+  - B367 reste `A_VERIFIER` (recherche du 01/12 dans `backlog.md`) : `claude -p` marche sur l'abonnement, mais
+    les conditions d'utilisation ne nomment pas un script personnel. À toi de décider : lire les docs comme
+    l'autorisation explicite que demandent les conditions, ou demander d'abord une confirmation écrite à
+    Anthropic ; accepter que chaque cas jugé compte dans les limites de 5 h et de la semaine.
 
 ### Bloc C — Étendre (plan v2, étapes 9 à 14, inchangées)
 
