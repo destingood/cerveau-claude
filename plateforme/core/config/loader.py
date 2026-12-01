@@ -1089,6 +1089,8 @@ class MemoryConfig(_Strict):
     brain_home: str | None = None  # None: BRAIN_HOME, else ~/.claude/brain
     top_k: Annotated[int, Field(strict=True, ge=1, le=20)]
     preferences_k: Annotated[int, Field(strict=True, ge=0, le=10)]
+    # A domain memory is kept only if its score reaches this share of the request's best (B363).
+    min_score_ratio: Score
     max_chars_per_memory: Annotated[int, Field(strict=True, ge=50, le=4000)]
     min_confidence: MemoryConfidence
     preference_types: list[str]

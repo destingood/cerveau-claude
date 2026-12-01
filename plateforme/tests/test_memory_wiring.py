@@ -39,6 +39,7 @@ def test_the_repository_memory_settings_are_prudent() -> None:
     memory = load_config(REPO_ROOT / "config").memory
     assert memory.enabled and memory.brain_home is None
     assert memory.min_confidence == "moyen"
+    assert memory.min_score_ratio == 0.40  # the user's choice of 01/12/2026 (B363)
     assert memory.preference_types == ["feedback"]
     assert memory.packs == {
         "generaliste": [],
@@ -61,6 +62,12 @@ def test_the_repository_memory_settings_are_prudent() -> None:
         ({"preference_types": ["feedback", "humeur"]}, "types inconnus du plugin"),
         ({"brain_home": "  "}, "chemin vide"),
         ({"top_k": 0}, "top_k"),
+        ({"min_score_ratio": 1.5}, "min_score_ratio"),
+        ({"min_score_ratio": -0.1}, "min_score_ratio"),
+        ({"min_score_ratio": "0.4"}, "min_score_ratio"),
+        ({"min_score_ratio": True}, "min_score_ratio"),
+        ({"min_score_ratio": float("nan")}, "min_score_ratio"),
+        ({"min_score_ratio": None}, "min_score_ratio"),
         ({"min_confidence": "nulle"}, "min_confidence"),
         ({"secret": "x"}, "secret"),
     ],

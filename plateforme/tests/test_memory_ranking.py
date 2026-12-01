@@ -1,7 +1,8 @@
 """The ranking quality of the memory reader, on a synthetic brain of 3 000 memories (B363).
 
 Measured on the query set of ``tests/memory_ranking_cases.py``, with the repository's settings
-(``config/memory.yaml``: ``top_k`` 5, ``preferences_k`` 3, ``min_confidence`` moyen):
+(``config/memory.yaml``: ``top_k`` 5, ``preferences_k`` 3, ``min_score_ratio`` 0.40,
+``min_confidence`` moyen):
 
 - recall@k and precision@k (k = 3 and 5) and MRR over the cases that expect memories: a pack's
   domain memories in rank order, or for a general preference the preference places;
@@ -34,6 +35,7 @@ from tests.test_memory import settings
 # (R9). Baseline: 26 of the 32 expected memories in the top 3 and top 5, MRR 25.5 / 32, 26 of the
 # 64 memories given were expected, 6 of the 8 off-domain requests empty. With the plugin's
 # keywords (meta.keys): 28 of 32 in the top 3 and top 5, MRR 27.5 / 32, 28 of 66 given expected.
+# With the 40 % score threshold (min_score_ratio): the same, but 28 of 36 given expected.
 # The precision@k ceiling is 1 / k: each case expects one memory.
 FLOORS = {
     "recall@3": 0.875,
@@ -41,7 +43,7 @@ FLOORS = {
     "precision@3": 0.291,
     "precision@5": 0.175,
     "mrr": 0.859,
-    "returned_precision": 0.424,
+    "returned_precision": 0.777,
     "off_domain_empty": 0.75,
 }
 
