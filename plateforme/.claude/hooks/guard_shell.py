@@ -26,6 +26,7 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 
+import _audit_key as audit_key
 import _common as c
 import _env_secrets as env_secrets
 
@@ -913,6 +914,8 @@ def check_secret_read(
         scanned = [t for i, t in enumerate(tokens) if i != cmd_index] + seg.redirects
         text = seg.raw + "\n" + seg.heredoc
     text = text.replace("\\", "/")
+    if audit_key.mentions_key_file(text):  # B362, ADR-077
+        return audit_key.FILE_REFUSAL
     if _ENV_FILE.search(text) or _SECRETS_DIR.search(text):
         return "lecture d'un fichier .env ou du dossier secrets/ interdite (R6)"
     for token in scanned:
@@ -977,6 +980,8 @@ def check_recursive_read(
             c.read_protection_reason(p) for p in resolved
         ):
             return hint
+        if any(c.holds_audit_key(p) for p in resolved):  # B362: `grep -r x ~`
+            return audit_key.FILE_REFUSAL
         if ctx.glob_hit(path, c.GLOB_SAMPLES_READ, ancestors=True):
             return hint
     return None
@@ -1165,6 +1170,9 @@ def check_segment(seg: Segment, ctx: Context, segments: list[Segment]) -> str | 
         lambda: check_api_launch(seg, tokens, cmd),
         lambda: env_secrets.check_segment(
             seg.raw, seg.heredoc, tokens, cmd_index, cmd, cmd in INTERPRETERS
+        ),
+        lambda: audit_key.check_segment(
+            seg.raw, seg.heredoc, tokens, cmd_index, cmd, cmd in INTERPRETERS, ctx.powershell
         ),
         lambda: check_recursive_delete(tokens, cmd, ctx.powershell),
         lambda: check_force_and_bypass(tokens, cmd, assignments),

@@ -42,6 +42,10 @@ KILL_FILE = "governance/kill_switch/KILL"
 # Read-protected: never read, never written (R6). `.env.example` is a template without secrets.
 ENV_EXAMPLE = ".env.example"
 SECRETS_DIR = "secrets"
+# The key of the bridge's keyed digests (B362, ADR-077), outside the repository: never read,
+# never written, under any home and in any copy (`~/.config/cerveau/audit.key`).
+AUDIT_KEY_DIR = ".config/cerveau"
+AUDIT_KEY_FILE = "audit.key"
 # Concrete locations used for ancestor checks (`rm -r infra`, `grep -r . `...).
 SENSITIVE_LOCATIONS = (
     "config/live.yaml",
@@ -274,10 +278,22 @@ def read_protection_reason(abs_norm: str) -> str | None:
         return f"{name} peut contenir des secrets (R6)"
     if SECRETS_DIR in path.parts:
         return "le dossier secrets/ est interdit (R6)"
+    folded = _fold(AUDIT_KEY_DIR)
+    if name == _fold(AUDIT_KEY_FILE) or f"/{folded}/" in abs_norm + "/":
+        return (
+            "la clé d'empreinte du journal (~/.config/cerveau, audit.key) est interdite "
+            "(R6, ADR-077)"
+        )
     return None
 
 
 READ_SENSITIVE_LOCATIONS = (".env", "infra/.env", "secrets")
+
+
+def holds_audit_key(abs_norm: str) -> bool:
+    """Whether this folder is, or contains, the key's folder of this account (B362)."""
+    key_dir = normalise(f"~/{AUDIT_KEY_DIR}")
+    return key_dir == abs_norm or key_dir.startswith(abs_norm.rstrip("/") + "/")
 
 
 def is_ancestor_of(abs_norm: str, locations: tuple[str, ...] = SENSITIVE_LOCATIONS) -> bool:
