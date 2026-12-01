@@ -6,8 +6,10 @@ publishes identically (description, annotations, schemas), and asks the policy e
 tool's action class. Every call is checked again (kill switch, policy), counted in the request
 budget, time-limited and journaled as ``TOOL_CALL`` without the result content.
 
-The journal never keeps an argument's value (R6, G-2, ADR-071): only its name and the SHA-256 of
-its canonical JSON. A call is journaled twice (G-6): ``en_cours`` once every check has passed and
+The journal never keeps an argument's value (R6, G-2, ADR-071): only its name and the digest of
+its canonical JSON, by the request's ``digester``: plain SHA-256 for the orchestrator, keyed
+(HMAC-SHA256, ``hmac-sha256:<key ID>:…``) for the MCP bridge, whose entries then also carry the key
+ID (B362, ADR-077). A call is journaled twice (G-6): ``en_cours`` once every check has passed and
 before the server is asked, so that a process that dies mid-call still leaves its trace, then its
 outcome. The kill switch is watched during the call, which it cancels (``arret_urgence``, G-5); a
 server start has the same time limit as a call (G-4); no absolute path reaches an error message,
@@ -31,7 +33,6 @@ token against ``max_tokens``, so only this bound keeps the request's spend near 
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import os
 import re
@@ -50,6 +51,7 @@ from mcp.shared.exceptions import MCPError
 from mcp.types import Tool
 
 from core.audit.chain import AuditJournal
+from core.audit.keyed import PLAIN_SHA256, Digester
 from core.budget.gate import RequestBudget, RequestBudgetExceeded
 from core.config.loader import AutonomyConfig
 from core.mcp.spend import MAX_TASKS_PER_REQUEST, IsolatedTask, charge
@@ -133,6 +135,9 @@ class RequestScope:
     isolation: IsolatedTask | None = None
     # The domain's closed list of web hosts (ADR-058), normalised; ``None``: the web is open.
     web_allowlist: frozenset[str] | None = None
+    # How argument values are digested (B362): plain SHA-256 by default (the orchestrator, D2);
+    # the MCP bridge passes its keyed digester, and its entries then carry the key ID.
+    digester: Digester = PLAIN_SHA256
 
 
 def patch_digest(result: Any) -> str | None:
@@ -163,20 +168,21 @@ def scoped_environment(environ: Mapping[str, str], scope: RequestScope) -> dict[
 
 def value_digest(value: Any) -> str:
     """``sha256:`` and the hex SHA-256 of ``value``'s canonical JSON (sorted keys, no spaces)."""
-    data = json.dumps(
-        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str
-    ).encode("utf-8")
-    return "sha256:" + hashlib.sha256(data).hexdigest()
+    return PLAIN_SHA256.digest("bridge-argument", value)
 
 
-def argument_digests(arguments: Mapping[str, Any]) -> dict[str, str]:
+def argument_digests(arguments: Mapping[str, Any], digester: Digester) -> dict[str, str]:
     """What the journal keeps of a call's arguments (R6, G-2): each name and its value's digest.
 
-    A digest proves which value was sent without keeping it; a short value (a name, an IBAN) can
-    still be confirmed by whoever guesses it, which is why a caller gives the masked form of what
-    the user wrote (``journaled``) and the digest is taken over that form.
+    A digest proves which value was sent without keeping it. A plain SHA-256 of a short value (a
+    name, an IBAN) can still be confirmed by whoever guesses it, which is why a caller gives the
+    masked form of what the user wrote (``journaled``) and the digest is taken over that form; a
+    keyed digest (the bridge's, ADR-077) confirms nothing without the key. The argument's name is
+    not part of the digest (D6).
     """
-    return {str(key)[:64]: value_digest(value) for key, value in arguments.items()}
+    return {
+        str(key)[:64]: digester.digest("bridge-argument", value) for key, value in arguments.items()
+    }
 
 
 def scrub_paths(text: str) -> str:
@@ -419,8 +425,10 @@ class McpPlugin:
             "plugin": self.manifest.id,
             "tool": spec.name,
             "action_class": spec.action_class,
-            "arguments": argument_digests(arguments),  # names and digests, never values (R6)
+            "arguments": argument_digests(arguments, self._scope.digester),  # never values (R6)
         }
+        if self._scope.digester.key_id is not None:  # the key that digested them (ADR-077)
+            payload["digest_key_id"] = self._scope.digester.key_id
         kept = KEPT_ARGUMENTS.get((self.manifest.id, spec.name))
         if kept:  # a Copilot trial, replayed by the protocol (ADR-027, ADR-071)
             payload["replay_arguments"] = _clip(

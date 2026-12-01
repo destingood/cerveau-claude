@@ -4,16 +4,18 @@ Claude Code, sur l'abonnement de l'utilisateur, appelle par ce serveur les outil
 enregistrés, sous la gouvernance de CERVEAU :
 - outils listés par domaine, 25 au plus, dans l'ordre du pack (méga-prompt, §6.4) ;
 - moteur de politique, kill switch et budget à chaque appel, par l'adaptateur des plugins ;
-- chaque appel écrit au journal d'audit chaîné (R11) ;
+- chaque appel écrit au journal d'audit chaîné (R11), ses arguments en empreintes à clé
+  (HMAC-SHA256) : sans la clé de l'utilisateur, une valeur devinée ne se confirme pas (ADR-077) ;
 - aucune action réelle : une classe d'action ne reçoit qu'une décision de politique (R2) ;
 - chaque chiffre d'un brouillon vérifié contre les sorties d'outils de la session (R1), et chaque
   vérification écrite au journal, par ses seuls comptes (ADR-070).
 
-Il n'est activé nulle part : l'utilisateur le déclare lui-même (`.mcp.json`, `guard_mcp`).
+Il n'est activé nulle part : l'utilisateur le déclare lui-même (`.mcp.json`, `guard_mcp`). Sans
+la clé d'empreinte enrôlée par l'utilisateur (`cerveau audit enroll`), il refuse de démarrer.
 """
 
-import hashlib
 import json
+import sys
 import uuid
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -30,6 +32,7 @@ from pydantic import Field
 
 from core.audit import AuditJournal
 from core.audit.chain import default_journal_path
+from core.audit.keyed import AuditKeyError, Digester, bridge_digester
 from core.budget.calls import CallCountError, DailyCalls
 from core.budget.gate import RequestBudget, RequestBudgetExceeded
 from core.config.loader import AutonomyConfig, BlockedFeatureError, Config, load_config
@@ -88,7 +91,10 @@ class Bridge:
     """L'état d'une session : la configuration, le journal et les sorties d'outils déjà rendues.
 
     ``targets`` remplace, pour un plugin, son serveur stdio par un serveur en mémoire (tests) ;
-    ``clock`` donne la date du jour, une preuve de `verifier` (tests : une date fixe).
+    ``clock`` donne la date du jour, une preuve de `verifier` (tests : une date fixe) ;
+    ``digester`` prend les empreintes du journal : par défaut la clé de l'utilisateur, si c'est la
+    dernière enrôlée au journal (ADR-077) ; sans elle, ``AuditKeyError``, jamais de repli sur un
+    SHA-256 simple.
     """
 
     root: Path = ROOT
@@ -102,12 +108,23 @@ class Bridge:
     # G-7: this session's `appeler` requests, refusals included; the day's are in the journal
     calls_made: int = 0
     day_calls: DailyCalls | None = None
+    digester: Digester | None = None
 
     def __post_init__(self) -> None:
         if self.config is None:
             self.config = load_config(self.root / "config")
         if self.journal is None:
             self.journal = AuditJournal(default_journal_path(self.root))
+        if self.digester is None:
+            self.digester = bridge_digester(self.journal)
+        if self.digester.key_id is None:  # no fallback to a plain SHA-256 (B362)
+            raise AuditKeyError("le pont n'écrit au journal qu'avec une clé d'empreinte")
+
+    @property
+    def keyed(self) -> Digester:
+        if self.digester is None:  # posé par __post_init__
+            raise RuntimeError("clé d'empreinte non chargée")
+        return self.digester
 
     @property
     def cfg(self) -> Config:
@@ -213,7 +230,7 @@ class Bridge:
         error: str,
     ) -> None:
         """A bridge request that never reached the adapter's call (G-3): refused or not started.
-        Its arguments go there as names and digests only (R6)."""
+        Its arguments go there as names and keyed digests only (R6, ADR-077)."""
         self.log.append(
             actor="interface",
             event="TOOL_CALL",
@@ -223,7 +240,8 @@ class Bridge:
                 "domain": domain[:64],
                 "tool": tool[:64],
                 "plugin": plugin,
-                "arguments": argument_digests(arguments),
+                "arguments": argument_digests(arguments, self.keyed),
+                "digest_key_id": self.keyed.key_id,
                 "status": status,
                 "error": scrub_paths(error)[:300],
                 "session_calls": self.calls_made,
@@ -314,6 +332,7 @@ class Bridge:
             project_root=self.root,
             live_enabled=self.cfg.live.enabled,
             web_allowlist=self.cfg.data_sources.web_allowlist(domain),
+            digester=self.keyed,
         )
         target = self.targets.get(owner)
         called = False  # once the adapter's call runs, it journals the outcome itself
@@ -394,7 +413,7 @@ class Bridge:
 
     def propose(self, domain: str, action_class: ActionClass, summary: str) -> dict[str, Any]:
         """Une action réelle demandée : la décision de la politique, journalisée, jamais exécutée.
-        Le résumé ne va au journal que par son empreinte (R6)."""
+        Le résumé ne va au journal que par son empreinte à clé (R6, ADR-077)."""
         self.pack(domain)
         request_id = f"mcp-{uuid.uuid4().hex[:16]}"
         decision = decide(
@@ -416,7 +435,8 @@ class Bridge:
                 "decision": decision.decision,
                 "effect": decision.effect,
                 "reasons": list(decision.reasons),
-                "summary_sha256": hashlib.sha256(summary.encode("utf-8")).hexdigest(),
+                "summary_digest": self.keyed.digest("proposal-summary", summary),
+                "digest_key_id": self.keyed.key_id,
             },
         )
         return {
@@ -527,5 +547,32 @@ def build_server(bridge: Bridge | None = None) -> MCPServer:
     return server
 
 
+KEY_REFUSAL = (
+    "{name} : {reason} ; lancez `uv run cerveau audit enroll` dans votre terminal (ADR-077). "
+    "Le pont ne démarre pas."
+)
+
+
+def refuse_start(exc: AuditKeyError, root: Path = ROOT) -> None:
+    """Sans clé d'empreinte, le pont ne démarre pas : le refus va sur stderr et au journal, sans
+    rien de la clé (R6, R11)."""
+    reason = scrub_paths(str(exc))
+    sys.stderr.write(KEY_REFUSAL.format(name=NAME, reason=reason) + "\n")
+    try:
+        AuditJournal(default_journal_path(root)).append(
+            actor="interface",
+            event="ERROR",
+            request_id=f"mcp-{uuid.uuid4().hex[:16]}",
+            payload={"source": NAME, "error": "cle_empreinte", "reason": reason[:300]},
+        )
+    except Exception as journal_error:  # the refusal stands even if the journal does not
+        sys.stderr.write(f"(journal d'audit indisponible : {type(journal_error).__name__})\n")
+    raise SystemExit(2)
+
+
 def main() -> None:
-    build_server().run()
+    try:
+        server = build_server()
+    except AuditKeyError as exc:
+        refuse_start(exc)
+    server.run()

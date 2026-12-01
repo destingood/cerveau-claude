@@ -25,6 +25,7 @@ from mcp import Client
 from mcp.server.mcpserver.exceptions import ToolError
 
 from core.audit import AuditJournal
+from core.audit.keyed import AuditKey, Digester
 from core.verification.figures import Figure, amount, count, percent, plain, price
 from core.verification.trace import tool_output
 from interfaces.mcp_server.server import MAX_CITATION_CHARS, MAX_CITATIONS, Bridge, build_server
@@ -379,7 +380,11 @@ CORRECT = [
 
 
 def session(case: Case, tmp_path: Path) -> Bridge:
-    bridge = Bridge(journal=AuditJournal(tmp_path / "journal.jsonl"), clock=lambda: TODAY)
+    bridge = Bridge(
+        journal=AuditJournal(tmp_path / "journal.jsonl"),
+        clock=lambda: TODAY,
+        digester=Digester(AuditKey(bytes(range(32)))),  # a test key (B362, conftest)
+    )
     seen: dict[str, int] = {}
     for tool in case.tools:
         seen[tool] = seen.get(tool, 0) + 1
