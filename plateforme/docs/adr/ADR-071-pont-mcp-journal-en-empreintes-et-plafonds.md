@@ -20,7 +20,9 @@ dans son journal change pour les deux.
    prouve quelle valeur a été envoyée sans la garder. Limite connue : une valeur courte (un nom,
    un IBAN) se confirme par qui la devine ; d'où l'empreinte prise sur la forme masquée
    (`journaled`) de ce que l'utilisateur a écrit. Une empreinte à clé fermerait ce point, mais il
-   faudrait une clé hors du dépôt (R6) : à décider plus tard.
+   faudrait une clé hors du dépôt (R6) : à décider plus tard. **Amendement du 01/12/2026 (B362) :
+   décidé par l'ADR-077** : pour le pont, l'empreinte est un HMAC-SHA256 à clé de l'utilisateur,
+   hors du dépôt (`hmac-sha256:<identifiant>:…`) ; l'orchestrateur garde le SHA-256.
 3. **Plafonds en mémoire** du pont. Écartée : un redémarrage ou une deuxième session remet le
    compte à zéro.
 4. **Plafonds comptés dans le journal d'audit**, seule source qu'aucun redémarrage n'efface.
@@ -51,7 +53,9 @@ dans son journal change pour les deux.
 
 ## Conséquences
 - Le journal ne permet plus de relire ce qu'un outil a reçu, sauf `strategy_lab` : un incident se
-  rejoue en comparant les empreintes à une valeur connue.
+  rejoue en comparant les empreintes à une valeur connue. Depuis l'ADR-077 (01/12/2026), une
+  entrée du pont ne se rejoue qu'avec la clé d'empreinte de l'utilisateur, et seulement tant
+  qu'elle n'a pas été remplacée (`cerveau audit enroll --rotate`).
 - Deux sessions lancées au même instant peuvent dépasser le plafond du jour d'un appel chacune
   (outil personnel, même réserve que l'ADR-005).
 - Le contrôle du budget quotidien en euros (`BudgetGate`) n'est pas appelé par le pont : tant que
