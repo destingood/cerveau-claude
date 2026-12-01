@@ -585,8 +585,12 @@ hook au-dessus de 150 ms, premier démarrage après un changement compris ; `bra
   seule, `core/memory/` inchangé) : 50 requêtes sur un cerveau d'essai de 3 000 souvenirs ; aucun
   souvenir interdit rendu (0 sur 14), rappel@5 0,81, MRR 0,80, 41 % de ce qui est rendu attendu, 6
   requêtes hors domaine sur 8 vides ; planchers du test à ces valeurs (rapport
-  `docs/rapports/memoire-classement-2026-12-01.md`). Pas d'index ni de module propre (P6). À ta
-  décision : lire `meta.keys`, retirer « ton » des mots vides, un seuil à 40 % du premier score.
+  `docs/rapports/memoire-classement-2026-12-01.md`). Pas d'index ni de module propre (P6).
+  ✅ Tes trois corrections faites le 01/12 : `meta.keys` lu, seuil à 40 % du premier souvenir rendu
+  (`min_score_ratio` dans `memory.yaml`), « ton » n'est plus un mot vide : rappel@5 0,81 → 0,91, MRR
+  0,80 → 0,89, rendu attendu 41 % → 78 %, toujours 0 souvenir interdit sur 14, durée inchangée ;
+  planchers relevés. « est » reste un mot vide (il ajoute du bruit). Restent la correspondance des
+  packs et 3 paraphrases sans mot commun.
   ✅ B364 fait le 01/12 : la CI
   exige la couverture complète des 38 cibles du `Makefile`, et un test échoue si les deux listes
   diffèrent.
