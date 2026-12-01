@@ -79,7 +79,7 @@ Faits vérifiés le 01/12/2026 :
   - code en ligne (interpréteur, `-c`, `-m`, heredoc, ou PowerShell hors recherche) qui nomme
     `CredRead`, `CredWrite`, `CredEnumerate`, `CredDelete`, `Get-StoredCredential`,
     `keyring get|set`, ou le code qui charge, range, enrôle ou utilise la clé (`core.audit.keyed`,
-    `core.keystore`, `load_audit_key`, `AUDIT_KEY_TARGET`, `AuditKey`, `Digester`,
+    `core.keystore`, `posixfile`, `load_audit_key`, `AUDIT_KEY_TARGET`, `AuditKey`, `Digester`,
     `default_store`, `FileKeyStore`, `CredentialStore`, `read_generic`, `record_enrolment`,
     `bridge_digester`, `.raw(`, `.mac(`, `.to_text(`, `.matches(`, `.keyed`), ou qui lance la
     ligne de commande depuis Python (`interfaces.cli.main`, `interfaces.cli.audit_key`) ;
@@ -119,6 +119,16 @@ Faits vérifiés le 01/12/2026 :
 - `core/audit/keyed.py` et `interfaces/cli/audit_key.py` entrent dans la porte de couverture à
   100 % (`GATE_COVERAGE`, CI) ; `core/keystore/wincred.py` n'y entre pas, faute de pouvoir couvrir
   sous Linux le chargement réel d'`advapi32`.
+- **Un magasin par système** (amendé le 01/12/2026, après l'échec de la CI Windows) : le fichier
+  de clé, la base des comptes (`pwd`) et les uid vivent dans `core/keystore/posixfile.py`, à côté
+  de `wincred.py` ; `keyed.py` garde le code commun et `default_store()` n'importe que le magasin
+  du système (comme `core/net/throttle.py`). Chaque magasin est testé sur son système : les
+  tests du fichier sont marqués POSIX, l'aller-retour réel du Gestionnaire d'identification ne
+  tourne que sous Windows, et `posixfile.py` reste hors de `GATE_COVERAGE`, comme `wincred.py`.
+  La commande `cerveau audit enroll` et le démarrage du pont se testent sur les deux systèmes
+  avec un magasin en mémoire ou un faux `advapi32`, et les deux branches de `default_store()`
+  avec `sys.platform` remplacé : `keyed.py` et `audit_key.py` restent à 100 % sous Linux comme
+  sous Windows. Les hooks refusent aussi `posixfile` dans du code en ligne.
 
 ## Mise en service par l'utilisateur
 1. Dans ton propre terminal, sous le même compte Windows que Claude Code : `uv run cerveau audit
