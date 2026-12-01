@@ -166,7 +166,8 @@ def post(target: str, cwd: str, content: str, **agent: Any) -> dict[str, Any]:
 def written(root: Path, label: str, text: str, who: dict[str, str] = JUDGE) -> None:
     """The judge's Write done, then the PostToolUse hook."""
     target = f"{BENCH}/verdicts/{label}.json"
-    (root / target).write_text(text, encoding="utf-8")
+    # newline="": the bytes the judge sent, as the Write tool writes them (no \n -> \r\n on Windows)
+    (root / target).write_text(text, encoding="utf-8", newline="")
     data = post(target, str(root), text, **who)
     hook.record(data, data["tool_input"], str(root))
 
