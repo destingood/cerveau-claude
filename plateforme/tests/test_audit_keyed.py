@@ -39,6 +39,8 @@ ROOT = Path(__file__).resolve().parents[1]
 TEST_KEY = AuditKey(bytes(range(32)))
 OTHER_KEY = AuditKey(bytes(range(1, 33)))
 POSIX = pytest.mark.skipif(sys.platform == "win32", reason="droits Unix")
+# Taken at import, before conftest replaces it: only ever called to build a store, not to read.
+REAL_DEFAULT_STORE = keyed.default_store
 
 
 def plain(value: Any) -> str:
@@ -65,23 +67,54 @@ def test_the_plain_digester_is_the_former_sha256() -> None:
     assert PLAIN_SHA256.digest("bridge-argument", {"b": 1, "a": "é"}) == plain({"a": "é", "b": 1})
 
 
+NONCE = bytes(range(100, 116))
+
+
 def test_the_domains_are_separated() -> None:
     digester = Digester(TEST_KEY)
-    digests = {digester.digest(domain, "42") for domain in DOMAINS}  # type: ignore[arg-type]
+    digests = {digester.digest(domain, "42", nonce=NONCE) for domain in DOMAINS}  # type: ignore[arg-type]
     assert len(digests) == len(DOMAINS) == 3
+    one = digester.digest("bridge-argument", "42")
+    assert digester.matches("bridge-argument", "42", one)
+    assert not digester.matches("user-figure", "42", one)  # a call argument proves no figure
     with pytest.raises(ValueError, match="domaine"):
         digester.digest("autre", "42")  # type: ignore[arg-type]
 
 
 def test_the_digest_follows_the_documented_construction() -> None:
-    """ADR-077: what the user recomputes by hand, with the key, to replay an incident."""
+    """ADR-077: what the user recomputes by hand, with the key and the entry's nonce."""
     import hmac
 
     expected = hmac.new(
-        bytes(range(32)), b"cerveau/proposal-summary/v1\x00" + b'"acheter"', hashlib.sha256
+        bytes(range(32)),
+        b"cerveau/proposal-summary/v2\x00" + NONCE + b'"acheter"',
+        hashlib.sha256,
     ).hexdigest()
-    digest = Digester(TEST_KEY).digest("proposal-summary", "acheter")
-    assert digest == f"hmac-sha256:{TEST_KEY.key_id}:{expected}"
+    digest = Digester(TEST_KEY).digest("proposal-summary", "acheter", nonce=NONCE)
+    assert digest == f"hmac-sha256:{TEST_KEY.key_id}:{NONCE.hex()}:{expected}"
+    with pytest.raises(ValueError, match="nonce"):
+        Digester(TEST_KEY).digest("proposal-summary", "acheter", nonce=bytes(8))
+
+
+def test_two_entries_of_the_same_value_have_different_digests() -> None:
+    """The bridge is no oracle: a digest Claude Code obtains never equals a past entry's."""
+    digester = Digester(TEST_KEY)
+    first, second = (digester.digest("bridge-argument", "FR76 3000") for _ in range(2))
+    assert first != second
+    nonces = {KEYED_DIGEST.fullmatch(d).group(2) for d in (first, second)}  # type: ignore[union-attr]
+    assert len(nonces) == 2
+
+
+def test_the_user_checks_a_candidate_against_one_entry() -> None:
+    digester = Digester(TEST_KEY)
+    entry = digester.digest("bridge-argument", "FR76 3000")
+    assert digester.matches("bridge-argument", "FR76 3000", entry)
+    assert not digester.matches("bridge-argument", "FR76 3001", entry)
+    assert not Digester(OTHER_KEY).matches("bridge-argument", "FR76 3000", entry)  # another key
+    assert not digester.matches("bridge-argument", "FR76 3000", entry[:-1] + "0" * 1 + "x")
+    assert not digester.matches("bridge-argument", "FR76 3000", plain("FR76 3000"))
+    assert PLAIN_SHA256.matches("bridge-argument", "FR76 3000", plain("FR76 3000"))
+    assert not PLAIN_SHA256.matches("bridge-argument", "FR76 3001", plain("FR76 3000"))
 
 
 def test_the_key_id_is_stable_16_hex_and_not_the_key() -> None:
@@ -175,6 +208,104 @@ def test_a_linked_key_file_is_refused(tmp_path: Path) -> None:
     store.path.symlink_to(elsewhere.path)
     with pytest.raises(AuditKeyError):
         store.load()
+
+
+@POSIX
+def test_a_fifo_in_place_of_the_key_is_refused_without_blocking(tmp_path: Path) -> None:
+    """O_NONBLOCK: a FIFO with no writer would otherwise hang the bridge's start."""
+    store = key_file(tmp_path)
+    store.path.parent.mkdir(mode=0o700, parents=True)
+    os.mkfifo(store.path, 0o600)
+    with pytest.raises(AuditKeyError, match="pas un fichier"):
+        store.load()
+
+
+@POSIX
+def test_a_key_file_with_a_second_name_is_refused(tmp_path: Path) -> None:
+    """A hard link elsewhere would let the key be read under another, unprotected name."""
+    store = key_file(tmp_path)
+    store.save(TEST_KEY)
+    os.link(store.path, tmp_path / "copie")
+    with pytest.raises(AuditKeyError, match="autre nom"):
+        store.load()
+
+
+@POSIX
+def test_a_key_file_that_is_not_ascii_is_malformed(tmp_path: Path) -> None:
+    store = key_file(tmp_path)
+    store.save(TEST_KEY)
+    store.path.write_bytes("clé\n".encode())
+    with pytest.raises(AuditKeyError, match="mal formé"):
+        store.load()
+
+
+@POSIX
+def test_a_key_folder_that_is_a_file_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "cerveau").write_text("x", encoding="utf-8")
+    store = FileKeyStore(tmp_path / "cerveau" / "audit.key")
+    with pytest.raises(AuditKeyError, match="pas un dossier"):
+        store.load()
+
+
+@POSIX
+def test_saving_syncs_the_folder_and_leaves_no_temporary_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import stat
+
+    synced: list[bool] = []
+    real_fsync = os.fsync
+
+    def fsync(fd: int) -> None:
+        synced.append(stat.S_ISDIR(os.fstat(fd).st_mode))
+        real_fsync(fd)
+
+    monkeypatch.setattr(keyed.os, "fsync", fsync)
+    store = key_file(tmp_path)
+    store.save(TEST_KEY)
+    assert synced == [False, True]  # the file, then its folder after the move
+
+    def broken(src: object, dst: object) -> None:
+        raise OSError("disque plein")
+
+    monkeypatch.setattr(keyed.os, "replace", broken)
+    with pytest.raises(OSError, match="disque plein"):
+        store.save(OTHER_KEY)
+    assert sorted(p.name for p in store.path.parent.iterdir()) == ["audit.key"]
+    assert store.load().key_id == TEST_KEY.key_id
+
+
+@POSIX
+def test_an_account_without_a_home_is_an_audit_key_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    import pwd
+
+    def missing(uid: int) -> object:
+        raise KeyError(uid)
+
+    monkeypatch.setattr(pwd, "getpwuid", missing)
+    with pytest.raises(AuditKeyError, match="base des comptes"):
+        keyed.default_key_path()
+
+
+def test_the_platform_store_is_built_without_reading_anything(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The real lookup (conftest replaces it): only built here, never loaded."""
+    posix_host = sys.platform != "win32"
+    monkeypatch.setattr(keyed.sys, "platform", "win32")
+    windows = REAL_DEFAULT_STORE()
+    assert isinstance(windows, CredentialStore) and windows.target == "CERVEAU/audit-key"
+    if posix_host:
+        monkeypatch.setattr(keyed.sys, "platform", "linux")
+        posix = REAL_DEFAULT_STORE()
+        assert isinstance(posix, FileKeyStore) and posix.path == keyed.default_key_path()
+
+
+def test_an_unreadable_journal_refuses_the_enrolment_check(tmp_path: Path) -> None:
+    journal = AuditJournal(tmp_path / "journal.jsonl")
+    journal.path.write_text("pas du json\n", encoding="utf-8")
+    with pytest.raises(AuditKeyError, match="illisible"):
+        keyed.enrolled_key_id(journal)
 
 
 def test_a_missing_key_file_says_how_to_enroll(tmp_path: Path) -> None:
@@ -286,6 +417,19 @@ def test_a_credential_manager_error_is_an_audit_key_error() -> None:
         CredentialStore(api=failing).save(TEST_KEY)
     with pytest.raises(wincred.CredentialError, match="Win32 5"):
         wincred.delete_generic("CERVEAU/x", api=failing)
+
+
+def test_an_oversized_credential_is_refused_both_ways() -> None:
+    vault = FakeVault()
+    api = vault.api()
+    with pytest.raises(wincred.CredentialError, match="trop long"):
+        wincred.write_generic("CERVEAU/x", bytes(2561), user="u", api=api)
+    vault.blobs["CERVEAU/x"] = bytes(2561)
+    with pytest.raises(wincred.CredentialError, match="trop long"):
+        wincred.read_generic("CERVEAU/x", api=api)
+    assert vault.freed == 1  # freed even when refused
+    vault.blobs["CERVEAU/vide"] = b""
+    assert wincred.read_generic("CERVEAU/vide", api=api) == b""
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="hors Windows seulement")

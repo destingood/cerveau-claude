@@ -12,10 +12,14 @@ the key, the user, and nothing to anyone else.
   could choose would be a key it knows (D1).
 - Its ID: ``HMAC(key, "cerveau/audit-key-id/v1")``, 16 hex characters, shown and journaled
   instead of the key, which is never shown (D4).
-- A digest: ``HMAC(key, "cerveau/<domain>/v1" NUL <canonical JSON of the value>)``, stored as
-  ``hmac-sha256:<key ID>:<64 hex>``. Domains are a closed set: the bridge answers for any value
-  Claude Code sends it, so without separation the digest of a chosen number, taken as a call
-  argument, would be a valid proof of a user's figure (``user-figure``, B360).
+- A digest: ``HMAC(key, "cerveau/<domain>/v2" NUL <nonce> <canonical JSON of the value>)``, stored
+  as ``hmac-sha256:<key ID>:<nonce, 32 hex>:<64 hex>``. The nonce, 16 random bytes drawn for each
+  digest, makes the bridge useless as an oracle: Claude Code can have any value digested (a
+  refused call is journaled too), but the digest it obtains never equals a past entry's. Whoever
+  holds the key still checks a candidate value against one entry, with that entry's nonce
+  (``Digester.matches``); the same value is no longer linkable across entries.
+- Domains are a closed set: without separation, the digest of a chosen number taken as a call
+  argument would be a valid proof of a user's figure (``user-figure``, B360).
 - ``PLAIN_SHA256`` keeps the former behaviour (``sha256:<64 hex>``) for the orchestrator (D2).
 
 Stdlib only: like ``chain``, it imports under ``python -I -S``.
@@ -24,7 +28,6 @@ Stdlib only: like ``chain``, it imports under ``python -I -S``.
 from __future__ import annotations
 
 import base64
-import binascii
 import hashlib
 import hmac
 import json
@@ -42,6 +45,7 @@ from core.audit.chain import AuditError, AuditJournal
 
 KEY_BYTES: Final = 32
 KEY_ID_CHARS: Final = 16
+NONCE_BYTES: Final = 16
 AUDIT_KEY_TARGET: Final = "CERVEAU/audit-key"  # Credential Manager target (Windows)
 AUDIT_KEY_USER: Final = "cerveau"
 KEY_FILE_PREFIX: Final = "cerveau-audit-key:v1:"
@@ -51,10 +55,13 @@ Domain = Literal["bridge-argument", "proposal-summary", "user-figure"]
 DOMAINS: Final = frozenset({"bridge-argument", "proposal-summary", "user-figure"})
 PLAIN_PREFIX: Final = "sha256:"
 KEYED_PREFIX: Final = "hmac-sha256:"
-KEYED_DIGEST = re.compile(r"hmac-sha256:([0-9a-f]{16}):([0-9a-f]{64})")
+KEYED_DIGEST = re.compile(r"hmac-sha256:([0-9a-f]{16}):([0-9a-f]{32}):([0-9a-f]{64})")
 _KEY_LINE = re.compile(r"cerveau-audit-key:v1:([A-Za-z0-9_-]{43})\n?")
 _KEY_ID_LABEL: Final = b"cerveau/audit-key-id/v1"
+# The key file is opened without following a link and without blocking on a FIFO (POSIX only).
+_OPEN_FLAGS: Final = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
 MISSING = "clé d'empreinte absente"
+MALFORMED = "fichier de clé d'empreinte mal formé"
 
 
 class AuditKeyError(Exception):
@@ -79,18 +86,17 @@ class AuditKey:
 
     @classmethod
     def from_text(cls, text: str) -> AuditKey:
-        """The file form; anything else, padding or a non-canonical encoding included, refused."""
+        """The file form; anything else, padding or a non-canonical encoding included, refused.
+
+        The pattern allows the base64url alphabet only, so decoding cannot fail; a character whose
+        unused low bits are set decodes, but does not encode back the same, and is refused."""
         match = _KEY_LINE.fullmatch(text)
         if match is None:
-            raise AuditKeyError("fichier de clé d'empreinte mal formé")
+            raise AuditKeyError(MALFORMED)
         encoded = match.group(1)
-        try:
-            raw = base64.urlsafe_b64decode(encoded + "=")
-        except (binascii.Error, ValueError):
-            raise AuditKeyError("fichier de clé d'empreinte mal formé") from None
-        key = cls(raw)
+        key = cls(base64.urlsafe_b64decode(encoded + "="))
         if key.to_text().strip() != KEY_FILE_PREFIX + encoded:
-            raise AuditKeyError("fichier de clé d'empreinte mal formé")
+            raise AuditKeyError(MALFORMED)
         return key
 
     def to_text(self) -> str:
@@ -131,14 +137,31 @@ class Digester:
     def key_id(self) -> str | None:
         return None if self.key is None else self.key.key_id
 
-    def digest(self, domain: Domain, value: Any) -> str:
+    def digest(self, domain: Domain, value: Any, *, nonce: bytes | None = None) -> str:
+        """A new digest of ``value``; keyed, it draws a fresh nonce unless one is given (to check
+        a candidate against an entry, ``matches``)."""
         if domain not in DOMAINS:
             raise ValueError(f"domaine d'empreinte inconnu : {domain!r}")
         data = value_json(value)
         if self.key is None:
             return PLAIN_PREFIX + hashlib.sha256(data).hexdigest()
-        label = b"cerveau/" + domain.encode("ascii") + b"/v1\x00"
-        return f"{KEYED_PREFIX}{self.key.key_id}:{self.key.mac(label + data)}"
+        salt = secrets.token_bytes(NONCE_BYTES) if nonce is None else nonce
+        if len(salt) != NONCE_BYTES:
+            raise ValueError(f"nonce de {NONCE_BYTES} octets attendu")
+        label = b"cerveau/" + domain.encode("ascii") + b"/v2\x00"
+        mac = self.key.mac(label + salt + data)
+        return f"{KEYED_PREFIX}{self.key.key_id}:{salt.hex()}:{mac}"
+
+    def matches(self, domain: Domain, value: Any, digest: str) -> bool:
+        """Whether ``digest``, read in one journal entry, is that of ``value``: how the user, who
+        holds the key, checks a candidate value when he replays an incident (ADR-077)."""
+        if self.key is None:
+            return hmac.compare_digest(self.digest(domain, value), digest)
+        found = KEYED_DIGEST.fullmatch(digest)
+        if found is None or found.group(1) != self.key.key_id:
+            return False
+        expected = self.digest(domain, value, nonce=bytes.fromhex(found.group(2)))
+        return hmac.compare_digest(expected, digest)
 
 
 PLAIN_SHA256: Final = Digester()
@@ -155,16 +178,22 @@ class KeyStore(Protocol):
     def save(self, key: AuditKey) -> None: ...
 
 
-def _home() -> Path:
-    """The account's home from the account database: ``HOME`` is not read (D1)."""
-    import pwd  # POSIX only
+def account_home() -> Path:
+    """The account's home from the account database: ``HOME`` is not read (D1). POSIX only."""
+    import pwd
 
-    return Path(pwd.getpwuid(os.getuid()).pw_dir)
+    try:
+        entry = pwd.getpwuid(os.getuid())
+    except KeyError:
+        raise AuditKeyError(
+            "compte sans entrée dans la base des comptes : clé introuvable"
+        ) from None
+    return Path(entry.pw_dir)
 
 
 def default_key_path() -> Path:
     """``~/.config/cerveau/audit.key``; no environment variable moves it (D1)."""
-    return _home() / ".config" / "cerveau" / "audit.key"
+    return account_home() / ".config" / "cerveau" / "audit.key"
 
 
 def _too_open(mode: int) -> bool:
@@ -173,7 +202,8 @@ def _too_open(mode: int) -> bool:
 
 @dataclass(frozen=True)
 class FileKeyStore:
-    """The key file (Linux, macOS): 0600, in a 0700 directory, both the user's, no link."""
+    """The key file (Linux, macOS): a regular file with one name, 0600, in a 0700 directory, both
+    the user's, no link."""
 
     path: Path
 
@@ -192,7 +222,7 @@ class FileKeyStore:
     def load(self) -> AuditKey:
         try:
             self._check_directory()
-            fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            fd = os.open(self.path, _OPEN_FLAGS)
         except FileNotFoundError:
             raise AuditKeyError(MISSING) from None
         except OSError as exc:
@@ -201,6 +231,8 @@ class FileKeyStore:
             info = os.fstat(handle.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
                 raise AuditKeyError("fichier de la clé d'empreinte refusé : pas un fichier à vous")
+            if info.st_nlink != 1:
+                raise AuditKeyError("fichier de la clé d'empreinte refusé : il a un autre nom")
             if _too_open(info.st_mode):
                 raise AuditKeyError(
                     "fichier de la clé d'empreinte lisible par le groupe ou les autres : chmod 600"
@@ -209,11 +241,12 @@ class FileKeyStore:
         try:
             text = data.decode("ascii")
         except UnicodeDecodeError:
-            raise AuditKeyError("fichier de clé d'empreinte mal formé") from None
+            raise AuditKeyError(MALFORMED) from None
         return AuditKey.from_text(text)
 
     def save(self, key: AuditKey) -> None:
-        """Written whole then moved over the former file, which is gone (D3)."""
+        """Written whole then moved over the former file, which is gone (D3); the folder is synced
+        so that the move survives a power cut."""
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._check_directory()
         tmp = self.path.with_name(f".{self.path.name}.{uuid.uuid4().hex}.tmp")
@@ -227,6 +260,11 @@ class FileKeyStore:
         except BaseException:
             tmp.unlink(missing_ok=True)
             raise
+        folder = os.open(self.path.parent, os.O_RDONLY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)
 
 
 @dataclass(frozen=True)
@@ -290,7 +328,10 @@ def record_enrolment(journal: AuditJournal, key: AuditKey, *, rotated: bool) -> 
 
 
 def enrolled_key_id(journal: AuditJournal) -> str | None:
-    """The key ID of the latest enrolment in the journal, ``None`` without one."""
+    """The key ID of the latest enrolment in ``journal``, ``None`` without one.
+
+    The bridge reads it in the journal it writes to (``default_journal_path``, which
+    ``CERVEAU_AUDIT_JOURNAL`` moves for the bridge and ``cerveau audit enroll`` alike)."""
     try:
         found = journal.payloads(actor="owner", event="CONFIG_CHANGE", request_prefix=ENROLL_PREFIX)
     except AuditError as exc:
@@ -304,7 +345,7 @@ def enrolled_key_id(journal: AuditJournal) -> str | None:
 
 
 def bridge_digester(journal: AuditJournal, store: KeyStore | None = None) -> Digester:
-    """The bridge's digester: the stored key, if it is the one enrolled last (D5)."""
+    """The bridge's digester: the stored key, if it is the one enrolled last in ``journal`` (D5)."""
     key = load_audit_key(store)
     enrolled = enrolled_key_id(journal)
     if enrolled is None:

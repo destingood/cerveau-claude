@@ -1285,8 +1285,10 @@ def test_the_scope_digester_keys_the_arguments(tmp_path: Path) -> None:
     message = session(scope, lambda p: invoke(p, "web_search", {"query": "thé"}))
     assert message.status == "success"
     started, entry = entries(scope)
+    assert started["payload"]["arguments"] != entry["payload"]["arguments"]  # a nonce each
     for payload in (started["payload"], entry["payload"]):
-        assert payload["arguments"] == {"query": keyed.digest("bridge-argument", "thé")}
+        assert list(payload["arguments"]) == ["query"]
+        assert keyed.matches("bridge-argument", "thé", payload["arguments"]["query"])
         assert payload["arguments"]["query"] != digest("thé")
         assert payload["digest_key_id"] == keyed.key_id
     assert verify(scope.journal.path).ok

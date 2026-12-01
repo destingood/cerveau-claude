@@ -207,9 +207,11 @@ def plain_digest(value: Any) -> str:
     return "sha256:" + hashlib.sha256(data.encode("utf-8")).hexdigest()
 
 
-def digest(value: Any) -> str:
-    """The bridge's digest of an argument: keyed with the test key (ADR-077)."""
-    return KEYED.digest("bridge-argument", value)
+def matches(stored: dict[str, str], values: dict[str, Any]) -> bool:
+    """The user's check, with the key: each stored digest is that of its value (ADR-077)."""
+    return stored.keys() == values.keys() and all(
+        KEYED.matches("bridge-argument", values[name], stored[name]) for name in values
+    )
 
 
 def appeler(session: Bridge, **arguments: Any) -> CallToolResult:
@@ -242,7 +244,7 @@ def test_a_call_is_journaled_before_and_after_without_its_values(
     started, done = entries(session.log)
     assert started["request_id"] == done["request_id"]
     assert started["request_id"].startswith(CALL_PREFIX)
-    assert done["payload"]["arguments"] == {"jeton": digest("s3cr3t")}
+    assert matches(done["payload"]["arguments"], {"jeton": "s3cr3t"})
     assert "s3cr3t" not in json.dumps(entries(session.log))
 
 
@@ -262,7 +264,7 @@ def test_every_failed_call_has_its_entry(tmp_path: Path) -> None:
         ("interface", "demarrage_impossible"),
     ]
     first, second = entries(session.log)
-    assert first["payload"]["arguments"] == {"iban": digest("FR76 3000")}
+    assert matches(first["payload"]["arguments"], {"iban": "FR76 3000"})
     assert "serveur injoignable" in second["payload"]["error"]
     assert "FR76" not in json.dumps(entries(session.log))
 
@@ -462,8 +464,26 @@ def test_a_guessed_short_value_no_longer_matches_plain_sha256(tmp_path: Path) ->
     [entry] = entries(session.log)
     stored = entry["payload"]["arguments"]
     assert stored["montant"] != plain_digest(4) and stored["nom"] != plain_digest("Jean")
-    assert stored == {"montant": digest(4), "nom": digest("Jean")}
+    assert matches(stored, {"montant": 4, "nom": "Jean"})
     assert plain_digest(4) not in journal_text(session.log)
+
+
+def test_the_bridge_is_no_oracle_for_a_past_entry(tmp_path: Path) -> None:
+    """Claude Code has a guess digested by a refused call, even at the cap, and looks for the
+    result in the payloads it can read (D10): the entry's nonce makes every digest new."""
+    session = with_caps(bridge(tmp_path), per_session=2, per_day=10)
+    appeler(session, domaine="finance", outil="risk_report", arguments={"iban": "FR76 3000"})
+    for _ in range(3):  # the last one refused at the session's cap, journaled all the same
+        appeler(session, domaine="nope", outil="x", arguments={"v": "FR76 3000"})
+    call(session, "proposer_action", {"domaine": "finance", "classe": "FINANCIERE", "resume": "r"})
+    call(session, "proposer_action", {"domaine": "finance", "classe": "FINANCIERE", "resume": "r"})
+    logged = entries(session.log)
+    assert [e["payload"].get("status") for e in logged][-3] == "plafond_atteint"
+    digests = [d for e in logged for d in e["payload"].get("arguments", {}).values()]
+    digests += [e["payload"]["summary_digest"] for e in logged if e["event"] == "POLICY"]
+    assert len(digests) == len(set(digests)) >= 5
+    assert all(KEYED.matches("bridge-argument", "FR76 3000", d) for d in digests[:-2])
+    assert all(KEYED.matches("proposal-summary", "r", d) for d in digests[-2:])
 
 
 def test_every_bridge_entry_carries_the_key_id(tmp_path: Path, store: Path) -> None:
@@ -490,10 +510,10 @@ def test_the_proposal_summary_is_keyed(tmp_path: Path) -> None:
     )
     [policy] = [e for e in entries(session.log) if e["event"] == "POLICY"]
     payload = policy["payload"]
-    assert payload["summary_digest"] == KEYED.digest("proposal-summary", summary)
+    assert KEYED.matches("proposal-summary", summary, payload["summary_digest"])
     assert "summary_sha256" not in payload
     assert hashlib.sha256(summary.encode("utf-8")).hexdigest() not in journal_text(session.log)
-    assert payload["summary_digest"] != KEYED.digest("bridge-argument", summary)  # domains
+    assert not KEYED.matches("bridge-argument", summary, payload["summary_digest"])  # domains
 
 
 def test_old_plain_entries_and_new_keyed_entries_verify_together(tmp_path: Path) -> None:
