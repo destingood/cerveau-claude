@@ -529,6 +529,19 @@ class Context:
                     paths.add(c.normalise(expanded, base))
         return paths
 
+    def key_glob_hit(self, token: str, ancestors: bool = False) -> bool:
+        """A glob that could name the audit key or its folder (B362, ADR-077)."""
+        return any(
+            c.audit_key_glob(candidate, base, ancestors=ancestors)
+            for candidate in path_candidates(token, self.powershell)
+            for base in self.bases()
+        )
+
+    def holds_key(self, token: str) -> bool:
+        """A word naming a folder that holds the audit key, or a glob that could (B362)."""
+        resolved = self.resolve(token)
+        return any(c.holds_audit_key(p) for p in resolved) or self.key_glob_hit(token, True)
+
     def glob_hit(self, token: str, samples: tuple[str, ...], ancestors: bool = False) -> bool:
         dotfiles = self.powershell
         return any(
@@ -815,6 +828,8 @@ def check_protected_write(
                 return f"redirection vers un chemin protégé : {reason}"
         if ctx.glob_hit(target, c.GLOB_SAMPLES_WRITE + c.GLOB_SAMPLES_READ):
             return f"redirection vers un motif qui couvre un chemin protégé : {target}"
+        if ctx.key_glob_hit(target):  # B362, ADR-077
+            return audit_key.FILE_REFUSAL
 
     others = [t for i, t in enumerate(tokens) if i != cmd_index]
     # A link created before KILL would let a later write reach a protected path: never allowed.
@@ -834,6 +849,8 @@ def check_protected_write(
         detail = next(filter(None, reasons), None)
         if not detail and ctx.glob_hit(token, c.GLOB_SAMPLES_WRITE + c.GLOB_SAMPLES_READ):
             detail = f"le motif {token} couvre un chemin protégé"
+        if not detail and ctx.key_glob_hit(token):  # B362, ADR-077
+            detail = f"le motif {token} couvre la clé d'empreinte du journal (R6, ADR-077)"
     mutating = cmd in MUTATORS or (cmd in READ_ONLY and write_capable(cmd, others, git))
     if not detail and mutating:
         locations = c.mutation_locations(creating)
@@ -923,6 +940,8 @@ def check_secret_read(
             return "lecture d'un fichier .env ou du dossier secrets/ interdite (R6)"
         if ctx.glob_hit(token, c.GLOB_SAMPLES_READ):
             return f"le motif {token} couvre .env ou secrets/ (R6)"
+        if ctx.key_glob_hit(token):  # B362, ADR-077
+            return audit_key.FILE_REFUSAL
     return None
 
 
@@ -1174,6 +1193,7 @@ def check_segment(seg: Segment, ctx: Context, segments: list[Segment]) -> str | 
         lambda: audit_key.check_segment(
             seg.raw, seg.heredoc, tokens, cmd_index, cmd, cmd in INTERPRETERS, ctx.powershell
         ),
+        lambda: audit_key.copies_key(cmd, args, cmd in INTERPRETERS, ctx.holds_key),
         lambda: check_recursive_delete(tokens, cmd, ctx.powershell),
         lambda: check_force_and_bypass(tokens, cmd, assignments),
         lambda: check_git(git) if git else None,
@@ -1193,6 +1213,8 @@ def analyse(command: str, powershell: bool, cwd: str | None, depth: int = 0) -> 
     if depth > MAX_DEPTH:
         return "commande trop imbriquée pour être analysée : refus par précaution"
     if reason := env_secrets.check_text(command):
+        return reason
+    if reason := audit_key.check_text(command):  # B362, ADR-077
         return reason
     scanner = Scanner(command, powershell).scan()
     for substitution in scanner.substitutions:

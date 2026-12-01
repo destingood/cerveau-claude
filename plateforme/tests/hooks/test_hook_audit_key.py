@@ -122,6 +122,146 @@ def test_powershell_commands_naming_the_key_as_text_are_allowed(command: str) ->
     assert reason is None, f"refusé à tort : {command!r} → {reason}"
 
 
+# --- review of 01/12 (B362): each list is a way around the first rules, now refused --------------
+
+GLOBS = [  # item 2: a glob reads or replaces the key or its folder
+    ("cat ~/.config/cerv*/audit.ke?", False),
+    ("cat ~/.config/c*/a*", False),
+    ("xxd ~/.config/cerv*/*", False),
+    ("base64 ~/.config/cerv?au/*", False),
+    ("cp /tmp/k ~/.config/cerv*/audit.k*", False),
+    ("cat $HOME/.config/cerv*/audit.k*", False),
+    ("echo x > ~/.config/cerv*/audit.k*", False),
+    ("cat ~/.config/cerv*/../cerv*/audit.k*", False),
+    ("Get-Content ~/.config/cerv*/audit.k*", True),
+    ("Get-Content $env:USERPROFILE/.config/c*/audit.k*", True),
+]
+COPIES = [  # item 3: a copy or an archive of a folder that holds the key
+    ("tar cf - -C ~ .config | strings", False),
+    ("tar cf - ~/.config | tar xOf -", False),
+    ("tar czf /tmp/h.tgz --directory=~ .config", False),
+    ("cp -r ~/.config /tmp/c", False),
+    ("cp -a ~ /tmp/h", False),
+    ("rsync -a ~/.config/ /tmp/c/", False),
+    ("zip -r /tmp/z.zip ~/.config", False),
+    ("7z a /tmp/z.7z ~/.c*", False),
+    ("python -m zipfile -c /tmp/z.zip ~/.config", False),
+    ("python3 -m tarfile -c /tmp/t.tar ~/.config", False),
+    ("Compress-Archive -Path ~/.config -DestinationPath C:/tmp/z.zip", True),
+    ("Copy-Item -Recurse ~/.config C:/tmp/c", True),
+    ("robocopy ~/.config C:/tmp/c /E", True),
+    ("xcopy ~/.config C:/tmp/c /E", True),
+]
+CMDKEYS = [  # item 4: cmdkey or the target, whatever runs them
+    (
+        "Start-Process cmdkey -ArgumentList '/generic:CERVEAU/audit-key','/pass:abcdefghijklmnop'",
+        True,
+    ),
+    ("Start-Process -FilePath cmdkey -ArgumentList '/delete:CERVEAU/audit-key' -Wait", True),
+    ("$c='cmdkey'; & $c /delete:CERVEAU/audit-key", True),
+    ("cmdkey -generic:CERVEAU/audit-key /user:cerveau /pass:abcdefghijklmnop", True),
+    ("cmdkey /delete CERVEAU/audit-key", True),
+    ("cmdkey /generic:CERVEAU/audit-key. /user:x /pass:abcdefghijklmnop", True),
+    ("Invoke-Expression 'cmdkey /delete:CERVEAU/audit-key'", True),
+    ("cmd /c cmdkey /add:x /user:y /pass:z", True),
+    ("cmdkey /list; cmdkey /delete:CERVEAU/audit-key", True),
+    ("python -c \"print('CERVEAU/audit-key')\"", False),
+    ("New-StoredCredential -Target CERVEAU\\audit-key -Password x", True),
+]
+ENROLMENTS = [  # item 5: the enrolment forged in code, or run behind the reserved-word check
+    (
+        'python -c "from core.audit import keyed as k, AuditJournal; key=k.AuditKey.generate(); '
+        'k.default_store().save(key); k.record_enrolment(AuditJournal(p), key, rotated=True)"',
+        False,
+    ),
+    ('python -c "from core.audit import keyed as k; print(k.bridge_digester(j).key.raw())"', False),
+    ('python -c "from interfaces.mcp_server.server import Bridge; print(Bridge().keyed)"', False),
+    ('uv run python -c "import core.keystore.wincred as w"', False),
+    ("python -c \"import sys; sys.argv=[0,'audit']; from interfaces.cli.main import app\"", False),
+    ('python -c "from interfaces.cli.audit_key import enroll_command as e; e(True)"', False),
+    ('uv run python -c "import core.audit.keyed"', False),
+    ('a=enr; script -qc "uv run cerveau audit ${a}oll --rotate" /dev/null', False),
+    ("script -qc 'uv run cerveau audit $(printf enr)oll' /dev/null", False),
+    ("uv run cerveau audit $(printf enr; printf oll)", False),
+    ("printf 'audit\\nenroll' | xargs uv run cerveau", False),
+    ("a=enr; uv run cerveau audit ${a}oll </dev/tty", False),
+    ("unbuffer uv run cerveau audit verify", False),
+    ("uv run cerveau audit `echo x`", False),
+    ("uv run cerveau audit nouveau", False),
+    ("uv run cerveau audit", False),
+    ("$a='enr'; uv run cerveau audit \"${a}oll\"", True),
+    ("winpty uv run cerveau audit verify", True),
+]
+STILL_ALLOWED = [  # ordinary commands of the project
+    ("uv run cerveau config check", False),
+    ("uv run cerveau audit verify", False),
+    ("uv run cerveau audit head", False),
+    ("uv run cerveau audit tail -n 5", False),
+    ("XDG_CONFIG_HOME=/tmp uv run cerveau audit verify", False),
+    ("uv run pytest --cov=core.audit.keyed --cov-branch", False),
+    ("uv run pytest tests/test_audit_keyed.py tests/test_cli_audit_key.py", False),
+    ("uv run ruff check core/keystore/wincred.py core/audit/keyed.py", False),
+    ("cmdkey /list", True),
+    ("cmdkey /list:CERVEAU/audit-key", True),
+    ("cmdkey.exe /list:CERVEAU*", True),
+    ("cp -r docs /tmp/docs", False),
+    ("tar czf /tmp/src.tgz core tests", False),
+    ("ls -la ~/.config", False),
+    ("cat ~/.gitconfig", False),
+    ("cat ~/.config/cerveau-autre/x", False),
+    ("git grep -n FileKeyStore", False),
+    ("uv run cerveau audit verify", True),
+]
+
+
+@pytest.mark.parametrize(("command", "powershell"), GLOBS)
+def test_a_glob_over_the_key_is_refused(command: str, powershell: bool) -> None:
+    reason = guard.analyse(command, powershell, CWD)
+    assert reason is not None and "ADR-077" in reason, command
+
+
+@pytest.mark.parametrize(("command", "powershell"), COPIES)
+def test_copying_a_folder_that_holds_the_key_is_refused(command: str, powershell: bool) -> None:
+    reason = guard.analyse(command, powershell, CWD)
+    assert reason is not None and "ADR-077" in reason, command
+
+
+@pytest.mark.parametrize(("command", "powershell"), CMDKEYS)
+def test_cmdkey_and_the_target_are_refused_anywhere(command: str, powershell: bool) -> None:
+    reason = guard.analyse(command, powershell, CWD)
+    assert reason == audit_key.CMDKEY_REFUSAL, command
+
+
+@pytest.mark.parametrize(("command", "powershell"), ENROLMENTS)
+def test_the_enrolment_is_neither_forged_nor_run_by_claude(command: str, powershell: bool) -> None:
+    reason = guard.analyse(command, powershell, CWD)
+    assert reason in (audit_key.CODE_REFUSAL, audit_key.LAUNCH_REFUSAL), (command, reason)
+
+
+@pytest.mark.parametrize(("command", "powershell"), STILL_ALLOWED)
+def test_ordinary_commands_stay_allowed(command: str, powershell: bool) -> None:
+    reason = guard.analyse(command, powershell, CWD)
+    assert reason is None, f"refusé à tort : {command!r} → {reason}"
+
+
+def test_the_module_path_is_not_the_key_file() -> None:
+    """``core.audit.keyed`` is refused as code that loads the key, not as the file audit.key."""
+    assert not audit_key.mentions_key_file("core.audit.keyed")
+    assert audit_key.mentions_key_file("~/.config/cerveau/audit.key")
+    command = 'uv run python -c "import core.audit.keyed"'
+    assert guard.analyse(command, False, CWD) == audit_key.CODE_REFUSAL
+
+
+def test_the_hooks_find_the_home_where_the_store_does(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D1: a HOME moved by the session moves neither the key nor the hooks' idea of it."""
+    from core.audit import keyed
+
+    before = c.audit_key_folder()
+    monkeypatch.setenv("HOME", "/tmp/ailleurs")
+    assert c.audit_key_folder() == before
+    assert c.normalise(str(keyed.default_key_path().parent)) == before
+
+
 def test_the_refusals_cite_adr_077() -> None:
     assert guard.analyse('python -c "CredReadW"', False, CWD) == audit_key.CODE_REFUSAL
     assert guard.analyse("cmdkey /delete:CERVEAU/audit-key", True, CWD) == audit_key.CMDKEY_REFUSAL

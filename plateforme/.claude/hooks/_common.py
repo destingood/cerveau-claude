@@ -14,6 +14,7 @@ import contextlib
 import fnmatch
 import json
 import os
+import posixpath
 import re
 import sys
 from collections.abc import Callable
@@ -290,10 +291,49 @@ def read_protection_reason(abs_norm: str) -> str | None:
 READ_SENSITIVE_LOCATIONS = (".env", "infra/.env", "secrets")
 
 
+def account_home() -> str:
+    """The account's home as the key store finds it (B362, D1): the account database, not
+    ``HOME``; Windows has none and keeps the key in the Credential Manager."""
+    try:
+        import pwd
+
+        return pwd.getpwuid(os.getuid()).pw_dir
+    except (ImportError, KeyError):
+        return os.path.expanduser("~")
+
+
+def audit_key_folder() -> str:
+    return f"{normalise(account_home()).rstrip('/')}/{_fold(AUDIT_KEY_DIR)}"
+
+
 def holds_audit_key(abs_norm: str) -> bool:
     """Whether this folder is, or contains, the key's folder of this account (B362)."""
-    key_dir = normalise(f"~/{AUDIT_KEY_DIR}")
+    key_dir = audit_key_folder()
     return key_dir == abs_norm or key_dir.startswith(abs_norm.rstrip("/") + "/")
+
+
+_HOME_PREFIX = re.compile(
+    r"^(?:~|\$HOME|\$\{HOME\}|\$env:(?:USERPROFILE|HOME)|%USERPROFILE%)(?=/|$)", re.IGNORECASE
+)
+
+
+def audit_key_glob(token: str, cwd: str | Path | None, *, ancestors: bool = False) -> bool:
+    """Whether a glob in ``token`` could name the key's file or folder (B362); with
+    ``ancestors``, a folder that holds them too (``cp -r ~/.c* /tmp``). Hidden names count."""
+    if not any(ch in token for ch in "*?["):
+        return False
+    pattern = token.strip("'\"").replace("\\", "/")
+    home = account_home().replace("\\", "/")
+    pattern = _HOME_PREFIX.sub(lambda _match: home, pattern)
+    if not (pattern.startswith("/") or _WIN_DRIVE.match(pattern)):
+        pattern = f"{normalise(str(cwd)) if cwd else root_norm()}/{pattern}"
+    if IS_WINDOWS:
+        pattern = _MSYS_DRIVE.sub(lambda m: f"{m.group(1)}:/", pattern)
+    pattern = _fold(posixpath.normpath(pattern))
+    pattern_parts = [p for p in pattern.split("/") if p not in ("", ".")]
+    key_parts = [p for p in f"{audit_key_folder()}/{_fold(AUDIT_KEY_FILE)}".split("/") if p]
+    lengths = range(1, len(key_parts) + 1) if ancestors else (len(key_parts) - 1, len(key_parts))
+    return any(_glob_match(key_parts[:k], pattern_parts, True) for k in lengths)
 
 
 def is_ancestor_of(abs_norm: str, locations: tuple[str, ...] = SENSITIVE_LOCATIONS) -> bool:
