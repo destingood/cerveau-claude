@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from core.audit import AuditJournal, keyed, verify
+from core.audit import AuditError, AuditJournal, keyed, verify
 from core.audit.keyed import AuditKey, AuditKeyError, CredentialStore, FileKeyStore
 from interfaces.cli.main import app as cli
 from interfaces.mcp_server.server import Bridge
@@ -138,3 +138,32 @@ def test_on_windows_the_key_goes_to_the_credential_manager(
     key = AuditKey(blob)
     assert enrolments(journal) == [{"audit_key": "enrolled", "key_id": key.key_id}]
     assert shows_no_key(result.output + json.dumps(enrolments(journal)), key)
+
+
+@pytest.mark.usefixtures("terminal")
+def test_a_journal_that_refuses_the_enrolment_is_said(
+    journal: AuditJournal, store: FileKeyStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The key is stored but not journaled: the bridge will refuse it, and the user is told."""
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise AuditError("journal illisible")
+
+    monkeypatch.setattr(keyed, "record_enrolment", refuse)
+    result = runner.invoke(cli, ["audit", "enroll"])
+    assert result.exit_code == 1 and "le pont la refusera" in result.output
+    key = store.load()
+    assert key.key_id in result.output and shows_no_key(result.output, key)
+    with pytest.raises(AuditKeyError, match="aucun enrôlement"):
+        Bridge(journal=journal)
+
+
+@pytest.mark.usefixtures("terminal")
+def test_the_enrolment_check_reads_the_journal_the_bridge_writes(
+    journal: AuditJournal, store: FileKeyStore
+) -> None:
+    """CERVEAU_AUDIT_JOURNAL moves the enrolment and the bridge's journal together (ADR-077)."""
+    assert runner.invoke(cli, ["audit", "enroll"]).exit_code == 0
+    session = Bridge()  # its journal: default_journal_path, as for the enrolment
+    assert session.log.path == journal.path
+    assert session.keyed.key_id == store.load().key_id
