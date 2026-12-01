@@ -2,6 +2,7 @@
 
 Mesure seule : `core/memory/` n'a pas changé. Ce rapport dit ce que le lecteur de la mémoire
 (ADR-072) rend pour une requête, sur un cerveau d'essai, et propose des correctifs ; tu décides.
+Tu en as retenu trois le même jour, appliqués et mesurés : voir « Corrections du 01/12 ».
 
 ## En bref
 
@@ -124,6 +125,40 @@ Ces chiffres donnent une direction, pas une garantie.
    chantier plus gros : d'abord 1 à 3, mesurés ici, puis voir ce qui reste.
 5. **Chaque correctif retenu relève les planchers** de `tests/test_memory_ranking.py` ; la
    sûreté reste à zéro faux rendu.
+
+## Corrections du 01/12
+
+Tes trois choix du 01/12/2026, un commit chacun, mesurés avant et après sur les 50 requêtes ; les
+planchers du test ont été relevés à chaque étape (jamais baissés).
+
+| Mesure | Avant | 1. `meta.keys` | 2. seuil 40 % | 3. « ton » |
+|---|---|---|---|---|
+| Rappel@3 | 0,81 (26/32) | 0,88 (28/32) | 0,88 | **0,91** (29/32) |
+| Rappel@5 | 0,81 | 0,88 | 0,88 | **0,91** |
+| Précision@3 | 0,27 | 0,29 | 0,29 | **0,30** |
+| Précision@5 | 0,16 | 0,18 | 0,18 | **0,18** |
+| MRR | 0,80 | 0,86 | 0,86 | **0,89** |
+| Part attendue de ce qui est rendu | 0,41 (26/64) | 0,42 (28/66) | 0,78 (28/36) | **0,78** (29/37) |
+| Vide hors domaine | 0,75 (6/8) | 0,75 | 0,75 | **0,75** |
+| Faux rendus (piégées) | 0 / 14 | 0 / 14 | 0 / 14 | **0 / 14** |
+
+1. **`meta.keys` lu** avec les étiquettes (un texte, ou les textes d'une liste ; tout autre
+   contenu ignoré, jamais une erreur ; jamais rendu). Retrouvés : « Pas de cryptomonnaies »
+   (bitcoin) et « Sauvegardes » (copies de secours).
+2. **Seuil `min_score_ratio: 0.40`** (`config/memory.yaml`, validé entre 0 et 1) : un souvenir du
+   domaine n'est rendu que s'il atteint 40 % du score du premier souvenir rendu (le premier rendu,
+   pas le premier classé : un souvenir écarté comme consigne ne fait pas tomber les autres). Les
+   préférences générales n'y sont pas soumises. Le bruit rendu passe de 38 à 8 souvenirs.
+3. **« ton » n'est plus un mot vide** : « Ton éditorial » est retrouvé. Les autres homographes,
+   retirés un à un sur le même banc, restent des mots vides : « est » ajoute du bruit (part
+   attendue 0,78 → 0,74, vide hors domaine 6/8 → 5/8, rappel inchangé) ; aucune requête ne
+   contient « son » ni « mais » (« maïs » sans accent) : rien ne bouge, donc rien ne justifie de
+   les retirer.
+
+Restent manqués : 3 paraphrases sans mot commun (« fonds indiciel » / ETF, « lis une
+publication » / lecture, « renvoyer un article » / retours). Hors domaine, « Lyon » et « ce
+mois-ci » rendent encore un souvenir chacun (2 sur 8). Durée à 3 000 souvenirs inchangée,
+mesurée avant et après dans le même conteneur : lecture 26 à 27 ms, tri 8 à 9 ms par requête.
 
 ## Correspondance des packs et des domaines (ta décision)
 
