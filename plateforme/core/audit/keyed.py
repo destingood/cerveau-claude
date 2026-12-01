@@ -48,9 +48,10 @@ AUDIT_KEY_TARGET: Final = "CERVEAU/audit-key"  # Credential Manager target (Wind
 AUDIT_KEY_USER: Final = "cerveau"
 KEY_FILE_PREFIX: Final = "cerveau-audit-key:v1:"
 ENROLL_PREFIX: Final = "audit-key-"  # request_id of an enrolment's CONFIG_CHANGE entry
-Domain = Literal["bridge-argument", "proposal-summary", "user-figure"]
-# user-figure is reserved for B360 (the user's own figures) and unused so far.
-DOMAINS: Final = frozenset({"bridge-argument", "proposal-summary", "user-figure"})
+Domain = Literal["bridge-argument", "proposal-summary", "user-figure", "journal-seal"]
+# user-figure: the user's own figures (B360); journal-seal: the seal of a B360 entry's whole
+# payload, so that an entry cannot be forged nor altered without the key (ADR-076).
+DOMAINS: Final = frozenset({"bridge-argument", "proposal-summary", "user-figure", "journal-seal"})
 PLAIN_PREFIX: Final = "sha256:"
 KEYED_PREFIX: Final = "hmac-sha256:"
 KEYED_DIGEST = re.compile(r"hmac-sha256:([0-9a-f]{16}):([0-9a-f]{32}):([0-9a-f]{64})")

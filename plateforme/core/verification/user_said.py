@@ -1,14 +1,15 @@
 """The user's own figures, proved by their message itself (B360, ADR-076).
 
 Before B360, Claude Code copied the user's words into ``citations_utilisateur`` and the bridge
-believed them. Now a ``UserPromptSubmit`` hook (``.claude/hooks/record_prompt.py``) journals each
-message the user sends, by its numbers and dates only: for each one, its canonical keys, each as a
-keyed ``user-figure`` digest with its own nonce (``core.audit.keyed``), and its sign. Neither the
-text nor a number goes to the journal in clear (R6). The bridge learns the session of a
-``verifier`` call through the entry the ``PreToolUse`` hook (``guard_bridge.py``) writes just
-before it (the *handshake*): the session, the prompt, the call and the digest of the normalised
-draft. It then loads that session's figures (``session_evidence``) and traces the draft with them.
-The ``Stop`` hook (``guard_answer.py``) asks for a verification of the final answer itself.
+believed them. Now, in the usage folder (``usage/``), a ``UserPromptSubmit`` hook
+(``.claude/hooks/record_prompt.py``) journals each message the user sends, by its numbers and dates
+only: for each one, its canonical keys, each as a keyed ``user-figure`` digest with its own nonce
+(``core.audit.keyed``), and its sign. Neither the text nor a number goes to the journal in clear
+(R6). The bridge learns the session of a ``verifier`` call through the entry the ``PreToolUse`` hook
+(``guard_bridge.py``) writes just before it (the *handshake*): the session, the prompt, the call
+and the digest of the normalised draft. It binds to the session of its first handshake, loads that
+session's figures (``session_evidence``) and traces the draft with them. The ``Stop`` hook
+(``guard_answer.py``) asks for a verification of the whole text of the turn.
 
 Keys (``said_keys``): what makes two writings of a number the same claim.
 
@@ -28,22 +29,29 @@ digest is checked with its own nonce (``Digester.matches``): the journal confirm
 lacks the key, and a digest the bridge took of an argument (domain ``bridge-argument``) is never a
 ``user-figure`` one.
 
+Every entry the hooks and the bridge read back is **sealed**: a keyed digest (domain
+``journal-seal``) of its whole payload, in ``sceau``. A reader also checks the entry's chained hash
+and its payload's hash, then the seal, and leaves out an entry that fails: without the key, an entry
+can be neither forged nor altered. Readers find their entries by the request_id prefix that holds
+the session, without parsing the other lines (``entries``).
+
 Standard library only: the hooks import it with whatever Python runs them.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 import uuid
-from collections.abc import Callable, Container, Iterable, Sequence
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Any, Final
 
-from core.audit.chain import AuditJournal
-from core.audit.keyed import Digester
+from core.audit.chain import AuditError, AuditJournal, entry_hash, sha256_ref
+from core.audit.keyed import ENROLL_PREFIX, AuditKeyError, Digester, KeyStore, load_audit_key
 from core.verification.dates import DateKey, DateMention, extract_dates
 from core.verification.numbers import (
     NumberMention,
@@ -58,16 +66,19 @@ HOOK_SOURCE: Final = "claude_code_hook"
 USER_ORIGIN: Final = "utilisateur"
 FIGURE_DOMAIN: Final = "user-figure"
 DRAFT_DOMAIN: Final = "bridge-argument"  # the draft is an argument of `verifier`
+SEAL_DOMAIN: Final = "journal-seal"
+SEAL: Final = "sceau"
 # request_id prefixes, each followed by the session id and ``:``: a reader takes one session's
 # entries without opening the others' payloads.
 MESSAGE_PREFIX: Final = "cc-message:"  # a user message (record_prompt)
-BRIDGE_PREFIX: Final = "cc-pont:"  # the session's first bridge call (guard_bridge)
+SKIPPED_PREFIX: Final = "cc-tour:"  # a turn that is not a user prompt, by its type only
 REQUEST_PREFIX: Final = "cc-verifier:"  # a `verifier` call, the handshake (guard_bridge)
 ANSWER_PREFIX: Final = "cc-reponse:"  # what the Stop hook decided (guard_answer)
 VERIFIED_PREFIX: Final = "mcp-verification:"  # a verification by the bridge
 MAX_FIGURES: Final = 1000  # numbers and dates kept per message: beyond, only false refusals
 MAX_ID_CHARS: Final = 128
 _SESSION = re.compile(r"[A-Za-z0-9_-]{1,128}")
+_PROMPT = re.compile(r"[\x21-\x7e]{1,128}")
 _DIGIT = re.compile(r"\d")
 _WORD_DECIMALS = re.compile(r"(?i)\b(?:virgule|point)\b")
 _MILLION = Decimal(10) ** 6
@@ -176,15 +187,17 @@ def figures(text: str) -> tuple[list[NumberMention], list[DateMention]]:
     return extract_numbers(text), extract_dates(masked(text))
 
 
-def has_figures(text: str) -> bool:
-    numbers, dates = figures(text)
-    return bool(numbers or dates)
-
-
 def session_id_of(value: object) -> str:
     """A session id fit for a request_id prefix; anything else raises ``ValueError``."""
     if not isinstance(value, str) or _SESSION.fullmatch(value) is None:
         raise ValueError("identifiant de session absent ou illisible")
+    return value
+
+
+def prompt_id_of(value: object) -> str:
+    """The id of the prompt being answered: required (fail closed, never ``""``)."""
+    if not isinstance(value, str) or _PROMPT.fullmatch(value) is None:
+        raise ValueError("prompt_id absent ou illisible")
     return value
 
 
@@ -207,14 +220,81 @@ def draft_matches(digester: Digester, text: str, digest: object) -> bool:
     )
 
 
+def seal(digester: Digester, payload: Mapping[str, Any]) -> dict[str, Any]:
+    """``payload`` with its seal: a keyed digest of all its other fields."""
+    body = {k: v for k, v in payload.items() if k != SEAL}
+    return {**body, SEAL: digester.digest(SEAL_DOMAIN, body)}
+
+
+def sealed(digester: Digester, payload: Mapping[str, Any]) -> bool:
+    """The seal of ``payload`` is that of its other fields, under this key."""
+    stamp = payload.get(SEAL)
+    body = {k: v for k, v in payload.items() if k != SEAL}
+    return isinstance(stamp, str) and digester.matches(SEAL_DOMAIN, body, stamp)
+
+
+# --- reader -------------------------------------------------------------------------------------
+
+
+def entries(journal: AuditJournal, prefix: str, *, actor: str, event: str) -> list[dict[str, Any]]:
+    """The payloads of the complete entries of ``actor`` and ``event`` whose request_id starts with
+    ``prefix``, in journal order. Only those lines are parsed (a session reads its own). A line
+    whose chained hash, payload hash or payload file does not hold is left out (altered); a line of
+    the prefix that cannot be parsed, or a journal that cannot be read, raises ``AuditError``."""
+    try:
+        data = journal.path.read_bytes() if journal.path.exists() else b""
+    except OSError as exc:
+        raise AuditError(f"journal illisible ({type(exc).__name__})") from exc
+    complete = data[: data.rfind(b"\n") + 1]
+    needle = b'"request_id":' + json.dumps(prefix).encode("utf-8")[:-1]
+    found: list[dict[str, Any]] = []
+    at = complete.find(needle)
+    while at != -1:
+        start = complete.rfind(b"\n", 0, at) + 1
+        end = complete.find(b"\n", at)
+        at = complete.find(needle, end)
+        try:
+            entry = json.loads(complete[start:end])
+            ref = entry["payload_ref"]
+            wanted = entry["actor"] == actor and entry["event"] == event
+        except (ValueError, KeyError, TypeError) as exc:
+            raise AuditError(f"entrée illisible ({type(exc).__name__})") from exc
+        if not wanted or not isinstance(ref, str) or entry_hash(entry) != entry.get("hash"):
+            continue
+        try:
+            raw = (journal.payload_dir / (ref.removeprefix("sha256:") + ".json")).read_bytes()
+        except OSError:
+            continue
+        payload = json.loads(raw) if sha256_ref(raw) == ref else None
+        if isinstance(payload, dict):
+            found.append(payload)
+    return found
+
+
+def journal_digester(journal: AuditJournal, store: KeyStore | None = None) -> Digester:
+    """The user's key, if it is the one enrolled last in ``journal`` (as ``bridge_digester``),
+    read without parsing the other lines of the journal."""
+    key = load_audit_key(store)
+    enrolled = [
+        p.get("key_id")
+        for p in entries(journal, ENROLL_PREFIX, actor="owner", event="CONFIG_CHANGE")
+        if "audit_key" in p
+    ]
+    if not enrolled:
+        raise AuditKeyError("aucun enrôlement de la clé d'empreinte au journal d'audit")
+    if enrolled[-1] != key.key_id:
+        raise AuditKeyError("clé d'empreinte différente de la dernière enrôlée")
+    return Digester(key)
+
+
 # --- writers ------------------------------------------------------------------------------------
 
 
 def record_prompt(
     journal: AuditJournal, digester: Digester, session_id: str, prompt_id: object, prompt: str
 ) -> dict[str, Any]:
-    """Journal a user message by the keyed digests of its numbers and dates, and their counts;
-    never its text nor a number in clear. Returns the payload written."""
+    """Journal a user message by the keyed digests of its numbers and dates, and their counts,
+    sealed; never its text nor a number in clear. Returns the payload written."""
     mentions, found = figures(prompt)
     total = len(mentions) + len(found)
     numbers = [
@@ -227,21 +307,24 @@ def record_prompt(
     room = max(0, MAX_FIGURES - len(mentions))
     date_set = sorted({key for d in found[:room] for key in said_keys(d)})
     dates = [digester.digest(FIGURE_DOMAIN, key) for key in date_set]
-    payload: dict[str, Any] = {
-        "source": HOOK_SOURCE,
-        "type": "message_utilisateur",
-        "session_id": session_id_of(session_id),
-        "prompt_id": _short(prompt_id),
-        "digest_key_id": digester.key_id,
-        "nombres": numbers,
-        "dates": dates,
-        "comptes": {
-            "nombres": len(mentions),
-            "dates": len(found),
-            "empreintes": sum(len(n["empreintes"]) for n in numbers) + len(dates),
+    payload = seal(
+        digester,
+        {
+            "source": HOOK_SOURCE,
+            "type": "message_utilisateur",
+            "session_id": session_id_of(session_id),
+            "prompt_id": prompt_id_of(prompt_id),
+            "digest_key_id": digester.key_id,
+            "nombres": numbers,
+            "dates": dates,
+            "comptes": {
+                "nombres": len(mentions),
+                "dates": len(found),
+                "empreintes": sum(len(n["empreintes"]) for n in numbers) + len(dates),
+            },
+            "tronque": total > MAX_FIGURES,
         },
-        "tronque": total > MAX_FIGURES,
-    }
+    )
     journal.append(
         actor="interface",
         event="DECISION",
@@ -251,17 +334,18 @@ def record_prompt(
     return payload
 
 
-def record_bridge_used(journal: AuditJournal, session_id: str, tool_use_id: object) -> None:
-    """The session's first bridge call: from now on its answers are checked (guard_answer)."""
+def record_skipped(journal: AuditJournal, session_id: str, origin: object) -> None:
+    """A turn that is not a user prompt (Code Mode output before v2.1.328, ``source`` set): its
+    type only, never its text; its figures are not the user's."""
     journal.append(
         actor="interface",
         event="DECISION",
-        request_id=_request_id(BRIDGE_PREFIX, session_id),
+        request_id=_request_id(SKIPPED_PREFIX, session_id),
         payload={
             "source": HOOK_SOURCE,
-            "type": "pont_utilise",
+            "type": "tour_non_utilisateur",
             "session_id": session_id,
-            "tool_use_id": _short(tool_use_id),
+            "origine": re.sub(r"[^A-Za-z0-9_.-]", "_", str(origin))[:64],
         },
     )
 
@@ -274,54 +358,102 @@ def record_request(
     tool_use_id: object,
     draft: str,
 ) -> str:
-    """The handshake of a `verifier` call, journaled before the bridge receives it; returns its
-    id, which the bridge's verification cites (``poignee``)."""
+    """The handshake of a `verifier` call, journaled before the bridge receives it, sealed; returns
+    its id, which the bridge's verification cites (``poignee``)."""
     handshake = uuid.uuid4().hex
     journal.append(
         actor="interface",
         event="DECISION",
         request_id=_request_id(REQUEST_PREFIX, session_id),
-        payload={
-            "source": HOOK_SOURCE,
-            "type": "verification_demandee",
-            "id": handshake,
-            "session_id": session_id,
-            "prompt_id": _short(prompt_id),
-            "tool_use_id": _short(tool_use_id),
-            "brouillon": draft_digest(digester, draft),
-            "digest_key_id": digester.key_id,
-        },
+        payload=seal(
+            digester,
+            {
+                "source": HOOK_SOURCE,
+                "type": "verification_demandee",
+                "id": handshake,
+                "session_id": session_id,
+                "prompt_id": prompt_id_of(prompt_id),
+                "tool_use_id": _short(tool_use_id),
+                "brouillon": draft_digest(digester, draft),
+                "digest_key_id": digester.key_id,
+            },
+        ),
     )
     return handshake
 
 
+@dataclass(frozen=True)
+class Handshake:
+    id: str
+    session_id: str
+    prompt_id: str
+    tool_use_id: str
+    digest: str
+
+
+def record_verification(
+    journal: AuditJournal,
+    digester: Digester,
+    handshake: Handshake,
+    counts: Mapping[str, int],
+    *,
+    ok: bool,
+    source: str,
+) -> dict[str, Any]:
+    """A verification by the bridge, sealed: its session, prompt, call, handshake, the handshake's
+    draft digest, ``ok`` and counts; never a number or a word of the draft."""
+    payload = seal(
+        digester,
+        {
+            "source": source,
+            "type": "verification",
+            "session_id": handshake.session_id,
+            "prompt_id": handshake.prompt_id,
+            "tool_use_id": handshake.tool_use_id,
+            "poignee": handshake.id,
+            "brouillon": handshake.digest,
+            "digest_key_id": digester.key_id,
+            "verification": {"ok": ok, **counts},
+        },
+    )
+    journal.append(
+        actor="interface",
+        event="DECISION",
+        request_id=_request_id(VERIFIED_PREFIX, handshake.session_id),
+        payload=payload,
+    )
+    return payload
+
+
 def record_answer(
     journal: AuditJournal,
+    digester: Digester | None,
     session_id: str,
     prompt_id: object,
     *,
     decision: str,
     reason: str,
     digest: str | None,
-    key_id: str | None,
     continuing: bool,
 ) -> None:
-    """What the Stop hook decided about a final answer: its digest only, never its text."""
+    """What the Stop hook decided about the text of a turn: its digest only, never its text;
+    sealed when the key is there."""
+    payload: dict[str, Any] = {
+        "source": HOOK_SOURCE,
+        "type": "reponse_finale",
+        "decision": decision,
+        "raison": reason,
+        "session_id": session_id,
+        "prompt_id": _short(prompt_id),
+        "brouillon": digest,
+        "digest_key_id": None if digester is None else digester.key_id,
+        "stop_hook_active": continuing,
+    }
     journal.append(
         actor="policy",
         event="POLICY",
         request_id=_request_id(ANSWER_PREFIX, session_id),
-        payload={
-            "source": HOOK_SOURCE,
-            "type": "reponse_finale",
-            "decision": decision,
-            "raison": reason,
-            "session_id": session_id,
-            "prompt_id": _short(prompt_id),
-            "brouillon": digest,
-            "digest_key_id": key_id,
-            "stop_hook_active": continuing,
-        },
+        payload=payload if digester is None else seal(digester, payload),
     )
 
 
@@ -334,29 +466,30 @@ def _session_payloads(
     """One session's payloads of one type; a payload that is not one is left out. An unreadable
     journal raises ``AuditError``: the callers fail closed."""
     event = "POLICY" if actor == "policy" else "DECISION"
-    found = journal.payloads(
-        actor=actor, event=event, request_prefix=f"{prefix}{session_id_of(session_id)}:"
-    )
-    return [
-        p
-        for p in found
-        if isinstance(p, dict) and p.get("type") == kind and p.get("session_id") == session_id
-    ]
+    found = entries(journal, f"{prefix}{session_id_of(session_id)}:", actor=actor, event=event)
+    return [p for p in found if p.get("type") == kind and p.get("session_id") == session_id]
 
 
-def bridge_used(journal: AuditJournal, session_id: str) -> bool:
-    return bool(_session_payloads(journal, BRIDGE_PREFIX, session_id, "pont_utilise"))
-
-
-def last_answer(journal: AuditJournal, session_id: str) -> dict[str, Any] | None:
-    """The Stop hook's latest decision in this session, if any."""
+def last_answer(
+    journal: AuditJournal, session_id: str, digester: Digester | None
+) -> dict[str, Any] | None:
+    """The Stop hook's latest decision in this session: a refusal, sealed or not (it only warns),
+    or a sealed acceptance."""
     found = _session_payloads(journal, ANSWER_PREFIX, session_id, "reponse_finale", actor="policy")
-    return found[-1] if found else None
+    for payload in reversed(found):
+        if payload.get("decision") == "refus" or (
+            digester is not None and sealed(digester, payload)
+        ):
+            return payload
+    return None
 
 
-def verifications(journal: AuditJournal, session_id: str) -> list[dict[str, Any]]:
-    """The bridge's verifications of this session, in journal order."""
-    return _session_payloads(journal, VERIFIED_PREFIX, session_id, "verification")
+def verifications(
+    journal: AuditJournal, session_id: str, digester: Digester
+) -> list[dict[str, Any]]:
+    """The bridge's sealed verifications of this session, in journal order."""
+    found = _session_payloads(journal, VERIFIED_PREFIX, session_id, "verification")
+    return [p for p in found if sealed(digester, p)]
 
 
 def _strings(value: object) -> tuple[str, ...] | None:
@@ -366,11 +499,14 @@ def _strings(value: object) -> tuple[str, ...] | None:
 
 
 def session_evidence(journal: AuditJournal, session_id: str, digester: Digester) -> UserSaid:
-    """The figures of the user's messages of this session, as journaled by ``record_prompt``; a
-    malformed entry adds nothing (a missing figure only refuses)."""
+    """The figures of the user's sealed messages of this session, as journaled by
+    ``record_prompt``; a malformed or unsealed entry adds nothing (a missing figure only
+    refuses)."""
     numbers: list[SaidNumber] = []
     dates: list[str] = []
     for payload in _session_payloads(journal, MESSAGE_PREFIX, session_id, "message_utilisateur"):
+        if not sealed(digester, payload):
+            continue
         for item in payload.get("nombres") or ():
             stored = _strings(item.get("empreintes")) if isinstance(item, dict) else None
             sign = item.get("signe") if isinstance(item, dict) else None
@@ -384,22 +520,20 @@ def session_evidence(journal: AuditJournal, session_id: str, digester: Digester)
     return UserSaid(tuple(numbers), tuple(dates), match)
 
 
-@dataclass(frozen=True)
-class Handshake:
-    id: str
-    session_id: str
-    prompt_id: str
-    tool_use_id: str
-    digest: str
-
-
 def find_handshake(
-    journal: AuditJournal, digester: Digester, draft: str, consumed: Container[str] = ()
+    journal: AuditJournal,
+    digester: Digester,
+    draft: str,
+    consumed: Container[str] = (),
+    *,
+    session: str | None = None,
 ) -> Handshake | None:
-    """The latest handshake of this draft that no verification has used yet, or ``None``."""
-    found = journal.payloads(actor="interface", event="DECISION", request_prefix=REQUEST_PREFIX)
+    """The latest sealed handshake of this draft that no verification has used yet, of
+    ``session`` when given (a bridge bound to its session), or ``None``."""
+    prefix = REQUEST_PREFIX if session is None else f"{REQUEST_PREFIX}{session_id_of(session)}:"
+    found = entries(journal, prefix, actor="interface", event="DECISION")
     for payload in reversed(found):
-        if not isinstance(payload, dict) or payload.get("type") != "verification_demandee":
+        if payload.get("type") != "verification_demandee" or not sealed(digester, payload):
             continue
         fields = [payload.get(name) for name in ("id", "session_id", "prompt_id", "tool_use_id")]
         digest = payload.get("brouillon")
@@ -408,27 +542,27 @@ def find_handshake(
         handshake = Handshake(*(str(value) for value in fields), digest=str(digest))
         if handshake.id in consumed or _SESSION.fullmatch(handshake.session_id) is None:
             continue
+        if session is not None and handshake.session_id != session:
+            continue
         if draft_matches(digester, draft, handshake.digest):
             return handshake
     return None
 
 
-def consumed_handshakes(journal: AuditJournal) -> frozenset[str]:
+def consumed_handshakes(journal: AuditJournal, session: str | None = None) -> frozenset[str]:
     """The handshakes the bridge's verifications already cite: each serves once."""
-    found = journal.payloads(actor="interface", event="DECISION", request_prefix=VERIFIED_PREFIX)
-    return frozenset(
-        str(p["poignee"])
-        for p in found
-        if isinstance(p, dict) and isinstance(p.get("poignee"), str)
-    )
+    prefix = VERIFIED_PREFIX if session is None else f"{VERIFIED_PREFIX}{session_id_of(session)}:"
+    found = entries(journal, prefix, actor="interface", event="DECISION")
+    return frozenset(str(p["poignee"]) for p in found if isinstance(p.get("poignee"), str))
 
 
 def verified(
-    entries: Sequence[dict[str, Any]], digester: Digester, prompt_id: object, answer: str
+    rows: Sequence[dict[str, Any]], digester: Digester, prompt_id: object, answer: str
 ) -> bool:
-    """A verification of this prompt says ``ok`` for exactly this answer (normalised)."""
-    wanted = _short(prompt_id)
-    for payload in reversed(entries):
+    """A verification of this prompt says ``ok`` for exactly this text (normalised); the prompt
+    id is required."""
+    wanted = prompt_id_of(prompt_id)
+    for payload in reversed(rows):
         check = payload.get("verification")
         if (
             payload.get("prompt_id") == wanted
@@ -442,7 +576,6 @@ def verified(
 
 __all__ = [
     "ANSWER_PREFIX",
-    "BRIDGE_PREFIX",
     "DRAFT_DOMAIN",
     "FIGURE_DOMAIN",
     "HOOK_SOURCE",
@@ -450,27 +583,34 @@ __all__ = [
     "MESSAGE_PREFIX",
     "NOTHING_SAID",
     "REQUEST_PREFIX",
+    "SEAL",
+    "SEAL_DOMAIN",
+    "SKIPPED_PREFIX",
     "USER_ORIGIN",
     "VERIFIED_PREFIX",
     "Handshake",
     "SaidNumber",
     "UserSaid",
-    "bridge_used",
     "consumed_handshakes",
     "date_keys",
     "draft_digest",
     "draft_matches",
+    "entries",
     "figures",
     "find_handshake",
-    "has_figures",
+    "journal_digester",
     "last_answer",
     "normalise_answer",
     "number_keys",
+    "prompt_id_of",
     "record_answer",
-    "record_bridge_used",
     "record_prompt",
     "record_request",
+    "record_skipped",
+    "record_verification",
     "said_keys",
+    "seal",
+    "sealed",
     "session_evidence",
     "session_id_of",
     "verifications",

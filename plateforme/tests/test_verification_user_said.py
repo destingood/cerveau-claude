@@ -18,13 +18,15 @@ from typing import Any
 import pytest
 
 from core.audit import AuditJournal, verify
-from core.audit.keyed import AuditKey, Digester
+from core.audit.keyed import AuditKey, Digester, record_enrolment
 from core.verification import user_said as us
 from core.verification.dates import extract_dates
 from core.verification.numbers import NumberMention, Reading, extract_numbers
 
-KEY = Digester(AuditKey(bytes(range(32))))  # a test key (B362, conftest)
-OTHER = Digester(AuditKey(bytes(range(1, 33))))
+TEST_KEY = AuditKey(bytes(range(32)))  # a test key (B362, conftest)
+OTHER_KEY = AuditKey(bytes(range(1, 33)))
+KEY = Digester(TEST_KEY)
+OTHER = Digester(OTHER_KEY)
 SESSION = "3f0c9d8e-1111-4a2b-9c3d-000000000001"
 ELSEWHERE = "3f0c9d8e-2222-4a2b-9c3d-000000000002"
 MESSAGE = "J'ai 25 000 € sur mon Livret A depuis le 3 décembre 2024, et je perds 2 % par an."
@@ -127,9 +129,16 @@ def test_a_date_of_the_user_needs_every_key_of_a_reading() -> None:
 
 
 def test_figures_are_read_as_a_draft_is_read() -> None:
-    assert us.has_figures("Le 3 décembre 2024.")
-    assert us.has_figures("Il reste 3 options.")
-    assert not us.has_figures("Trois options, étape 2, voir [1].")
+    numbers, dates = us.figures("Le 3 décembre 2024, il reste 3 options.")
+    assert [m.text for m in numbers] == ["3"] and [d.text for d in dates] == ["3 décembre 2024"]
+
+
+@pytest.mark.parametrize("prompt_id", [None, 3, "", "a b", "x" * 129, "é"])
+def test_a_prompt_id_is_required(prompt_id: object) -> None:
+    """Review of B360, finding 6: a missing prompt_id fails closed, never ``""``."""
+    with pytest.raises(ValueError, match="prompt_id"):
+        us.prompt_id_of(prompt_id)
+    assert us.prompt_id_of("2b1f-9c") == "2b1f-9c"
 
 
 # --- journal ------------------------------------------------------------------------------------
@@ -201,8 +210,6 @@ def test_malformed_entries_add_nothing(journal: AuditJournal) -> None:
     prefix = f"{us.MESSAGE_PREFIX}{SESSION}:x"
     good = us.record_prompt(journal, KEY, SESSION, "p", "25 000 €")["nombres"][0]["empreintes"]
     for payload in [
-        None,
-        ["liste"],
         {"type": "autre", "session_id": SESSION},
         {"type": "message_utilisateur", "session_id": ELSEWHERE, "nombres": [{"empreintes": good}]},
         {
@@ -217,27 +224,129 @@ def test_malformed_entries_add_nothing(journal: AuditJournal) -> None:
             "dates": "x",
         },
     ]:
-        journal.append(actor="interface", event="DECISION", request_id=prefix, payload=payload)
+        stamped = us.seal(KEY, payload)
+        journal.append(actor="interface", event="DECISION", request_id=prefix, payload=stamped)
+    journal.append(actor="interface", event="DECISION", request_id=prefix, payload=["liste"])
     said = us.session_evidence(journal, SESSION, KEY)
     assert len(said.numbers) == 1 and said.dates == ()
 
 
-def test_the_bridge_use_and_the_answers_are_one_session_s(journal: AuditJournal) -> None:
-    assert not us.bridge_used(journal, SESSION)
-    assert us.last_answer(journal, SESSION) is None
-    us.record_bridge_used(journal, SESSION, "toolu_1")
+def test_an_entry_forged_or_altered_without_the_key_counts_for_nothing(
+    journal: AuditJournal,
+) -> None:
+    """Review of B360, finding 4: an entry copied, rewritten or written with another key."""
+    good = us.record_prompt(journal, KEY, SESSION, "p", "25 000 €")
+    stolen = {**good, "session_id": ELSEWHERE}  # another session's figures, seal copied
+    journal.append(
+        actor="interface",
+        event="DECISION",
+        request_id=f"{us.MESSAGE_PREFIX}{ELSEWHERE}:x",
+        payload=stolen,
+    )
+    unsealed = {k: v for k, v in stolen.items() if k != us.SEAL}
+    journal.append(
+        actor="interface",
+        event="DECISION",
+        request_id=f"{us.MESSAGE_PREFIX}{ELSEWHERE}:y",
+        payload=unsealed,
+    )
+    us.record_prompt(journal, OTHER, ELSEWHERE, "p", "25 000 €")
+    assert not us.session_evidence(journal, ELSEWHERE, KEY).numbers
+    assert us.session_evidence(journal, SESSION, KEY).numbers
+
+
+def test_the_reader_checks_each_line_and_payload(journal: AuditJournal) -> None:
+    """Review of B360, finding 4: a payload file or a journal line rewritten is left out."""
+    us.record_prompt(journal, KEY, SESSION, "p1", "25 000 €")
+    us.record_prompt(journal, KEY, SESSION, "p2", "26 000 €")
+    us.record_prompt(journal, KEY, SESSION, "p3", "27 000 €")
+    lines = journal.path.read_text(encoding="utf-8").splitlines()
+    first, second, third = (json.loads(line) for line in lines)
+    target = journal.payload_dir / (first["payload_ref"].removeprefix("sha256:") + ".json")
+    target.write_text(target.read_text(encoding="utf-8").replace("p1", "p9"), encoding="utf-8")
+    second["ts"] = "2000-01-01T00:00:00.000+00:00"  # rewritten: its hash no longer holds
+    gone = journal.payload_dir / (third["payload_ref"].removeprefix("sha256:") + ".json")
+    gone.unlink()
+    journal.path.write_text(
+        "\n".join([lines[0], json.dumps(second, separators=(",", ":")), lines[2]]) + "\n",
+        encoding="utf-8",
+    )
+    prefix = f"{us.MESSAGE_PREFIX}{SESSION}:"
+    assert us.entries(journal, prefix, actor="interface", event="DECISION") == []
+
+
+def test_the_reader_parses_only_the_lines_of_its_prefix(journal: AuditJournal) -> None:
+    us.record_prompt(journal, KEY, SESSION, "p1", "25 000 €")
+    with journal.path.open("a", encoding="utf-8") as handle:
+        handle.write("pas une entrée\n")
+    prefix = f"{us.MESSAGE_PREFIX}{SESSION}:"
+    assert len(us.entries(journal, prefix, actor="interface", event="DECISION")) == 1
+    assert us.entries(journal, prefix, actor="policy", event="DECISION") == []
+    with journal.path.open("a", encoding="utf-8") as handle:
+        handle.write('{"request_id":"' + prefix + 'x", cassé}\n')
+    with pytest.raises(us.AuditError, match="illisible"):
+        us.entries(journal, prefix, actor="interface", event="DECISION")
+
+
+def test_an_unreadable_journal_raises(journal: AuditJournal) -> None:
+    journal.path.mkdir(parents=True)  # a folder: it cannot be read as a file
+    with pytest.raises(us.AuditError, match="journal illisible"):
+        us.entries(journal, us.MESSAGE_PREFIX, actor="interface", event="DECISION")
+
+
+class HeldKey:
+    """A key store that holds a test key."""
+
+    def __init__(self, key: AuditKey) -> None:
+        self.key = key
+
+    def exists(self) -> bool:
+        return True
+
+    def load(self) -> AuditKey:
+        return self.key
+
+    def save(self, key: AuditKey) -> None:  # pragma: no cover - never called
+        raise AssertionError("no test writes a key")
+
+
+def test_the_key_is_the_one_enrolled_last(journal: AuditJournal) -> None:
+    store = HeldKey(TEST_KEY)
+    with pytest.raises(us.AuditKeyError, match="aucun enrôlement"):
+        us.journal_digester(journal, store)
+    record_enrolment(journal, OTHER_KEY, rotated=False)
+    with pytest.raises(us.AuditKeyError, match="différente"):
+        us.journal_digester(journal, store)
+    record_enrolment(journal, TEST_KEY, rotated=True)
+    assert us.journal_digester(journal, store).key_id == KEY.key_id
+
+
+def test_a_turn_that_is_no_prompt_is_journaled_by_its_type_only(journal: AuditJournal) -> None:
+    us.record_skipped(journal, SESSION, "poll_event; J'ai 25 000 €")
+    [payload] = payloads(journal)
+    assert payload["type"] == "tour_non_utilisateur" and payload["session_id"] == SESSION
+    assert payload["origine"] == "poll_event__J_ai_25_000__"
+    assert not us.session_evidence(journal, SESSION, KEY).numbers
+
+
+def test_the_answers_are_one_session_s(journal: AuditJournal) -> None:
+    assert us.last_answer(journal, SESSION, KEY) is None
     us.record_answer(
-        journal, SESSION, "p", decision="refus", reason="x", digest=None, key_id=None,
-        continuing=False,
-    )  # fmt: skip
+        journal, None, SESSION, "p", decision="refus", reason="x", digest=None, continuing=False
+    )
+    assert (us.last_answer(journal, SESSION, None) or {})["decision"] == "refus"
     us.record_answer(
-        journal, ELSEWHERE, "p", decision="permis", reason="x", digest=None, key_id=None,
-        continuing=True,
-    )  # fmt: skip
-    assert us.bridge_used(journal, SESSION) and not us.bridge_used(journal, ELSEWHERE)
-    assert (us.last_answer(journal, SESSION) or {})["decision"] == "refus"
+        journal, KEY, SESSION, "p", decision="permis", reason="x", digest=None, continuing=True
+    )
+    assert (us.last_answer(journal, SESSION, KEY) or {})["decision"] == "permis"
+    assert (us.last_answer(journal, SESSION, None) or {})["decision"] == "refus"
+    us.record_answer(
+        journal, OTHER, SESSION, "p", decision="permis", reason="x", digest=None, continuing=True
+    )
+    assert (us.last_answer(journal, SESSION, KEY) or {})["decision"] == "permis"
+    assert us.last_answer(journal, ELSEWHERE, KEY) is None
     entries = [json.loads(line) for line in journal.path.read_text(encoding="utf-8").splitlines()]
-    assert [e["actor"] for e in entries] == ["interface", "policy", "policy"]
+    assert {e["actor"] for e in entries} == {"policy"}
 
 
 def test_the_handshake_names_the_session_of_a_draft(journal: AuditJournal) -> None:
@@ -254,6 +363,37 @@ def test_the_handshake_names_the_session_of_a_draft(journal: AuditJournal) -> No
     assert us.find_handshake(journal, OTHER, draft) is None
     assert us.find_handshake(journal, KEY, "Tes 25 001 € sur le Livret A.") is None
     assert "25 000" not in journal_text(journal)
+    with pytest.raises(ValueError, match="prompt_id"):
+        us.record_request(journal, KEY, SESSION, None, "toolu_3", draft)
+
+
+def test_a_bound_bridge_takes_its_session_s_handshakes_only(journal: AuditJournal) -> None:
+    """Review of B360, finding 5: another session's handshake for the same draft is not taken."""
+    draft = "Tes 12 345 € restent."
+    us.record_request(journal, KEY, SESSION, "pA", "tA", draft)
+    us.record_request(journal, KEY, ELSEWHERE, "pB", "tB", draft)
+    found = us.find_handshake(journal, KEY, draft, session=SESSION)
+    assert found is not None and found.session_id == SESSION
+    assert us.find_handshake(journal, KEY, draft, session="sans-poignee") is None
+    misfiled = us.seal(
+        KEY,
+        {
+            "type": "verification_demandee",
+            "id": "h9",
+            "session_id": ELSEWHERE,
+            "prompt_id": "p",
+            "tool_use_id": "t",
+            "brouillon": us.draft_digest(KEY, draft),
+        },
+    )  # filed under SESSION's prefix, but of another session
+    journal.append(
+        actor="interface",
+        event="DECISION",
+        request_id=f"{us.REQUEST_PREFIX}{SESSION}:x",
+        payload=misfiled,
+    )
+    found = us.find_handshake(journal, KEY, draft, session=SESSION)
+    assert found is not None and (found.session_id, found.id) != (ELSEWHERE, "h9")
 
 
 def test_a_malformed_handshake_is_skipped(journal: AuditJournal) -> None:
@@ -261,14 +401,22 @@ def test_a_malformed_handshake_is_skipped(journal: AuditJournal) -> None:
     digest = us.draft_digest(KEY, draft)
     base = {"type": "verification_demandee", "id": "h", "session_id": SESSION, "prompt_id": "p"}
     for payload in [
-        None,
         {**base, "type": "autre"},
         {**base, "tool_use_id": None, "brouillon": digest},
         {**base, "tool_use_id": "t", "session_id": "a b", "brouillon": digest},
     ]:
         journal.append(
-            actor="interface", event="DECISION", request_id=us.REQUEST_PREFIX, payload=payload
+            actor="interface",
+            event="DECISION",
+            request_id=us.REQUEST_PREFIX,
+            payload=us.seal(KEY, payload),
         )
+    journal.append(
+        actor="interface",
+        event="DECISION",
+        request_id=us.REQUEST_PREFIX,
+        payload={**base, "tool_use_id": "t", "brouillon": digest},  # unsealed
+    )
     assert us.find_handshake(journal, KEY, draft) is None
 
 
@@ -285,27 +433,24 @@ def test_a_verification_counts_for_its_prompt_and_its_exact_text(journal: AuditJ
     good = {"prompt_id": "p1", "verification": {"ok": True}, "brouillon": digest}
     assert us.verified([*rows, good], KEY, "p1", answer.replace(" ", "  "))
     assert not us.verified([*rows, good], KEY, "p1", "Tes 25 000 € sur le Livret B.")
-    assert not us.verified([*rows, good], KEY, None, answer)
-    assert us.verified([{**good, "prompt_id": ""}], KEY, None, answer)  # no prompt_id at all
+    with pytest.raises(ValueError, match="prompt_id"):  # finding 6: never compared to ""
+        us.verified([{**good, "prompt_id": ""}], KEY, None, answer)
 
 
-def test_the_bridge_verifications_are_read_by_session(journal: AuditJournal) -> None:
+def test_the_bridge_verifications_are_read_by_session_and_sealed(journal: AuditJournal) -> None:
     for session, handshake in ((SESSION, "h1"), (ELSEWHERE, "h2")):
-        journal.append(
-            actor="interface",
-            event="DECISION",
-            request_id=f"{us.VERIFIED_PREFIX}{session}:x",
-            payload={"type": "verification", "session_id": session, "poignee": handshake},
-        )
+        found = us.Handshake(handshake, session, "p", "t", "d")
+        us.record_verification(journal, KEY, found, {"nombres": 0}, ok=True, source="pont")
     journal.append(
         actor="interface",
         event="DECISION",
         request_id=f"{us.VERIFIED_PREFIX}{SESSION}:y",
-        payload={"type": "verification", "session_id": SESSION},
+        payload={"type": "verification", "session_id": SESSION, "poignee": "h3"},  # forged
     )
-    assert [p["poignee"] for p in us.verifications(journal, ELSEWHERE)] == ["h2"]
-    assert len(us.verifications(journal, SESSION)) == 2
-    assert us.consumed_handshakes(journal) == {"h1", "h2"}
+    assert [p["poignee"] for p in us.verifications(journal, ELSEWHERE, KEY)] == ["h2"]
+    assert [p["poignee"] for p in us.verifications(journal, SESSION, KEY)] == ["h1"]
+    assert us.consumed_handshakes(journal) == {"h1", "h2", "h3"}  # used up even if forged
+    assert us.consumed_handshakes(journal, ELSEWHERE) == {"h2"}
 
 
 def test_a_date_value_is_written_plainly() -> None:

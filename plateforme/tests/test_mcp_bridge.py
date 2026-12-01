@@ -699,10 +699,79 @@ def test_the_verification_entry_has_the_session_and_digest_but_no_number(tmp_pat
         "utilisateur": 1,
         "sans_source": 0,
         "signe_contraire": 0,
+        "illisibles": 0,
     }
+    assert user_said.sealed(KEYED, payload)  # forging or altering it needs the key
     written = journal_text(session.log)
     for clear in ("25 000", "25000", "Livret", "2026-11-26", "26/11"):
         assert clear not in written
+
+
+def with_output(session: Bridge, text: str) -> Bridge:
+    session.outputs.append(calc_output(text))
+    return session
+
+
+def calc_output(text: str) -> Any:
+    from core.verification.trace import tool_output
+
+    return tool_output("calc#1", "calc", {"texte": text})
+
+
+@pytest.mark.parametrize("split", ["\n", "\t", " ", "　", " \n"])
+def test_the_bridge_checks_the_text_as_shown_not_its_pieces(tmp_path: Path, split: str) -> None:
+    """Review of B360, finding 1: « 12\\n500 € » was verified as 12 and 500 €, then shown as
+    12 500 €. The bridge now traces the normalised text, the one the Stop hook compares."""
+    session = with_output(bridge(tmp_path), "12 positions, frais 500 €")
+    draft = f"Ton PEA vaut 12{split}500 €."
+    handshake(session, draft)
+    result = session.verify(draft)
+    assert result["ok"] is False and result["sans_source"] == ["12 500 €"]
+
+
+@pytest.mark.parametrize(
+    ("draft", "unread"),
+    [
+        ("Loyer:850€", ["850€"]),
+        ("Tu touches 850 €, soit 2500/mois.", ["2500"]),
+        ("Garde 1/3 de 850 €.", ["1", "3"]),
+        ("Soit EUR850 de loyer.", ["850"]),
+        ("Prix :850 €", ["850", "€"]),
+        ("Total : ③⓪⓪ €", ["③⓪⓪", "€"]),
+        ("Total : ЗOO €", ["€"]),
+        ("Ⅻ mois de loyer", ["Ⅻ"]),
+    ],
+)
+def test_a_figure_the_reader_cannot_read_fails_the_check(
+    tmp_path: Path, draft: str, unread: list[str]
+) -> None:
+    """Review of B360, finding 2: a figure the number reader skips used to pass unchecked."""
+    session = with_output(bridge(tmp_path), "850 € de loyer, 2500 de frais, 1 et 3, 300 €, 12")
+    handshake(session, draft)
+    result = session.verify(draft)
+    assert result["ok"] is False and result["illisibles"] == unread
+
+
+def test_the_bridge_binds_to_the_session_of_its_first_handshake(tmp_path: Path) -> None:
+    """Review of B360, finding 5: a handshake of another session is never taken."""
+    session = bridge(tmp_path)
+    draft = "Aucun chiffre ici."
+    handshake(session, draft)
+    assert content(call(session, "verifier", {"brouillon": draft}))["ok"] is True
+    assert session.session_id == SESSION
+    user_said.record_request(session.log, KEYED, "autre-session", "p9", "t9", draft)
+    assert call(session, "verifier", {"brouillon": draft}).is_error
+    [refused] = [e for e in entries(session.log) if e["request_id"].startswith(UNPAIRED_PREFIX)]
+    assert refused["payload"]["ok"] is False
+
+
+def test_an_unsealed_handshake_is_not_taken(tmp_path: Path) -> None:
+    """Review of B360, finding 4: an entry written without the key proves nothing."""
+    session = bridge(tmp_path)
+    draft = "Aucun chiffre ici."
+    forged = Digester(OTHER_KEY)
+    user_said.record_request(session.log, forged, SESSION, "p1", "t1", draft)
+    assert call(session, "verifier", {"brouillon": draft}).is_error
 
 
 def test_no_user_figure_digest_for_a_value_the_bridge_received(tmp_path: Path, store: Path) -> None:

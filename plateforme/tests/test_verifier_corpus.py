@@ -548,6 +548,7 @@ def test_each_check_is_journaled_without_numbers_or_text(tmp_path: Path) -> None
             "utilisateur": 1,
             "sans_source": 0,
             "signe_contraire": 0,
+            "illisibles": 0,
         },
         {
             "ok": False,
@@ -557,6 +558,7 @@ def test_each_check_is_journaled_without_numbers_or_text(tmp_path: Path) -> None
             "utilisateur": 0,
             "sans_source": 1,
             "signe_contraire": 0,
+            "illisibles": 0,
         },
     ]
     written = json.dumps(payloads, ensure_ascii=False)

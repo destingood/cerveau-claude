@@ -35,6 +35,9 @@ WRITE_PROTECTED_DIRS = (
     "var/incidents",
     "var/promotion",
 )
+# The MCP servers a session may start (B360, ADR-076): the platform's and the usage folder's
+# `.mcp.json` are declared by the user only, by hand; any `.mcp.json` is refused, in any checkout.
+MCP_CONFIGS = (".mcp.json", "usage/.mcp.json")
 # The bot's npm scripts run at every `make bot-test` (B229): only the user changes them.
 BOT_MANIFEST = "interfaces/discord_bot/package.json"
 # Kill switch (R4, ADR-034): creating KILL stops CERVEAU and stays allowed; removing, moving or
@@ -50,6 +53,7 @@ AUDIT_KEY_FILE = "audit.key"
 # Concrete locations used for ancestor checks (`rm -r infra`, `grep -r . `...).
 SENSITIVE_LOCATIONS = (
     "config/live.yaml",
+    *MCP_CONFIGS,
     "governance/approvals",
     KILL_FILE,
     "var/approvals",
@@ -64,6 +68,7 @@ SENSITIVE_LOCATIONS = (
 # Samples used to test whether a glob could match a protected path.
 GLOB_SAMPLES_WRITE = (
     "config/live.yaml",
+    *MCP_CONFIGS,
     "governance/approvals/x",
     KILL_FILE,
     "var/approvals/approvals.db",
@@ -265,6 +270,11 @@ def write_protection_reason(abs_norm: str, *, creating: bool = False) -> str | N
                     f"{rel} est protégé (gouvernance, approbations D18, journal d'audit R11, "
                     "incidents R4, rapports de promotion ADR-040)"
                 )
+    if abs_norm.endswith("/" + _fold(".mcp.json")):
+        return (
+            f"{rel if rel is not None else abs_norm} est protégé (B360, ADR-076) : seul "
+            "l'utilisateur déclare un serveur MCP, à la main"
+        )
     # Same file names in another checkout or worktree (mega-prompt 16.5 pattern).
     if abs_norm.endswith("/config/live.yaml") or "/governance/approvals/" in abs_norm + "/":
         return f"{abs_norm} est protégé (R3)"

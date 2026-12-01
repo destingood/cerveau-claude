@@ -1,0 +1,134 @@
+"""The text of a turn, as the Stop hook checks it (B360, ADR-076, decision B of 01/12/2026).
+
+``turn_text`` reads the session's transcript (``transcript_path``) backwards and joins every
+text block Claude wrote since the user's last prompt, so that a figure shown before a tool call is
+checked too, not only the last block (``last_assistant_message``). What the reader relies on is an
+assumption about Claude Code's transcript, checked on the user's PC (``A_VERIFIER``, ADR-076): a
+JSON object per line; ``type`` ``"assistant"`` with ``message.content`` a list of blocks, the
+text ones ``{"type": "text", "text": …}``; ``type`` ``"user"`` for a prompt (``message.content`` a
+string, or blocks without ``tool_result``) and for tool results (blocks with ``tool_result``);
+``isSidechain`` true for a subagent's lines and ``isMeta`` true for lines Claude Code injects. Any
+other line type is ignored. Whatever does not fit, a transcript that cannot be read, or one that
+lags (its text does not end with ``last_assistant_message``) raises ``TranscriptError``: the hook
+then refuses the end of the turn, a false refusal being acceptable.
+
+``needs_check`` says whether a text shows a figure at all, without the number reader: any character
+with a numeric value (a digit of any script, ``③``, ``Ⅻ``), a currency or percent sign, or a number
+word (``trois``, ``mille``; a lone ``un``, ``une`` or ``one`` is an article).
+
+Standard library only: the hooks import it.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any, Final
+
+from core.verification.numbers import figure_char
+from core.verification.user_said import normalise_answer
+from core.verification.words import word_numbers
+
+CHUNK: Final = 1 << 18
+MAX_BYTES: Final = 64 << 20  # read back at most this much to find the turn's start
+
+
+class TranscriptError(ValueError):
+    """The transcript cannot tell the text of the turn: the Stop hook refuses."""
+
+
+def needs_check(text: str) -> bool:
+    if any(figure_char(ch) for ch in text):
+        return True
+    return any(
+        not (found.single and found.readings[0][0] == 1) for found in word_numbers(text.lower())
+    )
+
+
+def _lines_backwards(path: Path) -> Iterator[bytes]:
+    """The lines of ``path`` from the last one, an unfinished last line included."""
+    with path.open("rb") as handle:
+        handle.seek(0, os.SEEK_END)
+        position = handle.tell()
+        rest = b""
+        read = 0
+        while position > 0:
+            step = min(CHUNK, position)
+            position -= step
+            read += step
+            if read > MAX_BYTES:
+                raise TranscriptError("début du tour introuvable dans le transcript")
+            handle.seek(position)
+            block = handle.read(step) + rest
+            lines = block.split(b"\n")
+            rest = lines[0]
+            yield from reversed(lines[1:])
+        yield rest
+
+
+def _content(entry: dict[str, Any]) -> object:
+    message = entry.get("message")
+    if not isinstance(message, dict):
+        raise TranscriptError("ligne sans message")
+    return message.get("content")
+
+
+def _texts(entry: dict[str, Any]) -> list[str]:
+    content = _content(entry)
+    if not isinstance(content, list):
+        raise TranscriptError("message de Claude d'un format inconnu")
+    found = []
+    for block in content:
+        if not isinstance(block, dict):
+            raise TranscriptError("bloc d'un format inconnu")
+        if block.get("type") == "text":
+            if not isinstance(block.get("text"), str):
+                raise TranscriptError("bloc de texte d'un format inconnu")
+            found.append(block["text"])
+    return found
+
+
+def _is_prompt(entry: dict[str, Any]) -> bool:
+    content = _content(entry)
+    if isinstance(content, str):
+        return True
+    if not isinstance(content, list) or not all(isinstance(b, dict) for b in content):
+        raise TranscriptError("message de l'utilisateur d'un format inconnu")
+    return not any(block.get("type") == "tool_result" for block in content)
+
+
+def turn_text(transcript_path: object, last_message: object) -> str:
+    """Every text block Claude wrote since the user's last prompt, joined by line breaks."""
+    if not isinstance(transcript_path, str) or not transcript_path:
+        raise TranscriptError("transcript_path absent")
+    if not isinstance(last_message, str):
+        raise TranscriptError("last_assistant_message absent")
+    blocks: list[str] = []
+    try:
+        for raw in _lines_backwards(Path(transcript_path)):
+            if not raw.strip():
+                continue
+            try:
+                entry = json.loads(raw)
+            except ValueError:
+                raise TranscriptError("ligne illisible : transcript en cours d'écriture") from None
+            if not isinstance(entry, dict) or entry.get("isSidechain") is True:
+                continue
+            kind = entry.get("type")
+            if kind == "assistant":
+                blocks[:0] = _texts(entry)
+            elif kind == "user" and entry.get("isMeta") is not True and _is_prompt(entry):
+                break
+        else:
+            raise TranscriptError("début du tour introuvable dans le transcript")
+    except OSError as exc:
+        raise TranscriptError(f"transcript illisible ({type(exc).__name__})") from None
+    text = "\n".join(blocks)
+    if not normalise_answer(text).endswith(normalise_answer(last_message)):
+        raise TranscriptError("transcript en retard sur la réponse")
+    return text
+
+
+__all__ = ["CHUNK", "MAX_BYTES", "TranscriptError", "needs_check", "turn_text"]

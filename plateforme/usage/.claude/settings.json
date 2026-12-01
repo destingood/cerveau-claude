@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "crossSessionInbound": "refuse",
+  "env": {
+    "CERVEAU_TOTP_SECRET": "",
+    "CERVEAU_API_TOKEN": "",
+    "DISCORD_BOT_TOKEN": ""
+  },
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "disableBypassPermissionsMode": "disable",
+    "allow": [
+      "mcp__cerveau-plateforme__*",
+      "mcp__cerveau_plateforme__*",
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "deny": [
+      "Bash",
+      "PowerShell",
+      "Edit",
+      "Write",
+      "NotebookEdit",
+      "Agent",
+      "Task",
+      "SendMessage",
+      "ListAgents",
+      "CronCreate",
+      "ScheduleWakeup",
+      "Monitor",
+      "Workflow",
+      "RemoteTrigger",
+      "REPL",
+      "Skill",
+      "WebFetch",
+      "WebSearch",
+      "EnterWorktree",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(//proc/**/environ)",
+      "Read(~/.config/cerveau/**)",
+      "Edit(~/.config/cerveau/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/../.claude/hooks/protect_paths.py"],
+            "timeout": 15,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/../.claude/hooks/guard_shell.py"],
+            "timeout": 15,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "^(?:mcp__.+|CronCreate|ScheduleWakeup|Agent|Task|SendMessage|Monitor|Workflow|RemoteTrigger|Bash|PowerShell)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/../.claude/hooks/guard_bridge.py"],
+            "timeout": 15,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/../.claude/hooks/record_prompt.py"],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/../.claude/hooks/guard_answer.py"],
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

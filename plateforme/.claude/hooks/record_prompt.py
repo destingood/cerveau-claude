@@ -1,23 +1,23 @@
 """UserPromptSubmit hook (B360, ADR-076): the user's figures, proved by their own message.
 
-Once ``.mcp.json`` declares the bridge, each prompt goes to the audit journal by its numbers and
-dates only: keyed ``user-figure`` digests, a nonce each, their signs and counts
-(``core.verification.user_said.record_prompt``). Neither the text nor a number is written or shown.
-The bridge's ``verifier`` reads these entries for its session; nothing else proves a figure of the
-user (``citations_utilisateur`` is gone).
+Registered in the usage folder only (``usage/.claude/settings.json``). Each prompt goes to the audit
+journal by its numbers and dates only: keyed ``user-figure`` digests, a nonce each, their signs and
+counts, the whole entry sealed (``core.verification.user_said.record_prompt``). Neither the text nor
+a number is written or shown. The bridge's ``verifier`` reads these entries for its session; nothing
+else proves a figure of the user.
+
+Not a user prompt: an input that carries ``source`` (``poll_event``: the output of Code Mode code
+before Claude Code v2.1.328, or anything else) is never recorded as the user's; the journal keeps
+its type only (``tour_non_utilisateur``). A prompt without ``prompt_id`` is not recorded either.
 
 Fail-open, by the user's decision of 01/12/2026: whatever goes wrong (no key, journal unwritable,
 unreadable input), the prompt still reaches Claude, with a warning to the user (``systemMessage``).
 A missing record only makes the bridge refuse the user's figures, never accept another one. The
 settings give it no ``onFailure: block`` for the same reason.
 
-In a session that has used the bridge, it reminds Claude (``additionalContext``) that a final
-answer with figures goes to ``verifier`` first, and says when the previous answer ended unverified
-(the Stop hook's 8-continuation cap, or an interrupt).
-
-Claude Code also runs this hook on turns it starts itself (a scheduled task, ``/loop``, a background
-agent reporting, a message from another session), without saying so: their text would be taken for
-the user's. ``guard_bridge`` refuses the tools that start them in a session that used the bridge.
+Each prompt reminds Claude (``additionalContext``) that the whole text of a turn with figures goes
+to ``verifier`` first, and says when the previous turn ended unverified (the Stop hook's
+8-continuation cap, or an interrupt).
 """
 
 from __future__ import annotations
@@ -33,14 +33,15 @@ WARNING = (
     "refusera de les tenir pour les vôtres."
 )
 REMINDER = (
-    "Hook CERVEAU (B360) : cette session utilise le pont cerveau-plateforme. Avant de rendre une "
-    "réponse qui cite un chiffre ou une date, passe ta réponse finale exacte à `verifier`, puis "
-    "rends-la telle quelle ; un hook refuse de finir le tour sinon."
+    "Hook CERVEAU (B360) : avant de finir un tour qui cite un chiffre ou une date, passe à "
+    "`verifier` du pont cerveau-plateforme le texte exact de tout le tour (ce que tu as déjà écrit "
+    "depuis ce message, suivi de ta réponse finale), puis écris cette réponse telle quelle ; un "
+    "hook refuse de finir le tour sinon."
 )
 UNVERIFIED = (
-    "Hook CERVEAU (B360) : ta réponse précédente dans cette session s'est terminée sans "
+    "Hook CERVEAU (B360) : ton tour précédent dans cette session s'est terminé sans "
     "vérification de ses chiffres. Dis-le à l'utilisateur et ne t'en sers pas avant de l'avoir "
-    "vérifiée."
+    "vérifié."
 )
 UNVERIFIED_NOTICE = (
     "CERVEAU (B360) : la réponse précédente s'est terminée sans que ses chiffres soient vérifiés."
@@ -55,14 +56,9 @@ def _cause(exc: BaseException) -> str:
 
 
 def respond(hook_input: Any) -> dict[str, Any]:
-    """The hook's JSON answer; empty when the bridge is not declared."""
-    try:
-        if not b.bridge_declared():
-            return {}
-    except Exception as exc:
-        return {"systemMessage": WARNING.format(cause=f".mcp.json illisible, {type(exc).__name__}")}
+    """The hook's JSON answer."""
     notices: list[str] = []
-    context: list[str] = []
+    context = [REMINDER]
     try:
         b.use_core()
         from core.verification import user_said as us
@@ -70,35 +66,37 @@ def respond(hook_input: Any) -> dict[str, Any]:
         if not isinstance(hook_input, dict):
             raise ValueError("entrée du hook illisible")
         session = us.session_id_of(hook_input.get("session_id"))
-        prompt = hook_input.get("prompt")
-        if not isinstance(prompt, str):
-            raise ValueError("message absent")
         journal = b.open_journal()
     except Exception as exc:
         return {"systemMessage": WARNING.format(cause=_cause(exc))}
+    origin = hook_input.get("source")
     try:
-        us.record_prompt(
-            journal, b.load_digester(journal), session, hook_input.get("prompt_id"), prompt
-        )
+        if origin is not None:  # not a user prompt: never the user's figures
+            us.record_skipped(journal, session, origin)
+            return {}
+        prompt = hook_input.get("prompt")
+        if not isinstance(prompt, str):
+            raise ValueError("message absent")
+        digester = b.load_digester(journal)
+        us.record_prompt(journal, digester, session, hook_input.get("prompt_id"), prompt)
     except Exception as exc:
         notices.append(WARNING.format(cause=_cause(exc)))
+        digester = None
     try:
-        if us.bridge_used(journal, session):
-            context.append(REMINDER)
-            last = us.last_answer(journal, session)
-            if last is not None and last.get("decision") == "refus":
-                context.append(UNVERIFIED)
-                notices.append(UNVERIFIED_NOTICE)
+        last = us.last_answer(journal, session, digester)
+        if last is not None and last.get("decision") == "refus":
+            context.append(UNVERIFIED)
+            notices.append(UNVERIFIED_NOTICE)
     except Exception as exc:
         notices.append(WARNING.format(cause=f"journal illisible, {_cause(exc)}"))
-    output: dict[str, Any] = {}
-    if notices:
-        output["systemMessage"] = " ".join(notices)
-    if context:
-        output["hookSpecificOutput"] = {
+    output: dict[str, Any] = {
+        "hookSpecificOutput": {
             "hookEventName": "UserPromptSubmit",
             "additionalContext": "\n".join(context),
         }
+    }
+    if notices:
+        output["systemMessage"] = " ".join(notices)
     return output
 
 

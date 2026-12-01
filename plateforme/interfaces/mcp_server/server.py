@@ -54,12 +54,13 @@ from core.orchestrator.packs import Pack, load_packs
 from core.policy.engine import decide, kill_switch_engaged
 from core.registry.manifest import ToolSpec, validate_plugin
 from core.verification.dates import TIMEZONE
-from core.verification.trace import Evidence, ToolOutput, Traced, tool_output, trace
+from core.verification.numbers import unread_figures
+from core.verification.trace import Evidence, ToolOutput, tool_output, trace
 from core.verification.user_said import (
-    VERIFIED_PREFIX,
-    Handshake,
     consumed_handshakes,
     find_handshake,
+    normalise_answer,
+    record_verification,
     session_evidence,
 )
 
@@ -90,9 +91,11 @@ INSTRUCTIONS = (
     "Outils de la plateforme CERVEAU. `domaines` liste les domaines et leur niveau d'autonomie ; "
     "`outils` donne les outils permis d'un domaine et leurs arguments ; `appeler` lance un outil. "
     "Vérification obligatoire (R1) : chaque chiffre et chaque date de ta réponse vient d'une "
-    "sortie d'outil, de la date du jour ou d'un message de l'utilisateur ; passe ta réponse finale "
-    "exacte à `verifier`, puis rends-la telle quelle ou corrige-la et vérifie à nouveau. Un hook "
-    "refuse de finir le tour sinon. Une action réelle (e-mail, publication, ordre, suppression) ne "
+    "sortie d'outil, de la date du jour ou d'un message de l'utilisateur. Passe à `verifier` le "
+    "texte exact de tout le tour : ce que tu as déjà écrit depuis le message de l'utilisateur, "
+    "suivi de ta réponse finale ; puis écris cette réponse telle quelle, sans rien ajouter. Pas de "
+    "liste numérotée ni de chiffre collé à un mot. Un hook refuse de finir le tour sinon. Une "
+    "action réelle (e-mail, publication, ordre, suppression) ne "
     "s'exécute jamais ici : `proposer_action` rend la décision de la politique."
 )
 READ_ONLY = ToolAnnotations(
@@ -138,6 +141,8 @@ class Bridge:
     calls_made: int = 0
     day_calls: DailyCalls | None = None
     digester: Digester | None = None
+    # B360: the Claude Code session of the first handshake; later ones must be of the same
+    session_id: str | None = None
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -397,11 +402,20 @@ class Bridge:
         calculée (VaR, volatilité, Sharpe…) ne vient que d'une figure de cette mesure, jamais d'un
         chiffre de l'utilisateur ; ceux-ci restent à part (« utilisateur »).
 
+        Le texte vérifié est le brouillon normalisé (NFC, blancs réduits à une espace), celui que
+        le hook Stop compare : « 12\\n500 € » se lit 12 500 €, comme il s'affiche. Un chiffre que le
+        lecteur ne lit pas (« Loyer:850€ », « 2500/mois », « EUR25000 », « ③ », un « € » seul) est
+        « illisible » et fait échouer la vérification.
+
         La session et le message en cours viennent de la poignée de main que le hook
-        ``guard_bridge`` journalise avant l'appel (ADR-076) : la dernière entrée de ce brouillon
-        qu'aucune vérification n'a encore servie. Sans elle, ``ToolError``. La vérification va au
-        journal par ses comptes et l'empreinte à clé du brouillon (R6, R11)."""
-        handshake = find_handshake(self.log, self.keyed, draft, consumed_handshakes(self.log))
+        ``guard_bridge`` journalise avant l'appel (ADR-076) : la dernière entrée scellée de ce
+        brouillon qu'aucune vérification n'a encore servie, de la session de la première poignée
+        de main du pont, à laquelle il se lie. Sans elle, ``ToolError``. La vérification va au
+        journal, scellée, par ses comptes et l'empreinte à clé du brouillon (R6, R11)."""
+        text = normalise_answer(draft)
+        bound = self.session_id
+        consumed = consumed_handshakes(self.log, bound)
+        handshake = find_handshake(self.log, self.keyed, text, consumed, session=bound)
         if handshake is None:
             self.log.append(
                 actor="interface",
@@ -410,12 +424,24 @@ class Bridge:
                 payload={"source": NAME, "type": "verification_sans_poignee", "ok": False},
             )
             raise ToolError(NO_HANDSHAKE)
+        self.session_id = handshake.session_id
         said = session_evidence(self.log, handshake.session_id, self.keyed)
         today = ("date du jour", self.clock().date().isoformat())
-        rows = trace(draft, Evidence([today], self.outputs), metrics=True, said=said)
-        self._journal_check(rows, handshake)
+        rows = trace(text, Evidence([today], self.outputs), metrics=True, said=said)
+        unread = unread_figures(text)
+        ok = all(row.traced for row in rows) and not unread
+        counts = {
+            "nombres": sum(row.kind == "nombre" for row in rows),
+            "dates": sum(row.kind != "nombre" for row in rows),
+            "traces": sum(row.traced and not row.user for row in rows),
+            "utilisateur": sum(row.user for row in rows),
+            "sans_source": sum(row.origin is None for row in rows),
+            "signe_contraire": sum(row.contrary for row in rows),
+            "illisibles": len(unread),
+        }
+        record_verification(self.log, self.keyed, handshake, counts, ok=ok, source=NAME)
         return {
-            "ok": all(row.traced for row in rows),
+            "ok": ok,
             "verifies": [
                 {"valeur": row.text, "source": row.origin}
                 for row in rows
@@ -424,35 +450,8 @@ class Bridge:
             "utilisateur": [{"valeur": row.text, "source": row.origin} for row in rows if row.user],
             "sans_source": [row.text for row in rows if row.origin is None],
             "signe_contraire": [row.text for row in rows if row.contrary],
+            "illisibles": unread,
         }
-
-    def _journal_check(self, rows: list[Traced], handshake: Handshake) -> None:
-        """Les comptes d'une vérification, sa session et l'empreinte de son brouillon, celle de la
-        poignée de main, sans un nombre ni un mot du brouillon (R6, R11)."""
-        self.log.append(
-            actor="interface",
-            event="DECISION",
-            request_id=f"{VERIFIED_PREFIX}{handshake.session_id}:{uuid.uuid4().hex[:16]}",
-            payload={
-                "source": NAME,
-                "type": "verification",
-                "session_id": handshake.session_id,
-                "prompt_id": handshake.prompt_id,
-                "tool_use_id": handshake.tool_use_id,
-                "poignee": handshake.id,
-                "brouillon": handshake.digest,
-                "digest_key_id": self.keyed.key_id,
-                "verification": {
-                    "ok": all(row.traced for row in rows),
-                    "nombres": sum(row.kind == "nombre" for row in rows),
-                    "dates": sum(row.kind != "nombre" for row in rows),
-                    "traces": sum(row.traced and not row.user for row in rows),
-                    "utilisateur": sum(row.user for row in rows),
-                    "sans_source": sum(row.origin is None for row in rows),
-                    "signe_contraire": sum(row.contrary for row in rows),
-                },
-            },
-        )
 
     def propose(self, domain: str, action_class: ActionClass, summary: str) -> dict[str, Any]:
         """Une action réelle demandée : la décision de la politique, journalisée, jamais exécutée.
@@ -547,11 +546,13 @@ def build_server(bridge: Bridge | None = None) -> MCPServer:
     @server.tool(
         name="verifier",
         description=(
-            "Obligatoire avant toute réponse qui cite un chiffre ou une date : passe ta réponse "
-            "finale exacte. Chaque chiffre et chaque date doit venir d'une sortie d'outil de "
-            "cette session, de la date du jour ou d'un message de l'utilisateur, lu dans le "
-            "journal (R1). Une mesure calculée (VaR, volatilité, Sharpe, TWR…) ne vient que d'une "
-            "figure de cette mesure. Rends ensuite la réponse telle quelle : un hook compare."
+            "Obligatoire avant toute réponse qui cite un chiffre ou une date : passe le texte "
+            "exact de tout le tour (ce que tu as déjà écrit depuis le message de l'utilisateur, "
+            "suivi de ta réponse finale). Chaque chiffre et chaque date doit venir d'une sortie "
+            "d'outil de cette session, de la date du jour ou d'un message de l'utilisateur, lu "
+            "dans le journal (R1). Une mesure calculée (VaR, volatilité, Sharpe, TWR…) ne vient "
+            "que d'une figure de cette mesure ; un chiffre illisible fait échouer. Écris ensuite "
+            "la réponse telle quelle : un hook compare tout le texte du tour."
         ),
         annotations=DECIDES,  # écrit au journal d'audit
         structured_output=True,
@@ -559,7 +560,11 @@ def build_server(bridge: Bridge | None = None) -> MCPServer:
     async def verifier(
         brouillon: Annotated[
             str,
-            Field(min_length=1, max_length=MAX_DRAFT_CHARS, description="Ta réponse finale exacte"),
+            Field(
+                min_length=1,
+                max_length=MAX_DRAFT_CHARS,
+                description="Le texte exact de tout le tour",
+            ),
         ],
     ) -> dict[str, Any]:
         return session.verify(brouillon)

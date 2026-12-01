@@ -1,21 +1,23 @@
-"""PreToolUse hook (B360, ADR-076): the bridge's handshake, and no self-started turn after it.
+"""PreToolUse hook (B360, ADR-076): the bridge's handshake, and a closed room around it.
 
-Once ``.mcp.json`` declares the bridge ``cerveau-plateforme``:
+Registered in the usage folder only (``usage/.claude/settings.json``), where it always acts:
 
-- A tool of the bridge must come from the project's configuration: ``mcp_server.source`` is
-  ``project`` (Claude Code v2.1.274 or later; trust rests on ``source``, never on the name). The
-  session's first bridge call is journaled (``pont_utilise``): from then on, the Stop hook
-  ``guard_answer`` checks its answers. A ``verifier`` call is journaled before the bridge receives
-  it: session, prompt, call and the keyed digest of the normalised draft. That entry is how the
-  bridge learns whose messages prove the user's figures; it never sees the session otherwise, and
-  the call's input is never rewritten (no ``updatedInput``). If the entry cannot be written, the
-  call is refused.
-- In a session that has used the bridge, the tools that make Claude Code start a turn by itself
-  are refused: the ``UserPromptSubmit`` hook would record that turn's text, chosen by Claude, as
-  the user's message (it carries no origin). Scheduled tasks and wake-ups (``CronCreate``,
-  ``ScheduleWakeup``, MCP tools named like ``send_later``, ``create_trigger``, ``update_trigger``,
-  ``fire_trigger``), background agents (``Agent`` or ``Task`` with ``run_in_background``) and
-  messages to other sessions (``SendMessage``, MCP tools named like ``send_message``).
+- A tool of the bridge ``cerveau-plateforme`` must come from the project's configuration:
+  ``mcp_server.source`` is ``project`` (Claude Code v2.1.274 or later; trust rests on ``source``,
+  never on the name). A ``verifier`` call is journaled before the bridge receives it, sealed:
+  session, prompt (required), call and the keyed digest of the normalised draft. That entry is how
+  the bridge learns whose messages prove the user's figures; the call's input is never rewritten
+  (no ``updatedInput``). If the entry cannot be written, the call is refused.
+- Any other MCP tool is refused: the room talks to the bridge only (the settings' ``dontAsk`` mode
+  and deny rules say the same; this is defence in depth).
+- The tools that make Claude Code start a turn by itself are refused, since ``UserPromptSubmit``
+  would record that turn's text, chosen by Claude, as the user's message: ``CronCreate``,
+  ``ScheduleWakeup``, ``SendMessage``, ``Agent`` and ``Task`` in any form (subagents run in the
+  background by default), ``Monitor``, ``Workflow``, ``RemoteTrigger``, ``Bash`` or ``PowerShell``
+  with ``run_in_background``, and MCP tools named like ``send_later``, ``create_trigger``,
+  ``update_trigger``, ``fire_trigger``, ``send_message`` (``sendMessage``, ``send-message``),
+  ``schedule_message``, ``create_session``, ``start_session``, ``hand_off_to_session``,
+  ``watch_url`` or ``set_monitor``.
 
 Fail-closed like the other guards: whatever cannot be decided is refused (code 2), and each refusal
 is journaled (POLICY), by the tool name only.
@@ -31,10 +33,14 @@ import _common as c
 
 BRIDGE_TOOL = re.compile(r"^mcp__cerveau[-_]plateforme__(?P<tool>.+)$")
 VERIFY = "verifier"
-SELF_STARTING = frozenset({"CronCreate", "ScheduleWakeup", "SendMessage"})
-AGENTS = frozenset({"Agent", "Task"})
+SELF_STARTING = frozenset(
+    {"CronCreate", "ScheduleWakeup", "SendMessage", "Agent", "Task", "Monitor", "Workflow"}
+    | {"RemoteTrigger"}
+)
+SHELLS = frozenset({"Bash", "PowerShell"})
 _MCP_SELF_STARTING = re.compile(
-    r"(?:^|_)(?:send_later|create_trigger|update_trigger|fire_trigger|send_message)$"
+    r"sendlater|createtrigger|updatetrigger|firetrigger|sendmessage|schedulemessage"
+    r"|createsession|startsession|handofftosession|watchurl|setmonitor"
 )
 SOURCE_REFUSAL = (
     "outil du pont cerveau-plateforme d'une autre source que la configuration du projet "
@@ -45,24 +51,28 @@ HANDSHAKE_REFUSAL = (
     "des chiffres ne serait pas prouvée, appel refusé (B360, ADR-076)"
 )
 SELF_START_REFUSAL = (
-    "cette session a utilisé le pont cerveau-plateforme : un outil qui fait démarrer un tour par "
-    "Claude Code lui-même (tâche planifiée, réveil, agent en arrière-plan, message à une autre "
+    "dossier d'usage du pont : un outil qui fait démarrer un tour par Claude Code lui-même (tâche "
+    "planifiée, réveil, agent, surveillance, commande en arrière-plan, message à une autre "
     "session) est refusé, son texte serait pris pour un message de l'utilisateur (B360, ADR-076)"
 )
-UNKNOWN_SESSION = (
-    "journal d'audit illisible ({cause}) : impossible de savoir si cette session a utilisé le "
-    "pont, refus par précaution (B360)"
+OTHER_MCP_REFUSAL = (
+    "dossier d'usage du pont : seul le serveur cerveau-plateforme est permis, cet outil MCP est "
+    "refusé (B360, ADR-076)"
 )
 
 
 def self_starting(tool_name: str, tool_input: object) -> bool:
-    """Whether this call would make Claude Code start a turn by itself later."""
+    """Whether this call would, or could, make Claude Code start a turn by itself later."""
     if tool_name in SELF_STARTING:
         return True
-    if tool_name in AGENTS:
-        return not isinstance(tool_input, dict) or bool(tool_input.get("run_in_background"))
+    if tool_name in SHELLS:
+        return not isinstance(tool_input, dict) or tool_input.get("run_in_background") not in (
+            None,
+            False,
+        )
     if tool_name.startswith("mcp__"):
-        return _MCP_SELF_STARTING.search(tool_name.rsplit("__", 1)[-1]) is not None
+        name = re.sub(r"[-_]", "", tool_name.rsplit("__", 1)[-1].lower())
+        return _MCP_SELF_STARTING.search(name) is not None
     return False
 
 
@@ -70,26 +80,23 @@ def _bridge_call(hook_input: dict[str, Any], tool_name: str, tool: str) -> None:
     server = hook_input.get("mcp_server")
     if not isinstance(server, dict) or server.get("source") != "project":
         c.deny(hook_input, tool_name, SOURCE_REFUSAL)
+    if tool != VERIFY:
+        return
+    b.use_core()
     from core.verification import user_said as us
 
     try:
         session = us.session_id_of(hook_input.get("session_id"))
+        prompt_id = us.prompt_id_of(hook_input.get("prompt_id"))
+        tool_input = hook_input.get("tool_input")
+        draft = tool_input.get("brouillon") if isinstance(tool_input, dict) else None
+        if not isinstance(draft, str):
+            raise ValueError("brouillon absent")
         journal = b.open_journal()
-        if not us.bridge_used(journal, session):
-            us.record_bridge_used(journal, session, hook_input.get("tool_use_id"))
-        if tool == VERIFY:
-            tool_input = hook_input.get("tool_input")
-            draft = tool_input.get("brouillon") if isinstance(tool_input, dict) else None
-            if not isinstance(draft, str):
-                raise ValueError("brouillon absent")
-            us.record_request(
-                journal,
-                b.load_digester(journal),
-                session,
-                hook_input.get("prompt_id"),
-                hook_input.get("tool_use_id"),
-                draft,
-            )
+        digester = b.load_digester(journal)
+        us.record_request(
+            journal, digester, session, prompt_id, hook_input.get("tool_use_id"), draft
+        )
     except Exception as exc:
         c.deny(hook_input, tool_name, HANDSHAKE_REFUSAL.format(cause=type(exc).__name__))
 
@@ -100,23 +107,12 @@ def main() -> None:
     if not isinstance(tool_name, str) or not tool_name:
         raise ValueError("tool_name absent")
     bridge = BRIDGE_TOOL.match(tool_name)
-    if bridge is None and not self_starting(tool_name, hook_input.get("tool_input")):
-        return
-    if not b.bridge_declared():
-        return  # nothing plugged in: guard_mcp keeps refusing the bridge's tools
-    b.use_core()
     if bridge is not None:
         _bridge_call(hook_input, tool_name, bridge.group("tool"))
-        return
-    from core.verification import user_said as us
-
-    try:
-        session = us.session_id_of(hook_input.get("session_id"))
-        used = us.bridge_used(b.open_journal(), session)
-    except Exception as exc:
-        c.deny(hook_input, tool_name, UNKNOWN_SESSION.format(cause=type(exc).__name__))
-    if used:
+    elif self_starting(tool_name, hook_input.get("tool_input")):
         c.deny(hook_input, tool_name, SELF_START_REFUSAL)
+    elif tool_name.startswith("mcp__"):
+        c.deny(hook_input, tool_name, OTHER_MCP_REFUSAL)
 
 
 if __name__ == "__main__":
