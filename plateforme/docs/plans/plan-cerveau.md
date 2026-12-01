@@ -568,7 +568,13 @@ hook au-dessus de 150 ms, premier démarrage après un changement compris ; `bra
   pour le pack routé et pseudonymise ; `cerveau memoire chercher "<texte>" --domaine <pack>` montre
   ce qui serait lu. Mesuré : 51 à 73 ms par requête sur un cerveau d'essai de 3 000 souvenirs ; 59
   tests, dont un qui vérifie qu'aucun fichier du cerveau ne change. Reste : valider la
-  correspondance des packs, mesurer la qualité du classement (B363). ✅ B364 fait le 01/12 : la CI
+  correspondance des packs, mesurer la qualité du classement (B363). ✅ B363 mesuré le 01/12 (mesure
+  seule, `core/memory/` inchangé) : 50 requêtes sur un cerveau d'essai de 3 000 souvenirs ; aucun
+  souvenir interdit rendu (0 sur 14), rappel@5 0,81, MRR 0,80, 41 % de ce qui est rendu attendu, 6
+  requêtes hors domaine sur 8 vides ; planchers du test à ces valeurs (rapport
+  `docs/rapports/memoire-classement-2026-12-01.md`). Pas d'index ni de module propre (P6). À ta
+  décision : lire `meta.keys`, retirer « ton » des mots vides, un seuil à 40 % du premier score.
+  ✅ B364 fait le 01/12 : la CI
   exige la couverture complète des 38 cibles du `Makefile`, et un test échoue si les deux listes
   diffèrent.
 - **Réglages** : 42 fonctions bloquées ; Claude propose une valeur prudente par marqueur, tu fixes
