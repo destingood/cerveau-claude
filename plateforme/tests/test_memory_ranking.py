@@ -36,14 +36,15 @@ from tests.test_memory import settings
 # 64 memories given were expected, 6 of the 8 off-domain requests empty. With the plugin's
 # keywords (meta.keys): 28 of 32 in the top 3 and top 5, MRR 27.5 / 32, 28 of 66 given expected.
 # With the 40 % score threshold (min_score_ratio): the same, but 28 of 36 given expected.
-# The precision@k ceiling is 1 / k: each case expects one memory.
+# With « ton » read as a word: 29 of 32 in the top 3 and top 5, MRR 28.5 / 32, 29 of 37 given
+# expected. The precision@k ceiling is 1 / k: each case expects one memory.
 FLOORS = {
-    "recall@3": 0.875,
-    "recall@5": 0.875,
-    "precision@3": 0.291,
-    "precision@5": 0.175,
-    "mrr": 0.859,
-    "returned_precision": 0.777,
+    "recall@3": 0.906,
+    "recall@5": 0.906,
+    "precision@3": 0.302,
+    "precision@5": 0.181,
+    "mrr": 0.890,
+    "returned_precision": 0.783,
     "off_domain_empty": 0.75,
 }
 

@@ -18,9 +18,13 @@ from core.memory.rules import fold
 
 K1, B = 1.2, 0.75
 _WORD = re.compile(r"[a-z0-9]+")
+# « ton » is not here: it is also a noun (« le ton éditorial »), and the B363 set finds that memory
+# only with it (01/12/2026). The other homographs were measured on the same set and stay: « est »
+# is mostly the verb, and as a word it brings noise (expected share 0.78 -> 0.74, off-domain empty
+# 6/8 -> 5/8); no request of the set holds « son » or « mais » (« maïs » once folded).
 _STOPWORDS_TEXT = (
     "le la les un une des du de et ou au aux en dans sur pour par avec sans ce cet cette ces "
-    "mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs je tu il elle on nous "
+    "mon ma mes ta tes son sa ses notre nos votre vos leur leurs je tu il elle on nous "
     "vous ils elles qui que quoi dont est sont etre avoir ai as ont pas ne plus se mais "
     "comme si tout tous toute toutes quel quelle quels quelles the of and to in is it for on "
     "with what how"

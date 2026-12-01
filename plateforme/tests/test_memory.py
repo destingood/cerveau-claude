@@ -458,6 +458,23 @@ def test_words_are_folded_and_plurals_match() -> None:
     assert bm25(["etf"], [[], []]) == [0.0, 0.0]
 
 
+def test_ton_is_a_word_the_other_possessives_are_not(tmp_path: Path) -> None:
+    """« ton » is also a noun (B363): « Ton éditorial » is found by « Quel ton employer ? »."""
+    assert tokens("Quel ton employer dans mes textes, ta newsletter, tes articles ?") == [
+        "ton",
+        "employer",
+        "texte",
+        "newsletter",
+        "article",
+    ]
+    assert tokens("son sa ses est mais") == []  # measured, kept as stop words (B363)
+    editorial = node(
+        "ton", "Ton éditorial", "Tutoiement, pas de jargon.", meta={"domaine": "contenu"}
+    )
+    write_brain(tmp_path, [editorial])
+    assert ids(memory_for(tmp_path), "Quel ton employer dans mes textes ?", "business") == ["ton"]
+
+
 def test_the_plugins_keywords_are_ranked_and_a_malformed_one_ignored(tmp_path: Path) -> None:
     """``meta.keys`` (B363): the plugin's keywords find a memory its text does not name."""
     finance = {"domaine": "finance"}
