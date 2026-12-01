@@ -16,7 +16,7 @@ courtier (R3, §8.6).
 | `config/live.yaml` | `enabled: false`, limites à 0, liste blanche vide | condition 1 fausse : tout envoi est refusé |
 | Signature N3 | aucune dans `governance/approvals/` | conditions 3 et 4 fausses |
 | ACL | non posée sur ce poste (B173) | condition 2 fausse |
-| Porte live | écrite le 28/11/2026 (B353, ADR-075), devant les sept conditions ; sans source de livre, sans `capital_reference_eur`, `timezone` ni `max_book_age_s` dans `live.yaml` | la Porte refuse tout ordre ; condition 7 toujours fausse |
+| Porte live | écrite le 28/11/2026 (B353, ADR-075), devant les sept conditions ; sans source de livre, sans `capital_reference_eur`, `timezone`, `max_book_age_s`, `max_cited_price_age_s`, `trading_costs` ni `limits.max_orders_per_hour` dans `live.yaml` | la Porte refuse tout ordre ; condition 7 toujours fausse |
 | Rotation des clés | `keys.rotation_days: A_DEFINIR` (`config/risk.yaml`) | prérequis 7 non rempli |
 
 Ce document fixe ce qui devra être vrai et l'ordre des gestes. Le client de courtier et la boucle
@@ -34,7 +34,7 @@ live relèvent d'une phase dédiée, avec ses revues.
 | 6 | Approbations opérationnelles : secret TOTP enrôlé, bot Discord et alertes ntfy configurés ; `CERVEAU_TOTP_SECRET` et `CERVEAU_API_TOKEN` posés dans l'environnement du compte de service du prérequis 5, qui seul lance le bot et l'API, jamais en variables du compte où tourne Claude Code (B228) | `cerveau approvals enroll` (terminal interactif, une fois, sous le compte de service) ; `config/interfaces.yaml` renseigné ; `cerveau config check` liste les canaux d'alerte ; `Test-Path env:CERVEAU_TOTP_SECRET` renvoie `False` dans un PowerShell ordinaire du compte de Claude Code (hors de Claude Code, qui masque la variable de toute façon : clé `env` de `.claude/settings.json`, et dont le hook refuse d'en lire la valeur, B228) |
 | 7 | Période de rotation des clés fixée | `keys.rotation_days` dans `config/risk.yaml`, valeur décidée par toi |
 | 8 | Kill switch éprouvé en paper | `/kill` sur Discord, puis `cerveau kill` : ordres annulés, N0 forcé, approbations ouvertes refusées ; `cerveau rearm` ensuite |
-| 9 | Limites live décidées : ordre, position, perte du jour, ordres par jour (toutes > 0) et liste blanche | levier, vente à découvert et dérivés restent `false` |
+| 9 | Limites live décidées : ordre, position, perte du jour, ordres par jour et par heure (toutes > 0) et liste blanche ; champs de la Porte live (capital, fuseau, âges du livre et des cours) ; frais du courtier lus sur sa grille tarifaire (`trading_costs`) | levier, vente à découvert et dérivés restent `false` ; `cerveau config check` ne liste plus rien sous `live_trading.risk_gate` |
 | 10 | ACL posée et vérifiée (B1, B2) | `protect-live.ps1 -Check` depuis un PowerShell **non élevé** : l'écriture de `live.yaml` est refusée |
 
 ## 2. Activation pas à pas
@@ -55,7 +55,8 @@ live relèvent d'une phase dédiée, avec ses revues.
    plus bas du niveau écrit et du plus haut niveau signé : ni la signature seule ni le fichier seul
    ne suffisent.
 6. **Live** : dans `config/live.yaml`, `enabled: true`, `broker` renseigné, limites décidées
-   (prérequis 9), liste blanche non vide. `allow` reste entièrement à `false`.
+   (prérequis 9, `max_orders_per_hour` compris), liste blanche non vide, champs et frais de la
+   Porte live (section 3). `allow` reste entièrement à `false`.
 7. **Reposer la protection** : `protect-live.ps1` sans option (administrateur), puis
    `protect-live.ps1 -Check` depuis un PowerShell non élevé.
 8. **Contrôle** : `cerveau config check` doit afficher `live.yaml : enabled = true`, la ligne
@@ -71,7 +72,8 @@ Rien n'est gardé en mémoire : à chaque ordre, `LiveAdapter` relit le disque e
 conditions (ADR-039, D9, B200). Une seule fausse lève `LiveDisabled`, qui les nomme toutes, et le
 courtier n'est pas appelé.
 
-1. `live.yaml` complet : `enabled`, courtier nommé, limites > 0, liste blanche non vide.
+1. `live.yaml` complet : `enabled`, courtier nommé, limites > 0 (une limite absente ou marquée
+   compte comme 0), liste blanche non vide.
 2. `live.yaml` et `governance/approvals/` appartiennent aux Administrateurs (ACL).
 3. Signature N3 valide, sur un rapport de promotion présent et positif.
 4. Niveau effectif de la finance ≥ N3.
@@ -79,22 +81,60 @@ courtier n'est pas appelé.
 6. Approbation ACCORDEE pour `live`, non expirée, liée au contenu exact de l'intention ; elle est
    consommée une seule fois, avant l'envoi. L'expiration se juge à l'horloge de l'adaptateur,
    jamais à l'heure donnée par l'appelant (B230).
-7. Limites de `live.yaml` : instrument (symbole ou ISIN) dans la liste blanche, et taille, position,
-   perte du jour, ordres du jour et `allow` vérifiés par la Porte live. La condition reste fausse
+7. Limites de `live.yaml` : instrument (symbole ou ISIN) dans la liste blanche, et taille, position
+   et cash frais compris, perte du jour, ordres du jour et de l'heure, âge des cours et `allow`
+   vérifiés par la Porte live. La condition reste fausse
    pour tout ordre jusqu'à ta décision de l'ouvrir (B353, ADR-075).
 
 Avant ces sept conditions, la Porte live (ADR-075) juge l'ordre sur `live.yaml`, relu à chaque
 envoi et jamais écrit, et sur le livre du compte (positions, cash, P&L et ordres du jour) donné par
 le client de courtier. Elle refuse tout ce qui n'est pas permis explicitement et journalise chaque
-décision, sans aucun chiffre du compte. Elle demande trois champs de `live.yaml`, à écrire
-toi-même : `capital_reference_eur` (les limites en sont des pourcentages), `timezone` (nom IANA, par
-exemple celui de ta place de cotation, qui borne la journée) et `max_book_age_s` (l'âge maximal,
-en secondes, du livre et de ses taux de change au moment de décider). Absents ou à `A_DEFINIR`,
-tout est refusé ; `cerveau config check` les liste sous `live_trading.risk_gate`. `live.yaml` se lit
-sans coercition : `true`/`false` en booléens, nombres sans guillemets. Un drapeau de `allow` à
-`true` refuse aussi tout : la Porte ne modélise ni levier, ni vente à découvert, ni dérivés. Un seul
-envoi à la fois (verrou `var/live/gate.lock`), et un ordre accepté que le livre ne montre pas
-encore compte dans le cash, la position et les ordres du jour.
+décision, sans aucun chiffre du compte. Elle demande ces champs de `live.yaml`, à écrire
+toi-même :
+
+| Champ | Sens |
+|---|---|
+| `capital_reference_eur` | capital dont les limites en % sont des pourcentages |
+| `timezone` | nom IANA (par exemple celui de ta place de cotation) qui borne la journée |
+| `max_book_age_s` | âge maximal, en secondes, du livre, de ses taux de change et de chacun de ses derniers cours au moment de décider (ces cours valorisent détentions et ordres : un instrument sans cours récent, avant sa première cotation du jour par exemple, est refusé) |
+| `max_cited_price_age_s` | âge maximal, en secondes, du cours que cite l'intention ; une intention rédigée sur la clôture de la veille cite un cours de plusieurs heures (il ne valorise rien : les cours du livre le font) |
+| `limits.max_orders_per_hour` | ordres au plus sur une heure glissante (entier > 0) |
+| `trading_costs.fixed_fee_eur` | forfait en euros par ordre, en sus de la commission (0 si ton courtier n'en prend pas) |
+| `trading_costs.commission_pct` | commission en % du montant (0.1 pour 0,1 %) |
+| `trading_costs.min_commission_eur` | commission minimale en euros par ordre |
+| `trading_costs.slippage_bps` | glissement prévu, en points de base du montant (R10) |
+| `trading_costs.fx_conversion_bps` | change d'un ordre en devise étrangère, en points de base |
+
+Absents ou à `A_DEFINIR`, tout est refusé ; `cerveau config check` les liste sous
+`live_trading.risk_gate`. Un frais peut valoir 0 ; il ne peut être négatif, ni la commission
+dépasser 100 %, ni un `*_bps` 10 000. `live.yaml` se lit sans coercition : `true`/`false` en
+booléens, nombres sans guillemets. Un ordre coûte son montant plus le plus que ses frais et son
+glissement peuvent valoir, chaque part arrondie au centime supérieur : c'est ce coût que la Porte
+compare à la taille d'ordre, à la position et au cash. Une vente est créditée à sa limite, le moins
+qu'elle puisse rapporter. Des achats ouverts qui engagent plus que le cash refusent même une vente
+sans frais : le compte emprunterait déjà.
+
+**Frais pour une exécution.** Les frais de `trading_costs` s'entendent pour un ordre exécuté en une
+fois. Relis la grille de ton courtier (`A_VERIFIER`) : s'il facture le forfait ou le minimum à
+chaque exécution partielle, porte dans `fixed_fee_eur` et `min_commission_eur` la somme sur le
+nombre d'exécutions que tu acceptes pour un ordre, ou n'ouvre pas le live.
+
+Un drapeau de `allow` à `true` refuse aussi tout : la Porte ne modélise ni levier, ni vente à
+découvert, ni dérivés. Un seul envoi à la fois (verrou `var/live/gate.lock`), et un ordre accepté que
+le livre ne montre pas encore compte dans le cash, la position, les ordres du jour et ceux de
+l'heure, même daté après la décision (horloge reculée). Les heures et les âges se comptent en
+temps réel (UTC), changement d'heure compris.
+
+Chaque refus de l'adaptateur (intention invalide, verrou indisponible, condition fausse,
+approbation disparue ou non consommée, ordre déjà envoyé, envoi impossible à enregistrer) laisse
+une entrée `POLICY` au journal : la condition ou l'étape, un code, l'empreinte de l'intention, rien
+du compte. Une intention n'est envoyée qu'une fois : elle est inscrite au registre des envois
+`var/live/sent.jsonl` puis au journal avant l'appel au courtier, sa réponse ensuite ; la Porte
+refuse aussi une intention que le courtier montre déjà parmi les ordres du jour. Si le service
+s'arrête entre l'envoi et la réponse, la relance est refusée et c'est le relevé du courtier qui dit
+si l'ordre est parti (à vérifier avant toute nouvelle intention). Ne supprime ni ne remplace le
+registre ou le journal : remettre tout `var/` d'une sauvegarde antérieure à un envoi effacerait
+deux des trois relevés (risque résiduel, ADR-075).
 
 L'annulation et la lecture restent permises sans condition : elles ne vont que dans le sens sûr.
 

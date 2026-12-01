@@ -16,6 +16,7 @@ from core.config import FEATURES, BlockedFeatureError, ConfigError, find_markers
 from core.config.loader import (
     DOMAIN_MAX_LEVELS,
     GOLDEN_FLOORS,
+    LIVE_COST_FIELDS,
     RESEARCH_BOUNDS,
     UNSIGNED_LEVELS,
     EvalThresholds,
@@ -44,7 +45,9 @@ def test_live_is_disabled_with_zero_limits_in_the_repository() -> None:
         "max_position_pct": 0,
         "max_daily_loss_pct": 0,
         "max_orders_per_day": 0,
+        "max_orders_per_hour": None,  # absent: the user has not written it (B353)
     }
+    assert (live.trading_costs, live.max_cited_price_age_s) == (None, None)
     assert live.allow.model_dump() == {
         "leverage": False,
         "short_selling": False,
@@ -107,31 +110,54 @@ def test_the_live_gate_lists_what_the_user_has_still_to_write() -> None:
         "live.yaml › capital_reference_eur absent (A_DEFINIR, B353)",
         "live.yaml › timezone absent (A_DEFINIR, B353)",
         "live.yaml › max_book_age_s absent (A_DEFINIR, B353)",
+        "live.yaml › max_cited_price_age_s absent (A_DEFINIR, B353)",
+        "live.yaml › trading_costs.fixed_fee_eur absent (A_DEFINIR, B353, R10)",
+        "live.yaml › trading_costs.commission_pct absent (A_DEFINIR, B353, R10)",
+        "live.yaml › trading_costs.min_commission_eur absent (A_DEFINIR, B353, R10)",
+        "live.yaml › trading_costs.slippage_bps absent (A_DEFINIR, B353, R10)",
+        "live.yaml › trading_costs.fx_conversion_bps absent (A_DEFINIR, B353, R10)",
         "live.yaml › limits.max_order_pct = 0",
         "live.yaml › limits.max_position_pct = 0",
         "live.yaml › limits.max_daily_loss_pct = 0",
         "live.yaml › limits.max_orders_per_day = 0",
+        "live.yaml › limits.max_orders_per_hour absent (A_DEFINIR, B353)",
         "live.yaml › instruments_whitelist vide",
     ]
 
 
 def test_the_live_gate_names_a_marker_until_it_is_written(config_dir: Path) -> None:
     def fill(data: dict) -> None:
-        data["limits"] = dict.fromkeys(data["limits"], 1)
+        data["limits"] = dict.fromkeys(data["limits"], 1) | {"max_orders_per_hour": "A_DEFINIR"}
         data["instruments_whitelist"] = ["FICT-A"]
         data["capital_reference_eur"] = "A_DEFINIR"
         data["timezone"] = "Europe/Paris"
         data["max_book_age_s"] = "A_DEFINIR"
+        data["max_cited_price_age_s"] = "A_DEFINIR"
+        data["trading_costs"] = dict.fromkeys(LIVE_COST_FIELDS, 0) | {"slippage_bps": "A_DEFINIR"}
 
     edit_yaml(config_dir / "live.yaml", fill)
     reasons = load_config(config_dir).blockers("live_trading.risk_gate")
     assert reasons == [
         "live.yaml › capital_reference_eur = A_DEFINIR",
         "live.yaml › max_book_age_s = A_DEFINIR",
+        "live.yaml › max_cited_price_age_s = A_DEFINIR",
+        "live.yaml › trading_costs.slippage_bps = A_DEFINIR",
+        "live.yaml › limits.max_orders_per_hour = A_DEFINIR",
     ]
-    written = {"capital_reference_eur": 10_000, "max_book_age_s": 60}
-    edit_yaml(config_dir / "live.yaml", lambda d: d.update(written))
+    written = {"capital_reference_eur": 10_000, "max_book_age_s": 60, "max_cited_price_age_s": 60}
+
+    def write(data: dict) -> None:
+        data.update(written)
+        data["limits"]["max_orders_per_hour"] = 1
+        data["trading_costs"]["slippage_bps"] = 5
+
+    edit_yaml(config_dir / "live.yaml", write)
     assert load_config(config_dir).blockers("live_trading.risk_gate") == []
+    # The whole fee block still to write: named once, as a marker (B353, R10).
+    edit_yaml(config_dir / "live.yaml", lambda d: d.update(trading_costs="A_DEFINIR"))
+    assert load_config(config_dir).blockers("live_trading.risk_gate") == [
+        "live.yaml › trading_costs = A_DEFINIR"
+    ]
 
 
 @pytest.mark.parametrize(

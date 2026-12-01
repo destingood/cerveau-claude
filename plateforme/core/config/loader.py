@@ -279,6 +279,9 @@ class LiveLimits(_StrictLive):
     max_position_pct: float = Field(ge=0)
     max_daily_loss_pct: float = Field(ge=0)
     max_orders_per_day: int = Field(ge=0)
+    # B353: the orders of a rolling hour, written by the user alone (R3); absent (None) or a
+    # marker, the live Risk Gate and the first condition refuse every order (R7).
+    max_orders_per_hour: Annotated[int, Field(ge=0)] | Marker | None = None
 
 
 class LiveAllow(_StrictLive):
@@ -290,6 +293,28 @@ class LiveAllow(_StrictLive):
 
 
 PositiveFinite = Annotated[float, Field(gt=0, allow_inf_nan=False)]
+EurosOrNil = Annotated[float, Field(ge=0, allow_inf_nan=False)]  # a fee may be nil
+PctOrNil = Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
+BpsOrNil = Annotated[float, Field(ge=0, le=10_000, allow_inf_nan=False)]
+
+
+class LiveTradingCosts(_StrictLive):
+    """The live broker's fees, as the user reads them in its schedule (B353, R10).
+
+    The names of ``risk.yaml``'s ``trading_costs`` (the paper side's), plus ``fixed_fee_eur``, a
+    flat fee charged on every order on top of the commission. The live Risk Gate bounds an
+    order's fees by ``fixed_fee_eur + max(amount x commission_pct / 100, min_commission_eur) +
+    amount x slippage_bps / 10 000``, plus ``amount x fx_conversion_bps / 10 000`` for an
+    order in a foreign currency. Each field absent (None) or a marker refuses every order."""
+
+    fixed_fee_eur: EurosOrNil | Marker | None = None  # per order, in euros
+    commission_pct: PctOrNil | Marker | None = None  # percent of the amount: 0.1 for 0.1 %
+    min_commission_eur: EurosOrNil | Marker | None = None  # per order, in euros
+    slippage_bps: BpsOrNil | Marker | None = None  # basis points of the amount
+    fx_conversion_bps: BpsOrNil | Marker | None = None  # on an order in a foreign currency
+
+
+LIVE_COST_FIELDS = tuple(LiveTradingCosts.model_fields)
 
 
 class LiveConfig(_StrictLive):
@@ -305,9 +330,16 @@ class LiveConfig(_StrictLive):
     capital_reference_eur: PositiveFinite | Marker | None = None
     timezone: str | None = None
     max_book_age_s: PositiveFinite | Marker | None = None
+    # B353: the oldest the price an intent cites may be, in seconds. A bound of its own: an intent
+    # may be drafted on the previous close, while the book's last prices, which value holdings
+    # and orders, are bounded by ``max_book_age_s`` with the book itself (ADR-075).
+    max_cited_price_age_s: PositiveFinite | Marker | None = None
+    # B353, R10: the broker's fees and the slippage, in the leverage, order and position checks.
+    # The whole block may still be a marker: the file loads, and the gate refuses.
+    trading_costs: LiveTradingCosts | Marker | None = None
 
 
-LIVE_GATE_FIELDS = ("capital_reference_eur", "timezone", "max_book_age_s")
+LIVE_GATE_FIELDS = ("capital_reference_eur", "timezone", "max_book_age_s", "max_cited_price_age_s")
 
 
 # --- budgets / compliance / data sources / evals / risk --------------------------------------
@@ -1176,13 +1208,16 @@ FEATURES: dict[str, Feature] = {
     "live_trading": Feature(
         "Exécution live (R3 : activée à la main par l'utilisateur)", ("live:",)
     ),
-    # B353, ADR-075: the live gate also refuses while one of its two fields is absent.
+    # B353, ADR-075: the live gate also refuses while one of its own fields is absent.
     "live_trading.risk_gate": Feature(
-        "Porte live : capital de référence, fuseau horaire, âge du livre et limites de live.yaml",
+        "Porte live : capital de référence, fuseau horaire, âge du livre et des cours, frais du "
+        "courtier et limites de live.yaml",
         (
             "live:capital_reference_eur",
             "live:timezone",
             "live:max_book_age_s",
+            "live:max_cited_price_age_s",
+            "live:trading_costs",
             "live:limits",
             "live:allow",
         ),
@@ -1432,8 +1467,19 @@ class Config:
                 for name in LIVE_GATE_FIELDS
                 if getattr(self.live, name) is None
             )
-            limits = self.live.limits.model_dump().items()
-            reasons.extend(f"live.yaml › limits.{name} = 0" for name, v in limits if v <= 0)
+            costs = self.live.trading_costs
+            if not isinstance(costs, str):  # a marker is named below, with the others
+                reasons.extend(
+                    f"live.yaml › trading_costs.{name} absent (A_DEFINIR, B353, R10)"
+                    for name in LIVE_COST_FIELDS
+                    if costs is None or getattr(costs, name) is None
+                )
+            # A marker is named below, with the others of live.yaml.
+            for name, v in self.live.limits.model_dump().items():
+                if v is None:
+                    reasons.append(f"live.yaml › limits.{name} absent (A_DEFINIR, B353)")
+                elif not isinstance(v, str) and v <= 0:
+                    reasons.append(f"live.yaml › limits.{name} = 0")
             if not self.live.instruments_whitelist:
                 reasons.append("live.yaml › instruments_whitelist vide")
         source = FEATURES[feature].source

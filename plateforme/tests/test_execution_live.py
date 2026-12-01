@@ -58,6 +58,7 @@ COMPLETE: dict[str, Any] = {
         "max_position_pct": 5,
         "max_daily_loss_pct": 1,
         "max_orders_per_day": 2,
+        "max_orders_per_hour": 2,
     },
     "allow": {"leverage": False, "short_selling": False, "derivatives": False},
     "instruments_whitelist": ["FR0010315770", "FICT-ACME"],
@@ -253,11 +254,28 @@ def _off(live: dict[str, Any], **changes: Any) -> dict[str, Any]:
         (_off(COMPLETE, broker=""), "broker non défini (vide)"),
         (
             _off(COMPLETE, limits={**COMPLETE["limits"], "max_orders_per_day": 0}),
-            "limites à 0 : max_orders_per_day",
+            "limites à 0 ou absentes : max_orders_per_day",
+        ),
+        (
+            _off(COMPLETE, limits={**COMPLETE["limits"], "max_orders_per_hour": None}),
+            "limites à 0 ou absentes : max_orders_per_hour",
+        ),
+        (
+            _off(COMPLETE, limits={**COMPLETE["limits"], "max_orders_per_hour": "A_DEFINIR"}),
+            "limites à 0 ou absentes : max_orders_per_hour",
         ),
         (_off(COMPLETE, instruments_whitelist=[]), "liste blanche vide"),
     ],
-    ids=["disabled", "marker", "blank", "empty", "zero-limit", "no-whitelist"],
+    ids=[
+        "disabled",
+        "marker",
+        "blank",
+        "empty",
+        "zero-limit",
+        "absent-hourly",
+        "marker-hourly",
+        "no-whitelist",
+    ],
 )
 def test_an_incomplete_live_file_refuses(
     tmp_path: Path, approvals: ApprovalStore, live: dict[str, Any], reason: str
