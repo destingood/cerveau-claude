@@ -646,8 +646,11 @@ hook au-dessus de 150 ms, premier démarrage après un changement compris ; `bra
   - ✅ B366 fait le 01/12 (ton choix « suites du banc d'évals ») : hook `guard_verdicts`. Seul le sous-agent
     `juge-evals` crée un verdict (une fois, par Write, sans lien) ; aucune commande ne touche `verdicts/` ;
     `juge-evals` n'est jamais lancé avec un `model`. Chaque verdict est journalisé dès son écriture ; `noter`
-    refuse un verdict absent du journal, journalisé deux fois ou modifié. Limites dans l'amendement de l'ADR-074
-    (la session écrit encore le message qui lance le juge ; un script peut forger verdict et entrée).
+    refuse un verdict absent du journal, journalisé deux fois ou modifié. Une revue indépendante a trouvé 7 trous
+    (commandes depuis le banc, chemins déguisés, juge qui écrit le verdict d'un autre cas, empreinte du disque),
+    corrigés le même jour : un juge lit un seul cas et écrit son seul verdict, rien d'autre ; toute commande qui
+    vise le banc est refusée. Limites dans l'amendement de l'ADR-074 : la garantie vaut contre les outils de
+    Claude Code, pas contre un script que la session lancerait ; la session écrit encore le message du juge.
   - ✅ B368, seconde moitié, faite le 01/12 : le juge réel voit le titre et la date de publication de chaque page
     et de chaque résumé lus ; grilles en 1.1. Évals réelles à relancer avec une clé (R9). Première moitié : quand
     le pont MCP sera branché.
