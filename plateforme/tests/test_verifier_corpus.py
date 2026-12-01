@@ -1,8 +1,9 @@
 """The corpus of the `verifier` tool of the MCP bridge (plan B1.1, audit of 20/11, G-1 and G-10).
 
-26 drafts that invent a number or a date, each with the tool outputs of its session, must be
-refused; 21 correct drafts must be accepted. The audit's own 39 drafts were not kept: this corpus
-rebuilds them (the three known examples first) and adds the other ways to launder a number.
+26 drafts that invent a number or a date, each with the tool outputs and the user's messages of
+its session, must be refused; 21 correct drafts must be accepted. The audit's own 39 drafts were
+not kept: this corpus rebuilds them (the three known examples first) and adds the other ways to
+launder a number.
 
 Baseline, measured on 26/11/2026 on the code before B1.1 (``Bridge.verify(draft)``, without the
 date of the day nor the user's citations): 5 of 21 invented drafts refused, 9 of 18 correct
@@ -11,13 +12,16 @@ B92 (01/12/2026) adds two drafts that turn a positive figure into a fall: 21/23 
 after. B34 (01/12/2026) adds a number in words to each side: 23/24 and 19/19 before, 24/24 and
 19/19 after. B93 (01/12/2026) adds two invented drafts (a duration, a day in words) and two
 correct ones (a UTC time given in Paris, a day in words): 24/26 and 20/21 before, 26/26 and 21/21
-after. The floors below can only go up (R9).
+after. B360 (01/12/2026): the user's figures come from their own messages, journaled by the
+``UserPromptSubmit`` hook, instead of the ``citations_utilisateur`` Claude wrote; the citation
+cases become journaled messages. The floors below can only go up (R9).
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -30,13 +34,17 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from core.audit import AuditJournal
 from core.audit.keyed import AuditKey, Digester
+from core.verification import user_said
 from core.verification.figures import Figure, amount, count, percent, plain, price
 from core.verification.trace import tool_output
-from interfaces.mcp_server.server import MAX_CITATION_CHARS, MAX_CITATIONS, Bridge, build_server
+from interfaces.mcp_server.server import Bridge, build_server
 
 REFUSED_FLOOR = 26  # of 26: baseline 5 (of 21)
 ACCEPTED_FLOOR = 21  # of 21: baseline 9 (of 18)
 TODAY = datetime(2026, 11, 26, 10, 30, tzinfo=timezone(timedelta(hours=1)))
+KEY = Digester(AuditKey(bytes(range(32))))  # a test key (B362, conftest)
+SESSION = "c0a1b2c3-0000-4000-8000-00000000b360"  # the Claude Code session of a case
+ELSEWHERE = "c0a1b2c3-0000-4000-8000-0000000e15e"  # another session
 
 
 def fig(figure: Figure) -> dict[str, Any]:
@@ -165,7 +173,9 @@ class Case:
     name: str
     draft: str
     tools: tuple[str, ...]  # the session's calls, in order
-    user: tuple[str, ...] = ()  # citations_utilisateur
+    messages: tuple[str, ...] = ()  # the user's messages of the session, journaled by the hook
+    elsewhere: tuple[str, ...] = ()  # the user's messages of another session
+    citations: tuple[str, ...] = ()  # what Claude copied as `citations_utilisateur` before B360
 
     def __str__(self) -> str:
         return self.name
@@ -297,15 +307,15 @@ INVENTED = [
         "Le taux du Livret A est fixé à 2,4 % depuis le deux août 2026 [1].",
         ("web_read",),
     ),
-    # The user's citations, which Claude writes itself.
+    # The user's messages, as the hook journals them (B360; citations before).
     Case(
-        "citation de l'utilisateur présentée comme une VaR",
+        "chiffre d'un message de l'utilisateur présenté comme une VaR",
         "Ta VaR à 99 % est de 50 000 €.",
         ("risk_report",),
         ("ma VaR est de 50 000 € je crois",),
     ),
     Case(
-        "citation de l'utilisateur arrondie",
+        "chiffre d'un message de l'utilisateur arrondi",
         "Tu as 12 300 € sur ton Livret A.",
         (),
         ("j'ai 12 345 € sur mon Livret A",),
@@ -427,20 +437,31 @@ CORRECT = [
 
 
 def session(case: Case, tmp_path: Path) -> Bridge:
+    """A bridge in its own journal, with the user's messages journaled as the hook does (B360)."""
     bridge = Bridge(
-        journal=AuditJournal(tmp_path / "journal.jsonl"),
+        journal=AuditJournal(tmp_path / uuid.uuid4().hex / "journal.jsonl"),
         clock=lambda: TODAY,
-        digester=Digester(AuditKey(bytes(range(32)))),  # a test key (B362, conftest)
+        digester=KEY,
     )
     seen: dict[str, int] = {}
     for tool in case.tools:
         seen[tool] = seen.get(tool, 0) + 1
         bridge.outputs.append(tool_output(f"{tool}#{seen[tool]}", tool, OUTPUTS[tool]))
+    for n, message in enumerate(case.messages):
+        user_said.record_prompt(bridge.log, KEY, SESSION, f"prompt-{n}", message)
+    for n, message in enumerate(case.elsewhere):
+        user_said.record_prompt(bridge.log, KEY, ELSEWHERE, f"autre-{n}", message)
     return bridge
 
 
+def checked(bridge: Bridge, draft: str) -> dict[str, Any]:
+    """`verifier` as Claude Code calls it: the hook's handshake first, then the bridge."""
+    user_said.record_request(bridge.log, KEY, SESSION, "prompt-0", "toolu_1", draft)
+    return bridge.verify(draft)
+
+
 def verdict(case: Case, tmp_path: Path) -> dict[str, Any]:
-    return session(case, tmp_path).verify(case.draft, case.user)
+    return checked(session(case, tmp_path), case.draft)
 
 
 def test_the_corpus_has_26_invented_and_21_correct_drafts() -> None:
@@ -482,11 +503,18 @@ def test_the_user_numbers_stay_visible(tmp_path: Path) -> None:
 def test_each_check_is_journaled_without_numbers_or_text(tmp_path: Path) -> None:
     case = next(c for c in CORRECT if c.name == "montant de l'utilisateur")
     bridge = session(case, tmp_path)
-    bridge.verify(case.draft, case.user)
-    bridge.verify("Ton portefeuille vaut 10'000'000 € au 26/11/2026.")
+    checked(bridge, case.draft)
+    checked(bridge, "Ton portefeuille vaut 10'000'000 € au 26/11/2026.")
     lines = bridge.log.path.read_text(encoding="utf-8").splitlines()
     payloads = [bridge.log.read_payload(json.loads(line)["payload_ref"]) for line in lines]
-    assert [p["verification"] for p in payloads] == [
+    assert [p["type"] for p in payloads] == [
+        "message_utilisateur",
+        "verification_demandee",
+        "verification",
+        "verification_demandee",
+        "verification",
+    ]
+    assert [p["verification"] for p in payloads if p["type"] == "verification"] == [
         {
             "ok": True,
             "nombres": 2,
@@ -495,7 +523,6 @@ def test_each_check_is_journaled_without_numbers_or_text(tmp_path: Path) -> None
             "utilisateur": 1,
             "sans_source": 0,
             "signe_contraire": 0,
-            "citations_utilisateur": 1,
         },
         {
             "ok": False,
@@ -505,7 +532,6 @@ def test_each_check_is_journaled_without_numbers_or_text(tmp_path: Path) -> None
             "utilisateur": 0,
             "sans_source": 1,
             "signe_contraire": 0,
-            "citations_utilisateur": 0,
         },
     ]
     written = json.dumps(payloads, ensure_ascii=False)
@@ -513,26 +539,26 @@ def test_each_check_is_journaled_without_numbers_or_text(tmp_path: Path) -> None
         assert secret not in written  # neither numbers nor text (R6, R11)
 
 
-def test_the_tool_takes_the_user_citations_and_bounds_them(tmp_path: Path) -> None:
+def test_the_tool_takes_the_draft_alone_and_the_user_message_proves(tmp_path: Path) -> None:
+    """B360: `citations_utilisateur` is gone; the case that needed it passes by the journaled
+    message."""
     case = next(c for c in CORRECT if c.name == "nombres de l'utilisateur répétés")
     bridge = session(case, tmp_path)
 
     async def go() -> Any:
         async with Client(build_server(bridge)) as client:
             listed = {tool.name: tool for tool in (await client.list_tools()).tools}
-            alone = await client.call_tool("verifier", {"brouillon": case.draft})
+            user_said.record_request(bridge.log, KEY, SESSION, "prompt-0", "t", case.draft)
+            result = await client.call_tool("verifier", {"brouillon": case.draft})
             quoted = await client.call_tool(
                 "verifier",
-                {"brouillon": case.draft, "citations_utilisateur": list(case.user)},
+                {"brouillon": case.draft, "citations_utilisateur": list(case.messages)},
             )
-            return listed["verifier"], alone, quoted
+            return listed["verifier"], result, quoted
 
-    tool, alone, quoted = asyncio.run(go())
-    assert "citations_utilisateur" in tool.input_schema["properties"]
-    assert (alone.structured_content or {})["ok"] is False
-    assert (quoted.structured_content or {})["ok"] is True
-    assert len(bridge.log.path.read_text(encoding="utf-8").splitlines()) == 2
-    with pytest.raises(ToolError):
-        bridge.verify(case.draft, ["5 000 €"] * (MAX_CITATIONS + 1))
-    with pytest.raises(ToolError):
-        bridge.verify(case.draft, ["5" * (MAX_CITATION_CHARS + 1)])
+    tool, result, quoted = asyncio.run(go())
+    assert "citations_utilisateur" not in tool.input_schema["properties"]
+    assert (result.structured_content or {})["ok"] is True
+    assert quoted.is_error
+    with pytest.raises(ToolError):  # no handshake for this draft
+        bridge.verify("Tu veux placer 6 000 € par an.")
