@@ -25,6 +25,9 @@ Two options of ``trace`` (B1.1), used by the MCP bridge:
   ``vingt-cinq mille euros``, not ``25 k€``) with a sign that agrees, or one of their dates. They
   never support a metric, nor a number that a source contradicts, and their rows stay apart
   (``Traced.user``): the user may be wrong, and the answer says whose figure it is.
+
+A number of a group of digits split by a line break or a tab (``12\n500``, B360) is refused,
+whatever the evidence: read either way, it could show another value than the one checked.
 """
 
 from __future__ import annotations
@@ -45,6 +48,7 @@ from core.verification.numbers import (
     Support,
     extract_numbers,
     masked,
+    split_groups,
     supporting,
     text_supports,
 )
@@ -208,7 +212,12 @@ def trace(
     """The numbers and dates of ``draft``, in order, each with its origin or none; ``metrics``
     and ``said``: see the module docstring."""
     rows: list[Traced] = []
+    splits = split_groups(draft)
     for mention in extract_numbers(draft):
+        if any(start < mention.end and mention.start < end for start, end in splits):
+            # B360: « 12\n500 » is neither 12 500 nor 12 and 500: refused
+            rows.append(Traced("nombre", mention.text, mention.start, mention.end, None))
+            continue
         support, contrary = supporting(mention, evidence.supports, metrics=metrics)
         origin = support.origin if support is not None else None
         if origin is None and said is not None and said.number(mention):

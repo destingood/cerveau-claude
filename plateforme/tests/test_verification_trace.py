@@ -364,3 +364,12 @@ def test_a_duration_traces_to_a_duration() -> None:
     assert origins("pendant 2 h", clock) == [None]  # a clock time is no duration
     assert origins("le train de 2 h", clock) == ["source [1]"]  # « de 2 h » may be either
     assert [r.kind for r in rows("à 2 h", Evidence())] == ["heure"]
+
+
+@pytest.mark.parametrize("split", ["\n", "\t", "\r\n"])
+def test_a_number_split_by_a_line_break_is_refused(split: str) -> None:
+    """Review of B360, finding 1: never two numbers, whatever the sources hold."""
+    known = Evidence([("source [1]", "12 positions ; frais : 500 €")])
+    rows = trace(f"Ton PEA vaut 12{split}500 €.", known)
+    assert [row.origin for row in rows] == [None, None]
+    assert [row.origin for row in trace("12 positions, 500 €", known)] == ["source [1]"] * 2

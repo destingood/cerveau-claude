@@ -8,7 +8,12 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from core.verification.numbers import extract_numbers, unmatched_numbers
+from core.verification.numbers import (
+    extract_numbers,
+    split_groups,
+    unmatched_numbers,
+    unread_figures,
+)
 
 
 def values(text: str) -> list[set[Decimal]]:
@@ -320,3 +325,52 @@ def test_rounding_and_readings_keep_the_magnitude(draft: str, source: str) -> No
 )
 def test_roundings_that_keep_the_magnitude(draft: str, source: str) -> None:
     assert unmatched_numbers(f"Soit {draft} ici.", [source]) == []
+
+
+# --- B360: digit groups split by any space, and figures the reader does not read -------------
+
+
+@pytest.mark.parametrize("space", [" ", " ", " ", " ", " ", " ", " ", "　"])
+def test_any_horizontal_space_groups_digits(space: str) -> None:
+    """Review of B360, finding 1: « 25 000 € » with an en space was read as 25 and 000 €."""
+    assert values(f"Ton solde est de 25{space}000 €.") == [D("25000")]
+
+
+@pytest.mark.parametrize("split", ["\n", "\t", "\r\n", " ", "\n\n"])
+def test_a_group_split_by_a_line_break_is_marked(split: str) -> None:
+    text = f"Ton PEA vaut 12{split}500 €."
+    [(start, end)] = split_groups(text)
+    assert text[start:end] == f"12{split}500"
+    assert split_groups("Ton PEA vaut 12 500 € ; 2024\n2025 ; 1,5\n500") == []
+
+
+@pytest.mark.parametrize(
+    ("text", "unread"),
+    [
+        ("Loyer:850€", ["850€"]),
+        ("Prix :25000 €", ["25000", "€"]),
+        ("x:25000", ["25000"]),
+        ("2500/mois", ["2500"]),
+        ("1/3 de ton capital", ["1", "3"]),
+        ("soit EUR25000 ou USD1000", ["25000", "1000"]),
+        ("Total : ③⓪⓪ €", ["③⓪⓪", "€"]),
+        ("Ⅻ mois", ["Ⅻ"]),
+        ("les montants en €", ["€"]),
+    ],
+)
+def test_a_figure_the_reader_skips_is_listed(text: str, unread: list[str]) -> None:
+    assert unread_figures(text) == unread
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Étape 2 : la VaR à 99 % est de 23 456,78 €.",
+        "COVID-19, H2O, Q3, le 1er, ADR-076 [1], <PERSONNE_1>, https://x.y/a1/2",
+        "Au 26/11/2026 à 18 h 35, pendant 2 h, ton portefeuille vaut 1 254 300,00 €.",
+        "$3, 3 $, 2,500,000.00 $, Gain=2500€, douze pour cent, trois millions d'euros",
+        "1. un point\n2. un autre",
+    ],
+)
+def test_what_the_reader_reads_or_leaves_out_on_purpose_is_not_unread(text: str) -> None:
+    assert unread_figures(text) == []
