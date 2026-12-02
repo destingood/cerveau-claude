@@ -1594,6 +1594,48 @@ def test_a_missing_weight_stops_the_configuration(config_dir: Path) -> None:
         load_config(config_dir)
 
 
+def test_reminders_and_retention_are_the_users_decisions() -> None:
+    """ADR-081: « J+7 puis J+14 » and « 12 mois », decided on 02/12/2026."""
+    emploi = load_config(REPO_ROOT / "config").emploi
+    assert (emploi.relances.premiere_jours, emploi.relances.seconde_jours) == (7, 14)
+    assert emploi.conservation.mois == 12
+
+
+@pytest.mark.parametrize(
+    ("section", "change", "message"),
+    [
+        ("relances", {"seconde_jours": 7}, "seconde_jours doit venir après premiere_jours"),
+        ("relances", {"seconde_jours": 5}, "seconde_jours doit venir après premiere_jours"),
+        ("relances", {"premiere_jours": 0}, r"relances\.premiere_jours"),
+        ("relances", {"premiere_jours": -7}, r"relances\.premiere_jours"),
+        ("relances", {"premiere_jours": "7"}, r"relances\.premiere_jours"),
+        ("relances", {"premiere_jours": 7.5}, r"relances\.premiere_jours"),
+        ("relances", {"premiere_jours": True}, r"relances\.premiere_jours"),
+        ("relances", {"seconde_jours": 400}, r"relances\.seconde_jours"),
+        ("relances", {"troisieme_jours": 21}, "Extra inputs are not permitted"),
+        ("conservation", {"mois": 0}, r"conservation\.mois"),
+        ("conservation", {"mois": "A_DEFINIR"}, r"conservation\.mois"),
+        ("conservation", {"mois": 121}, r"conservation\.mois"),
+        ("conservation", {"jours": 30}, "Extra inputs are not permitted"),
+    ],
+)
+def test_malformed_reminders_or_retention_stop_the_configuration(
+    config_dir: Path, section: str, change: dict[str, object], message: str
+) -> None:
+    edit_yaml(config_dir / "emploi.yaml", lambda d: d[section].update(change))
+    with pytest.raises(ConfigError, match=message):
+        load_config(config_dir)
+
+
+@pytest.mark.parametrize("section", ["relances", "conservation"])
+def test_a_missing_reminder_or_retention_section_stops_the_configuration(
+    config_dir: Path, section: str
+) -> None:
+    edit_yaml(config_dir / "emploi.yaml", lambda d: d.pop(section))
+    with pytest.raises(ConfigError, match=f"{section} : Field required"):
+        load_config(config_dir)
+
+
 def test_the_legal_domain_reads_its_verified_sites_and_waits_for_its_piste_host() -> None:
     """P5 (H1, H4, H5): five sites with a verified licence; the PISTE host is the user's choice."""
     sources = load_config(REPO_ROOT / "config").data_sources

@@ -13,3 +13,21 @@ correspondance:
     langues: 0.10
     diplome: 0.05
     permis_mobilite: 0.05
+
+# Relances d'une candidature envoyée (outil candidatures, ADR-081) : la première est proposée
+# premiere_jours jours après la date d'envoi que l'utilisateur donne, la seconde après
+# seconde_jours jours ; ensuite la candidature est à classer « sans réponse ». Une relance est une
+# proposition montrée à l'utilisateur (et un brouillon .eml s'il le demande), jamais un envoi.
+# Décision de l'utilisateur du 02/12/2026, « J+7 puis J+14 » (B372). Entiers positifs (365 au
+# plus), la seconde après la première ; une clé inconnue est refusée (core/config/loader.py).
+relances:
+  premiere_jours: 7
+  seconde_jours: 14
+
+# Conservation des offres et des candidatures (ADR-081) : chacune est effacée « mois » mois après
+# son dernier événement (offre donnée, candidature créée, envoyée, relancée ou changée de statut),
+# au début de chaque appel d'un outil du pack. Décision de l'utilisateur du 02/12/2026, « 12 mois »
+# (B371). Entier positif (120 au plus). La commande « emploi effacer --confirmer » de la CLI efface
+# tout à la main, jamais le profil.
+conservation:
+  mois: 12
