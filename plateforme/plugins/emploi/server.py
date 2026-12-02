@@ -8,8 +8,10 @@
   of identity-bearing bytes), page counts and the check's report (plugins/emploi/storage.py).
 
 Before every call the server reads the profile and the configuration again and asks the policy
-engine, at the domain's effective level and under the kill switch, whether ``ECRITURE_INTERNE`` may
-run in ``emploi``: the adapter already asks, and the plugin does not rely on it. Nothing is sent:
+engine, at the domain's effective level and under the kill switch, whether the call's class may
+run in ``emploi`` (``ECRITURE_INTERNE`` for ``cv``, and for ``offres`` in ``coller`` or ``lien``,
+which keep the offer under ``var/emploi/``; ``LECTURE`` for ``offres`` in ``voir`` or ``lister``):
+the adapter already asks, and the plugin does not rely on it. Nothing is sent:
 no network, no e-mail, no tool of class ``COMMUNICATION_EXTERNE``. An error names paths, fields and
 kinds of problem, never a value of the profile (the adapter journals error texts).
 
@@ -137,9 +139,12 @@ READS = ToolAnnotations(
 WRITES = ToolAnnotations(
     read_only_hint=False, idempotent_hint=True, destructive_hint=False, open_world_hint=False
 )
+# offres: coller and lien write the offer under var/emploi/ (review of PR2), so the tool, whose
+# hints are per tool, is not read-only; voir and lister only read.
 FETCHES = ToolAnnotations(
-    read_only_hint=True, idempotent_hint=True, destructive_hint=False, open_world_hint=True
+    read_only_hint=False, idempotent_hint=True, destructive_hint=False, open_world_hint=True
 )
+WRITING_MODES = frozenset({"coller", "lien"})
 COMPUTES = READS
 READ = "LECTURE"
 COMPUTE = "CALCUL"
@@ -344,7 +349,7 @@ def build_server(
         ] = None,
         offre_id: Annotated[str | None, Field(pattern=OFFER_ID, description="Offre à voir")] = None,
     ) -> OffersResult:
-        config = allowed(home, config_dir, READ, "offres")
+        config = allowed(home, config_dir, WRITE if mode in WRITING_MODES else READ, "offres")
         try:
             today = clock().date()
             return await offers(store, config, fetcher, today, mode, texte, url, offre_id)

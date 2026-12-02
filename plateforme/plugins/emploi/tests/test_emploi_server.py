@@ -84,6 +84,8 @@ def test_published_tools_match_the_manifest_and_schemas(home: Path) -> None:
         spec = SPECS[tool.name]
         assert tool.description == spec["description"]
         assert server_module.DESCRIPTIONS[tool.name] == spec["description"]
+        assert tool.annotations is not None  # the hints a client sees are the manifest's
+        assert tool.annotations.model_dump(by_alias=True, exclude_none=True) == spec["annotations"]
         for kind, schema in (
             ("input_schema", tool.input_schema),
             ("output_schema", tool.output_schema),
@@ -95,7 +97,9 @@ def test_published_tools_match_the_manifest_and_schemas(home: Path) -> None:
 
 def test_no_tool_sends_anything() -> None:
     """ADR-078: nothing in this plugin is of class COMMUNICATION_EXTERNE. ADR-080 changes one
-    premise: offres reads a link the user gives, so it alone opens the world, read only."""
+    premise: offres reads a link the user gives, so it alone opens the world. The review of PR2
+    changes another, as the user decided on 02/12/2026: offres keeps what it is given under
+    var/emploi/ (ECRITURE_INTERNE, so not read-only); it still sends and destroys nothing."""
     assert {spec["action_class"] for spec in SPECS.values()} == {
         "LECTURE",
         "CALCUL",
@@ -103,8 +107,8 @@ def test_no_tool_sends_anything() -> None:
     }
     opened = [name for name, spec in SPECS.items() if spec["annotations"]["openWorldHint"]]
     assert opened == ["offres"]
-    assert SPECS["offres"]["action_class"] == "LECTURE"
-    assert SPECS["offres"]["annotations"]["readOnlyHint"] is True
+    assert SPECS["offres"]["action_class"] == "ECRITURE_INTERNE"
+    assert SPECS["offres"]["annotations"]["readOnlyHint"] is False
     assert not any(spec["annotations"]["destructiveHint"] for spec in SPECS.values())
 
 

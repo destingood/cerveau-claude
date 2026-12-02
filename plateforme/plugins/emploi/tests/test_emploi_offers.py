@@ -292,6 +292,30 @@ def test_the_kill_switch_refuses_a_link_before_it_is_read(home: Path) -> None:
     assert pages.asked == []
 
 
+def test_keeping_an_offer_is_a_write_and_reading_one_is_not(home: Path) -> None:
+    """Review of PR2: coller and lien write under var/emploi/ (ECRITURE_INTERNE, refused at N0);
+    voir and lister only read (LECTURE, allowed at N0). The server asks the policy itself."""
+    key = paste(home)
+    path = home / "config" / "autonomy.yaml"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(
+        text.replace(
+            "emploi:      { level: N1, max_level: N1 }", "emploi: { level: N0, max_level: N1 }"
+        ),
+        encoding="utf-8",
+    )
+    pages = Pages({"https://a.example/1": OFFER})
+    for arguments in (
+        {"mode": "coller", "texte": "Vendeur\nEntreprise : Boutique Fictive"},
+        {"mode": "lien", "url": "https://a.example/1"},
+    ):
+        message = error_text(tool(home, "offres", arguments, fetcher=pages))
+        assert "ECRITURE_INTERNE × N0 : refus" in message
+    assert pages.asked == []
+    assert data(tool(home, "offres", {"mode": "voir", "offre_id": key}))["offre"]["id"] == key
+    assert data(tool(home, "offres", {"mode": "lister"}))["total"]["value"] == 1
+
+
 def test_a_storage_problem_is_refused_without_writing(home: Path, tmp_path: Path) -> None:
     elsewhere = tmp_path / "ailleurs"
     elsewhere.mkdir()
