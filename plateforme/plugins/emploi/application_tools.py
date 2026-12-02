@@ -79,9 +79,8 @@ SHAPES: dict[str, tuple[frozenset[str], frozenset[str]]] = {
 CLOSED: frozenset[Status] = frozenset({"refus", "offre", "abandon"})
 ATTACHMENTS = {"cv_ats": "cv.pdf", "lettre": "lettre-de-motivation.pdf"}
 NOTHING_SENT = (
-    "Rien n'a été envoyé : CERVEAU n'a aucun outil d'envoi (ADR-078, ADR-081). Une relance est "
-    "une proposition ; un .eml s'ouvre dans ta messagerie, se relit et ne part que si tu "
-    "l'envoies toi-même."
+    "Rien n'a été envoyé (ADR-078, ADR-081) : une relance est une proposition ; un .eml "
+    "s'ouvre dans ta messagerie, se relit et ne part que si tu l'envoies toi-même."
 )
 PROPOSALS: dict[Action, str] = {
     "relance_1": "Proposer une première relance (J+{first}) ; relance_eml en écrit le brouillon "

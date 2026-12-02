@@ -388,7 +388,7 @@
       ]
     },
     "rappel": {
-      "default": "Rien n'a été envoyé : CERVEAU n'a aucun outil d'envoi (ADR-078, ADR-081). Une relance est une proposition ; un .eml s'ouvre dans ta messagerie, se relit et ne part que si tu l'envoies toi-même.",
+      "default": "Rien n'a été envoyé (ADR-078, ADR-081) : une relance est une proposition ; un .eml s'ouvre dans ta messagerie, se relit et ne part que si tu l'envoies toi-même.",
       "title": "Rappel",
       "type": "string"
     }
