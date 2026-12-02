@@ -109,3 +109,20 @@ def test_review2_a_transcript_behind_on_an_identical_block_blocks(
     payload = _stop_on(tmp_path, [_said("Voilà."), *_tool(1)], "Voilà.")
     _code, output, _err = invoke(hook_main(guard_answer), payload, monkeypatch, capsys)
     assert output["decision"] == "block" and "en retard" in output["reason"]
+
+
+@pytest.mark.parametrize(
+    "shown", ["Comptez XII mois.", "Total : ЗOO euros.", "La moitié de ton capital.", "a dozen"]
+)
+def test_review2_the_stop_gate_asks_a_check_for_numerals_and_quantity_words(
+    tmp_path: Path,
+    keyed_journal: AuditJournal,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: Any,
+    shown: str,
+) -> None:
+    """Rest of finding 5: these ended a turn without any verification."""
+    _code, output, _err = invoke(
+        hook_main(guard_answer), stop(tmp_path, shown), monkeypatch, capsys
+    )
+    assert output["decision"] == "block"

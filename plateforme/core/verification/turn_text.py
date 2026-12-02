@@ -19,7 +19,12 @@ earlier, identical block pass).
 
 ``needs_check`` says whether a text shows a figure at all, without the number reader: any character
 with a numeric value (a digit of any script, ``③``, ``Ⅻ``), a currency or percent sign, or a number
-word (``trois``, ``mille``; a lone ``un``, ``une`` or ``one`` is an article).
+word (``trois``, ``mille``; a lone ``un``, ``une`` or ``one`` is an article). Since the second
+review (02/12/2026), also: an uppercase Roman numeral used as a number (``XII``, ``IV``, ``X
+mois``), letters that pass for digits (``ЗOO``, ``lOO euros``) and quantity words (``moitié``,
+``quart``, ``tiers``, ``double``, ``dizaine``, ``centaine``, ``milliers``, ``half``, ``dozen``,
+``thousands``…). A false request for a check is acceptable: the bridge then verifies a text
+without a figure it reads, and says ``ok``.
 
 Standard library only: the hooks import it.
 """
@@ -28,6 +33,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, Final
@@ -45,8 +51,52 @@ class TranscriptError(ValueError):
     """The transcript cannot tell the text of the turn: the Stop hook refuses."""
 
 
+_LETTERS = r"[^\W\d_]"
+_ROMAN = re.compile(r"M{0,4}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})")
+_UNIT_WORD = (
+    r"%|[€$£]|euros?|dollars?|eur|usd|pour\s?cent|percent|ans?|ann[ée]es?|mois|semaines?|jours?"
+    r"|heures?|fois|mille|millions?|milliards?|points?|parts?|actions?|titres?|lignes?"
+)
+_ROMAN_TOKEN = re.compile(
+    rf"(?<!{_LETTERS})(?P<token>[MDCLXVI]+)(?!{_LETTERS})(?P<unit>[ \t]*(?i:{_UNIT_WORD})(?!\w))?"
+)
+# letters that pass for a digit: Latin O o l I, Cyrillic О о З з І і б, Greek Ο ο Ι
+_LOOKALIKES = "OolI\u041e\u043e\u0417\u0437\u0406\u0456\u0431\u039f\u03bf\u0399"
+_LOOKALIKE_TOKEN = re.compile(rf"(?<!{_LETTERS})[{_LOOKALIKES}]+(?!{_LETTERS})")
+_FIGURE_NEIGHBOUR = re.compile(rf"[ \t]*(?:\d|[€$£%]|(?i:{_UNIT_WORD})(?!\w))")
+_QUANTITY = re.compile(
+    r"(?i)(?<!\w)(?:moiti[ée]s?|demie?s?|quarts?|tiers|doubles?|triples?|quadruples?"
+    r"|(?:diz|douz|quinz|vingt|trent|quarant|cinquant|soixant|cent)aines?|milliers?"
+    r"|millions|milliards|billions|half|halves|quarters?|dozens?|hundreds|thousands"
+    r"|twice|thrice)(?!\w)"
+)
+
+
+def _roman(text: str) -> bool:
+    """An uppercase Roman numeral used as a number: two letters or more of a valid form
+    (``XII``, ``IV``, ``MMXXVI``), or one letter before a unit (``X mois``, ``V €``)."""
+    for found in _ROMAN_TOKEN.finditer(text):
+        token = found.group("token")
+        if _ROMAN.fullmatch(token) and (len(token) > 1 or found.group("unit")):
+            return True
+    return False
+
+
+def _lookalike(text: str) -> bool:
+    """Letters that pass for digits: a word of them only before a unit (``lOO euros``), or with
+    a Cyrillic or Greek one among two or more (``ЗOO``). Next to a digit or a sign, the digit or
+    the sign already asks for a check."""
+    for found in _LOOKALIKE_TOKEN.finditer(text):
+        word = found.group()
+        if (len(word) > 1 and not word.isascii()) or _FIGURE_NEIGHBOUR.match(text, found.end()):
+            return True
+    return False
+
+
 def needs_check(text: str) -> bool:
     if any(figure_char(ch) for ch in text):
+        return True
+    if _roman(text) or _lookalike(text) or _QUANTITY.search(text):
         return True
     return any(
         not (found.single and found.readings[0][0] == 1) for found in word_numbers(text.lower())

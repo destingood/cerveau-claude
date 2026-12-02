@@ -237,6 +237,56 @@ def test_a_text_without_figure_needs_none(plain: str) -> None:
     assert not tt.needs_check(plain)
 
 
+@pytest.mark.parametrize(
+    "shown",
+    [
+        "XII mois",  # Roman numerals, two letters or more
+        "Ton PEA vaut XII mille euros.",
+        "en MMXXVI",
+        "le IV",
+        "X mois",  # one letter before a unit
+        "V €uros",
+        "Total : ЗOO",  # look-alike letters: a Cyrillic one among them
+        "Total : Зо",
+        "lOO euros",  # Latin ones before a unit
+        "O pour cent",
+        "La moitié de ton capital",  # quantity words
+        "un quart de ton épargne",
+        "le tiers de ton loyer",
+        "le double de ton loyer",
+        "le triple",
+        "une dizaine de milliers d'euros",
+        "des centaines d'euros",
+        "une douzaine d'actions",
+        "quelques milliers",
+        "des millions d'euros",
+        "un an et demi",
+        "a dozen",
+        "half your savings",
+        "a quarter",
+        "hundreds of euros",
+        "thousands",
+        "twice as much",
+    ],
+)
+def test_review2_numerals_look_alikes_and_quantity_words_need_a_check(shown: str) -> None:
+    """Second review, rest of finding 5: the review's probe ``test_needs_check``."""
+    assert tt.needs_check(shown)
+
+
+@pytest.mark.parametrize(
+    "plain",
+    [
+        "C'est fait, M. Dupont.",  # one letter without a unit
+        "IIII, VX et IC ne sont pas des nombres romains.",
+        "C'est OK, Il a dit oui ; I think so.",  # look-alikes inside or beside other words
+        "Le dossier est clos.",
+    ],
+)
+def test_review2_what_only_looks_like_a_numeral_needs_none(plain: str) -> None:
+    assert not tt.needs_check(plain)
+
+
 def test_the_module_imports_under_isolated_mode_without_site() -> None:
     """The Stop hook imports it with whatever Python runs it."""
     code = (
