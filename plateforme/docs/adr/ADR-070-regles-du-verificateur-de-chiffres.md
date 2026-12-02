@@ -172,3 +172,14 @@ Plan validé par l'utilisateur le 01/12/2026 ; détail et limites dans l'ADR-076
   s'ajoutent (un nombre recopié en citation mais absent du message, un nombre du message d'une
   autre session, un montant de l'utilisateur écrit en lettres) : 26/28 et 21/22 avant, 28/28 et
   22/22 après ; planchers relevés (R9).
+
+**Complément du même jour, après la revue de B360** (décisions de l'utilisateur, ADR-076) :
+- pour tous les appelants (`numbers.py`, `trace.py`) : tout espace horizontal (U+2000 à U+2006,
+  U+3000) groupe les chiffres ; un groupe coupé par un retour à la ligne ou une tabulation
+  (« 12\n500 ») n'est ni un nombre ni deux, `trace` le refuse. Suites de l'orchestrateur (327), du
+  comité (48), des évals (302), de la recherche (33) et corpus du pont : aucun cas perdu ;
+- pour le pont : il vérifie le texte normalisé, celui que le hook Stop compare, et un chiffre que le
+  lecteur ne lit pas (`Loyer:850€`, `2500/mois`, `1/3`, `EUR25000`, `③`, `Ⅻ`, un `€` seul) est
+  « illisible » et fait échouer la vérification (liste `illisibles`, compte au journal) ;
+- la vérification ne s'impose que dans le dossier d'usage `plateforme/usage/`, sur tout le texte du
+  tour.

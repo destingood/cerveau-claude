@@ -70,17 +70,17 @@ l'activer :
 2. Ajouter ses cinq outils à la liste d'autorisation de `.claude/hooks/guard_mcp.py`
    (`PROJECT_TOOLS`) ; sans cela, le garde-fou les refuse.
 
-## Amendement du 01/12/2026 : les hooks de B360 viennent avec `.mcp.json` (ADR-076)
-Trois hooks de `.claude/settings.json` (`record_prompt`, `guard_bridge`, `guard_answer`) ne font
-rien tant que `.mcp.json` ne déclare pas `cerveau-plateforme` ; dès qu'il le déclare, ils
+## Amendement du 01/12/2026 : le pont se déclare dans le dossier d'usage (ADR-076)
+Décision de l'utilisateur après la revue de B360 : le pont ne sert que dans `plateforme/usage/`,
+une pièce fermée avec ses propres `CLAUDE.md`, `.claude/settings.json` et `.mcp.json` (vide). Les
+hooks `record_prompt`, `guard_bridge` et `guard_answer` n'y sont enregistrés que là ; ils
 journalisent les chiffres des messages, la poignée de main de chaque `verifier` et refusent la fin
-d'un tour dont les chiffres ne sont pas vérifiés. Sans eux, `verifier` répond par une erreur.
-Avant l'étape 1 ci-dessus :
+d'un tour dont les chiffres ne sont pas vérifiés. Sans eux, `verifier` répond par une erreur. Les
+étapes 1 et 2 ci-dessus sont remplacées par la « Mise en service » de l'ADR-076 :
 - la clé d'empreinte enrôlée (ADR-077) ;
-- Claude Code en version 2.1.295 au moins (`onFailure` des hooks ; `mcp_server.source`, que
-  `guard_bridge` exige, demande 2.1.274) ;
-- après l'étape 2, les essais et les points `A_VERIFIER` de l'ADR-076 (« Mise en service »).
-
-L'étape 1 se fait désormais dans le `.mcp.json` du projet seulement : `guard_bridge` refuse un
-outil du pont dont la source n'est pas la configuration du projet (`mcp_server.source`), et les
-hooks ne s'activent qu'avec ce fichier.
+- Claude Code en version 2.1.328 au moins ;
+- le serveur déclaré à la main dans `plateforme/usage/.mcp.json` seulement (`guard_bridge` refuse un
+  outil du pont dont `mcp_server.source` n'est pas `project`) ; `PROJECT_TOOLS` de `guard_mcp` n'est
+  pas à modifier, `guard_mcp` n'étant pas branché dans ce dossier ;
+- Claude Code ouvert dans `plateforme/usage/`, puis les essais et les points `A_VERIFIER` de
+  l'ADR-076.
