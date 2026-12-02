@@ -18,12 +18,13 @@ from core.config import load_config
 from core.emploi.profile import PROFILE_PATH
 from core.mcp.adapter import McpPlugin
 from core.net.denylist import DENIED_REFUSAL
+from core.verification import user_links, user_said
 from interfaces.mcp_server.server import Bridge
 from plugins.emploi.offers import OFFERS_FILE
 from plugins.emploi.server import build_server as emploi_server
 from tests.conftest import REPO_ROOT
 from tests.test_mcp_adapter import digest, entries, make_scope
-from tests.test_mcp_bridge import KEYED, call, content
+from tests.test_mcp_bridge import KEYED, SESSION, call, content
 
 PLUGIN = REPO_ROOT / "plugins" / "emploi"
 EXAMPLE = REPO_ROOT / "domain_packs" / "emploi" / "exemples" / "profil.exemple.yaml"
@@ -85,6 +86,10 @@ def test_the_bridge_refuses_a_denied_link_and_marks_an_offer_as_external(
         targets={"emploi": emploi_server(home, home / "config", fetcher=NeverAsked())},
         digester=KEYED,
     )
+    # Review of PR2: the bridge reads a link only once the user gave it (his message, and the
+    # hook's handshake); given, the denied site is still refused by the adapter.
+    user_said.record_prompt(session.log, KEYED, SESSION, "p1", f"Lis {LINKEDIN}")
+    user_links.record_link_request(session.log, KEYED, SESSION, "p1", "toolu_1", LINKEDIN)
     refused = call(
         session,
         "appeler",

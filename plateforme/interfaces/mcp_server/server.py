@@ -54,8 +54,15 @@ from core.orchestrator.packs import Pack, load_packs
 from core.policy.engine import decide, kill_switch_engaged
 from core.registry.manifest import ToolSpec, validate_plugin
 from core.verification.dates import TIMEZONE
+from core.verification.links import NOT_GIVEN_REFUSAL, link_call, normalise_link
 from core.verification.numbers import unread_figures
 from core.verification.trace import Evidence, ToolOutput, tool_output, trace
+from core.verification.user_links import (
+    consumed_link_handshakes,
+    find_link_handshake,
+    record_link_check,
+    user_gave,
+)
 from core.verification.user_said import (
     AmbiguousHandshake,
     consumed_handshakes,
@@ -83,6 +90,16 @@ AMBIGUOUS = (
     "vérification refusée : ce brouillon a une entrée du hook guard_bridge dans deux sessions, et "
     "le pont ne sait pas encore la sienne (B360, ADR-076). Récris-le autrement, d'un mot, puis "
     "repasse-le à `verifier`."
+)
+LINK_NO_HANDSHAKE = (
+    "lien refusé : aucune entrée du hook guard_bridge pour cette adresse dans le journal "
+    "(ADR-080) ; le pont ne peut pas vérifier que l'utilisateur l'a donnée. Demande-lui de coller "
+    "le texte de l'offre (mode coller)."
+)
+LINK_AMBIGUOUS = (
+    "lien refusé : cette adresse a une entrée du hook guard_bridge dans deux sessions, et le pont "
+    "ne sait pas encore la sienne (ADR-080). Demande à l'utilisateur de coller le texte de "
+    "l'offre (mode coller)."
 )
 # The request_id of an `appeler` request (ADR-071): the day's calls are the distinct ones in the
 # audit journal. A request refused at the cap gets another prefix, so that it counts no further.
@@ -361,6 +378,12 @@ class Bridge:
             raise ToolError(reason)
         [(owner, spec, directory)] = found
         context["plugin"] = owner
+        links: frozenset[str] = frozenset()  # ADR-080: offres reads no address but the user's
+        if link_call(spec.name, dict(arguments)) is not None:
+            refusal, links = self._link_proof(arguments.get("url"))
+            if refusal is not None:  # before the plugin starts: no network call
+                self._journal_call(request_id, status="lien_non_donne", error=refusal, **context)
+                raise ToolError(refusal)
         meter = Meter(CostCalculator(self.cfg.pricing))
         scope = RequestScope(
             request_id=request_id,
@@ -373,6 +396,7 @@ class Bridge:
             live_enabled=self.cfg.live.enabled,
             web_allowlist=self.cfg.data_sources.web_allowlist(domain),
             web_denylist=self.cfg.data_sources.web_denylist(domain),  # ADR-080
+            user_links=links,
             digester=self.keyed,
         )
         target = self.targets.get(owner)
@@ -402,6 +426,28 @@ class Bridge:
             answer["nature"] = "donnees"
         answer["resultat"] = structured
         return answer
+
+    def _link_proof(self, url: object) -> tuple[str | None, frozenset[str]]:
+        """An ``offres`` link the user gave (ADR-080, review of PR2): the latest unused handshake
+        of this address (``guard_bridge``), of the bound session once there is one, binds the
+        bridge to its session as ``verifier`` does; the address must be in one of that session's
+        journaled messages (``user-link`` digests). Returns the refusal, or ``None`` and the
+        address in normal form; each handshake serves once, cited by the journaled check."""
+        link = normalise_link(url) if isinstance(url, str) else None
+        if link is None:
+            return NOT_GIVEN_REFUSAL, frozenset()
+        bound = self.session_id
+        consumed = consumed_link_handshakes(self.log, bound)
+        try:
+            handshake = find_link_handshake(self.log, self.keyed, link, consumed, session=bound)
+        except AmbiguousHandshake:
+            return LINK_AMBIGUOUS, frozenset()
+        if handshake is None:
+            return LINK_NO_HANDSHAKE, frozenset()
+        self.session_id = handshake.session_id
+        given = user_gave(self.log, handshake.session_id, self.keyed, link)
+        record_link_check(self.log, self.keyed, handshake, given=given, source=NAME)
+        return (None, frozenset({link})) if given else (NOT_GIVEN_REFUSAL, frozenset())
 
     def verify(self, draft: str) -> dict[str, Any]:
         """Chaque nombre et chaque date de ``draft`` contre les sorties d'outils de la session, la

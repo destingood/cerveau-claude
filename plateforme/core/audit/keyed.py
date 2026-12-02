@@ -20,7 +20,8 @@ the key, the user, and nothing to anyone else.
   holds the key still checks a candidate value against one entry, with that entry's nonce
   (``Digester.matches``); the same value is no longer linkable across entries.
 - Domains are a closed set: without separation, the digest of a chosen number taken as a call
-  argument would be a valid proof of a user's figure (``user-figure``, B360).
+  argument would be a valid proof of a user's figure (``user-figure``, B360), or of an address
+  the user gave (``user-link``, ADR-080).
 - ``PLAIN_SHA256`` keeps the former behaviour (``sha256:<64 hex>``) for the orchestrator (D2).
 
 Stdlib only: like ``chain``, it imports under ``python -I -S``.
@@ -48,10 +49,13 @@ AUDIT_KEY_TARGET: Final = "CERVEAU/audit-key"  # Credential Manager target (Wind
 AUDIT_KEY_USER: Final = "cerveau"
 KEY_FILE_PREFIX: Final = "cerveau-audit-key:v1:"
 ENROLL_PREFIX: Final = "audit-key-"  # request_id of an enrolment's CONFIG_CHANGE entry
-Domain = Literal["bridge-argument", "proposal-summary", "user-figure", "journal-seal"]
+Domain = Literal["bridge-argument", "proposal-summary", "user-figure", "journal-seal", "user-link"]
 # user-figure: the user's own figures (B360); journal-seal: the seal of a B360 entry's whole
-# payload, so that an entry cannot be forged nor altered without the key (ADR-076).
-DOMAINS: Final = frozenset({"bridge-argument", "proposal-summary", "user-figure", "journal-seal"})
+# payload, so that an entry cannot be forged nor altered without the key (ADR-076); user-link:
+# the addresses the user wrote in a message, the only ones offres may read (ADR-080, PR2 review).
+DOMAINS: Final = frozenset(
+    {"bridge-argument", "proposal-summary", "user-figure", "journal-seal", "user-link"}
+)
 PLAIN_PREFIX: Final = "sha256:"
 KEYED_PREFIX: Final = "hmac-sha256:"
 KEYED_DIGEST = re.compile(r"hmac-sha256:([0-9a-f]{16}):([0-9a-f]{32}):([0-9a-f]{64})")

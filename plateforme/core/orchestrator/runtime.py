@@ -34,6 +34,7 @@ from core.models.router import ModelRouter, Role, Seat
 from core.orchestrator.packs import Pack, load_packs
 from core.orchestrator.prompts import PromptSet
 from core.policy.engine import kill_switch_engaged
+from core.verification.links import message_links
 
 if TYPE_CHECKING:
     from core.committee.engine import CommitteeSpec
@@ -338,6 +339,8 @@ class Run:
             isolation=self.isolation,
             web_allowlist=self.config.data_sources.web_allowlist(domain),  # ADR-058
             web_denylist=self.config.data_sources.web_denylist(domain),  # ADR-080
+            # ADR-080, review of PR2: offres reads only an address the request's text holds
+            user_links=frozenset(message_links(self.raw_question)),
         )
 
         async def open_one(plugin: str) -> Toolbox | str:

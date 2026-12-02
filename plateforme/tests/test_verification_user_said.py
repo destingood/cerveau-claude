@@ -216,6 +216,24 @@ def test_a_bridge_digest_is_never_a_user_figure(journal: AuditJournal) -> None:
     assert not forged.number(number("25 000 €"))
 
 
+def test_a_message_s_addresses_are_journaled_by_user_link_digests_only(
+    journal: AuditJournal,
+) -> None:
+    """ADR-080, review of PR2: offres reads only an address the user wrote; the journal keeps
+    each in normal form, as a keyed ``user-link`` digest, never in clear (R6)."""
+    message = "Lis https://Emplois.Fictive.example/offres/42 et https://autre.fictive.example/7."
+    written = us.record_prompt(journal, KEY, SESSION, "p", message)
+    first, second = written["liens"]
+    assert KEY.matches("user-link", "https://emplois.fictive.example/offres/42", first)
+    assert KEY.matches("user-link", "https://autre.fictive.example/7", second)
+    assert not KEY.matches("user-figure", "https://autre.fictive.example/7", second)
+    assert written["comptes"] == {"nombres": 0, "dates": 0, "empreintes": 0}  # figures only
+    text = without_random(journal_text(journal)).casefold()
+    for clear in ("fictive", "offres", "https", "emplois"):
+        assert clear not in text
+    assert us.record_prompt(journal, KEY, SESSION, "p2", MESSAGE)["liens"] == []
+
+
 def test_malformed_entries_add_nothing(journal: AuditJournal) -> None:
     prefix = f"{us.MESSAGE_PREFIX}{SESSION}:x"
     good = us.record_prompt(journal, KEY, SESSION, "p", "25 000 €")["nombres"][0]["empreintes"]

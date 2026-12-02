@@ -1166,6 +1166,19 @@ def test_the_routed_domain_s_denied_sites_reach_the_plugins_scope(
     assert scope.web_denylist == frozenset({"example.com"})
 
 
+def test_the_addresses_of_the_request_are_the_only_links_offres_may_read(
+    tmp_path: Path, config_dir: Path
+) -> None:
+    """ADR-080, review of PR2: the scope carries the request's own addresses, in normal form;
+    any other address is refused by the adapter in offres' lien mode."""
+    reading = {"decision": "ok", "classe_action": "LECTURE", "raison": "lecture du dépôt"}
+    rig, seen = _code_rig(tmp_path, _config(config_dir), reading)
+    rig.brain.planner = [final()]
+    rig.ask("Que dit HTTPS://Depot.Fictive.example/notes ? Rien d'autre.")
+    [scope] = seen
+    assert scope.user_links == frozenset({"https://depot.fictive.example/notes"})
+
+
 def test_a_code_agent_task_routed_outside_code_is_refused(rig: Rig) -> None:
     """The routing, not the input guard, picks the pack: the policy refuses it there (ADR-051)."""
     rig.brain.verdict = dict(AGENT_TASK)

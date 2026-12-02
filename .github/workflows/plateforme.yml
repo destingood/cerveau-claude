@@ -73,6 +73,7 @@ jobs:
           --cov=plugins.cyber_attack.models --cov=plugins.cyber_attack.search
           --cov=plugins.cyber_attack.server --cov=core.audit.keyed --cov=interfaces.cli.audit_key
           --cov=core.verification.user_said --cov=core.verification.turn_text
+          --cov=core.verification.links --cov=core.verification.user_links
           --cov-branch --cov-fail-under=100
           --cov-report=term-missing:skip-covered
       - run: uv run cerveau config check

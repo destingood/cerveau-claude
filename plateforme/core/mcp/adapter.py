@@ -73,6 +73,7 @@ from core.net.denylist import (
 )
 from core.policy.engine import PolicyDecision, decide, kill_switch_engaged
 from core.registry.manifest import PluginManifest, ToolSpec, validate_plugin
+from core.verification.links import NOT_GIVEN_REFUSAL, link_call, link_given
 
 TOOL_TIMEOUT_S = DEFAULT_TOOL_TIMEOUT_S  # a server's start, and a call by default (ADR-052)
 START_TIMEOUT_S = TOOL_TIMEOUT_S  # G-4: a server that does not start within it is cut
@@ -143,6 +144,11 @@ class RequestScope:
     web_allowlist: frozenset[str] | None = None
     # The domain's denied sites (ADR-080), normalised; ``None``: no site is denied by name.
     web_denylist: frozenset[str] | None = None
+    # The addresses the user gave for this request, in normal form (``core.verification.links``):
+    # the only ones ``offres`` may read in ``lien`` mode. ``None``: no proof, every link refused
+    # (ADR-080, review of PR2). The orchestrator reads them in the request's text, the bridge in
+    # the user's journaled messages.
+    user_links: frozenset[str] | None = None
     # How argument values are digested (B362): plain SHA-256 by default (the orchestrator, D2);
     # the MCP bridge passes its keyed digester, and its entries then carry the key ID.
     digester: Digester = PLAIN_SHA256
@@ -516,6 +522,11 @@ class McpPlugin:
         ):  # ADR-080: refused before the call, never sent; LinkedIn and Indeed in every domain
             self._journal(spec, shown, status="site_exclu", error=DENIED_REFUSAL)
             raise ToolException(f"{spec.name} : {DENIED_REFUSAL}")
+        if link_call(spec.name, arguments) is not None and not link_given(
+            url, self._scope.user_links
+        ):  # ADR-080: an address only the user gave, refused before the call, never sent
+            self._journal(spec, shown, status="lien_non_donne", error=NOT_GIVEN_REFUSAL)
+            raise ToolException(f"{spec.name} : {NOT_GIVEN_REFUSAL}")
         isolated = isolation if spec.action_class == ISOLATED else None
         if isolated is not None and isolated.sent >= MAX_TASKS_PER_REQUEST:
             self._journal(spec, shown, status="budget_depasse", limit="isolated_tasks")

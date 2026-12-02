@@ -1,8 +1,10 @@
 """The ``offres`` and ``cv_offre`` tools of the emploi plugin: offers in, a match score out
 (ADR-080).
 
-- ``offres`` (LECTURE, open world): ``coller`` keeps an offer the user pasted, ``lien`` reads the
-  page at an address the user gave, ``voir`` shows a kept offer, ``lister`` the latest ones. A
+- ``offres`` (ECRITURE_INTERNE to keep an offer, LECTURE to show one; open world): ``coller``
+  keeps an offer the user pasted, ``lien`` reads the page at an address the user wrote in his own
+  message (the MCP adapter refuses any other before the call: ``core.verification.links``),
+  ``voir`` shows a kept offer, ``lister`` the latest ones. A
   link is refused before any DNS query or request when its site is denied: LinkedIn and Indeed
   always (decision of the user), and the sites of ``data_sources.yaml#web_denylists.emploi``,
   whose terms forbid automated access; every redirection and ``robots.txt`` hop is checked
