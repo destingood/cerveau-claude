@@ -105,8 +105,7 @@ B371). Décisions de l'utilisateur du 02/12/2026 : courriel « court + CV + lett
   ouverts : la durée de conservation des PDF de `sorties/` et le chiffrement au repos (B375),
   l'envoi réel (PR5, B372), « sans réponse » proposé dès la seconde relance notée (un délai
   propre serait une décision de l'utilisateur, B378), la purge lancée par des outils annotés en
-  lecture et l'horloge avancée par erreur (B379), les liens dans la lettre PDF (B380), une purge
-  bloquée par un fichier que le système refuse d'effacer (B381).
+  lecture et l'horloge avancée par erreur (B379), les liens dans la lettre PDF (B380).
 
 ## Risques et limites
 - Le corps d'un courriel est une phrase que l'utilisateur relit ; son sens n'est pas contrôlé.
@@ -118,5 +117,9 @@ B371). Décisions de l'utilisateur du 02/12/2026 : courriel « court + CV + lett
   crochets (« [.] », « (dot) », « [at] ») sont lus.
 - Un nom de domaine que le profil tient tel quel (« Node.js ») reste permis dans le corps ; la
   lettre PDF garde les règles de la PR1 (B380).
-- Une purge que le système bloque (un `.eml` ouvert ou en lecture seule sous Windows) n'a pas
-  encore de refus propre (B381).
+- Une purge que le système bloque (un `.eml` ouvert ou en lecture seule sous Windows) refuse
+  l'appel de chaque outil emploi par un message sans chemin qui donne la sortie (retirer la
+  protection du fichier, le fermer, ou tout effacer) ; la conservation n'est jamais sautée. Une
+  base abîmée ou liée que la purge rencontre renvoie au même effacement. Un effacement arrêté
+  en route est journalisé « incomplet », avec ce qui devait partir et le nombre de chemins
+  effacés (R11) ; une jonction Windows n'est jamais suivie (B381, fait).

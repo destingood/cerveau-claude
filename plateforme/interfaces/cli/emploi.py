@@ -23,7 +23,7 @@ from core.emploi.importer import CvImportError, from_cv_json, to_yaml
 from core.emploi.profile import ProfileError, load_profile, profile_location
 from core.orchestrator.packs import PACKS_DIR
 from interfaces.cli.common import EXIT_ERROR, fail, project_root
-from plugins.emploi.retention import erase
+from plugins.emploi.retention import IncompleteErase, erase
 from plugins.emploi.storage import StorageError
 
 TEMPLATE = PACKS_DIR / "emploi" / "exemples" / "profil.modele.yaml"
@@ -103,6 +103,15 @@ def import_cv(
     _summary(path)
 
 
+def _journal_erase(root: Path, counts: dict[str, object]) -> None:
+    AuditJournal(default_journal_path(root)).append(
+        actor="owner",
+        event="DECISION",
+        request_id=f"emploi-effacer-{uuid.uuid4().hex[:12]}",
+        payload={"effacement": "emploi", **counts},  # counts only (R6)
+    )
+
+
 @emploi_app.command("effacer")
 def erase_all(
     confirmer: Annotated[
@@ -121,14 +130,20 @@ def erase_all(
         done = erase(root)
     except StorageError as exc:
         fail(str(exc), EXIT_ERROR)
+    except IncompleteErase as stopped:  # something went: the journal says so (R11)
+        _journal_erase(
+            root,
+            {
+                "incomplet": True,
+                "erreur": stopped.error,
+                "chemins_effaces": stopped.removed,
+                **stopped.planned.model_dump(),
+            },
+        )
+        fail(f"Effacement incomplet ({stopped.error}) : relance la commande.", EXIT_ERROR)
     except OSError as exc:
         fail(f"Effacement incomplet ({type(exc).__name__}) : relance la commande.", EXIT_ERROR)
-    AuditJournal(default_journal_path(root)).append(
-        actor="owner",
-        event="DECISION",
-        request_id=f"emploi-effacer-{uuid.uuid4().hex[:12]}",
-        payload={"effacement": "emploi", **done.model_dump()},  # counts only (R6)
-    )
+    _journal_erase(root, done.model_dump())
     typer.echo(
         f"Effacé : {done.offres} offre(s), {done.candidatures} candidature(s), "
         f"{done.courriels} courriel(s) .eml. Le profil et les PDF de sorties/ restent."

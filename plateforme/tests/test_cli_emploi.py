@@ -19,6 +19,7 @@ from core.emploi.importer import UNKNOWN, CvImportError, from_cv_json, to_yaml
 from core.emploi.profile import OUTPUT_DIR, PROFILE_PATH, parse_profile
 from interfaces.cli import emploi as cli_emploi
 from interfaces.cli.main import app
+from plugins.emploi import retention
 from plugins.emploi.applications import APPLICATIONS_DIR, APPLICATIONS_FILE, ApplicationStore
 from plugins.emploi.offers import OFFERS_FILE, OfferStore
 from plugins.emploi.retention import Purged
@@ -268,3 +269,32 @@ def test_an_erase_stopped_by_the_system_says_so(
     assert f"Effacement incomplet ({error.__name__}) : relance la commande." in result.output
     assert str(home) not in result.output
     assert _erasures(home) == []
+
+
+def test_an_erase_stopped_half_way_is_journaled(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Something already went when the system stopped the erase: the journal says the erase was
+    incomplete, with what was to go and how many paths went, never a path (R11, review of PR3)."""
+    folder, _ = _stored(home)
+
+    def stuck(path: Any, *args: Any, **kwargs: Any) -> None:
+        raise PermissionError("refus simulé", str(path))
+
+    monkeypatch.setattr(retention.shutil, "rmtree", stuck)
+    result = runner.invoke(app, ["emploi", "effacer", "--confirmer"])
+    assert result.exit_code == 1
+    assert "Effacement incomplet (PermissionError) : relance la commande." in result.output
+    assert str(home) not in result.output
+    assert not (home / OFFERS_FILE).exists() and (folder / "candidature.eml").is_file()
+    assert _erasures(home) == [
+        {
+            "effacement": "emploi",
+            "incomplet": True,
+            "erreur": "PermissionError",
+            "chemins_effaces": 2,
+            "offres": 2,
+            "candidatures": 1,
+            "courriels": 1,
+        }
+    ]

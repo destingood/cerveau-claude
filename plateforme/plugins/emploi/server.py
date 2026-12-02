@@ -88,7 +88,7 @@ from plugins.emploi.offer_tools import (
     offers,
 )
 from plugins.emploi.offers import OfferStore
-from plugins.emploi.retention import purge
+from plugins.emploi.retention import purge, purge_refusal
 from plugins.emploi.storage import StorageError
 
 DOMAIN = "emploi"
@@ -230,8 +230,8 @@ def kept(home: Path, config: Config, now: datetime) -> None:
     older than ``conservation.mois`` months goes, counted in the journal."""
     try:
         purge(home, config.emploi.conservation.mois, paris_today(now))
-    except StorageError as exc:
-        raise ToolError(str(exc)) from None
+    except (StorageError, OSError) as exc:  # fails closed, with the way out (review of PR3)
+        raise ToolError(purge_refusal(exc)) from None
 
 
 def build_server(

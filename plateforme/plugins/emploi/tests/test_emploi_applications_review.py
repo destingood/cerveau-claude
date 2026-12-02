@@ -4,14 +4,21 @@ file is written. Offers and profile are fictional; no test opens a socket."""
 
 from __future__ import annotations
 
+import sys
 from datetime import UTC, datetime
 from email import message_from_bytes
 from email.policy import default
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 from core.emploi.offer import parse_offer
-from plugins.emploi.applications import APPLICATIONS_DIR
+from plugins.emploi import retention
+from plugins.emploi.applications import APPLICATIONS_DIR, APPLICATIONS_FILE, UNREADABLE
 from plugins.emploi.offers import OfferStore
+from plugins.emploi.retention import REMEDY, IncompleteErase, Purged, erase, purge_refusal
+from plugins.emploi.storage import LINK_REFUSED, StorageError
 from plugins.emploi.tests.test_emploi_applications import (
     BODY,
     REMINDER,
@@ -23,7 +30,7 @@ from plugins.emploi.tests.test_emploi_applications import (
     sent,
     status,
 )
-from plugins.emploi.tests.test_emploi_offers import data, home, tool
+from plugins.emploi.tests.test_emploi_offers import data, home, paste, tool
 from plugins.emploi.tests.test_emploi_server import error_text
 from tests.emploi_offers import OFFER
 
@@ -166,3 +173,116 @@ def test_the_description_gives_the_configured_delays_as_defaults() -> None:
     emploi = load_config(ROOT / "config").emploi
     assert (emploi.relances.premiere_jours, emploi.relances.seconde_jours) == (7, 14)
     assert emploi.conservation.mois == 12
+
+
+# --- a purge the system stops (finding 3) and an erase stopped half-way (finding 9) -------------
+
+
+def _expired(home: Path) -> str:
+    """An application with its .eml, last touched on 2025-11-20: purged from 2026-11-21 on."""
+    old = at("2025-11-20")
+    offer = paste(home)
+    key = data(apply(home, {"mode": "creer", "offre_id": offer}, clock=old))["candidature"]["id"]
+    data(eml(home, key, clock=old))
+    return str(key)
+
+
+@pytest.mark.parametrize("error", [PermissionError, IsADirectoryError])
+def test_a_purge_the_system_stops_is_a_refusal_with_the_way_out(
+    home: Path, monkeypatch: pytest.MonkeyPatch, error: type[OSError]
+) -> None:
+    """An .eml made read-only or held open (Windows): every tool refuses with a message naming
+    no path and giving the way out, instead of an opaque error; the retention is never skipped,
+    and once the file can go the purge runs."""
+    key = _expired(home)
+    folder = home / APPLICATIONS_DIR / key
+
+    def stuck(path: Any, *args: Any, **kwargs: Any) -> None:
+        raise error("refus simulé", str(path))
+
+    monkeypatch.setattr(retention.shutil, "rmtree", stuck)
+    later = at("2026-11-21")
+    for name, arguments in (("profil", {}), ("offres", {"mode": "lister"})):
+        text = error_text(tool(home, name, arguments, clock=later))
+        assert ": conservation impossible : le système a refusé" in text, text
+        assert f"({error.__name__})" in text and REMEDY in text
+        assert str(home) not in text and key not in text
+    text = error_text(apply(home, {"mode": "lister"}, clock=later))
+    assert ": conservation impossible : le système a refusé" in text
+    assert folder.is_dir()  # nothing went: the call stopped before anything else
+    monkeypatch.undo()
+    assert not tool(home, "profil", {}, clock=later).is_error
+    assert not folder.exists()
+
+
+def test_a_spoiled_database_met_by_the_purge_points_to_the_erase(home: Path) -> None:
+    path = home / APPLICATIONS_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"pas une base SQLite, " * 50)
+    text = error_text(tool(home, "profil", {}))
+    assert text.endswith(f": {UNREADABLE} ; {REMEDY}")
+    assert purge_refusal(StorageError(LINK_REFUSED)) == LINK_REFUSED  # the erase refuses it too
+
+
+def test_an_erase_stopped_half_way_says_what_was_to_go(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    key = created(home)
+    data(eml(home, key))
+
+    def stuck(path: Any, *args: Any, **kwargs: Any) -> None:
+        raise PermissionError("refus simulé", str(path))
+
+    monkeypatch.setattr(retention.shutil, "rmtree", stuck)
+    with pytest.raises(IncompleteErase) as stopped:
+        erase(home)
+    assert stopped.value.planned == Purged(offres=1, candidatures=1, courriels=1)
+    assert stopped.value.removed == 2  # both databases went, the e-mails' folder did not
+    assert stopped.value.error == "PermissionError"
+    assert str(home) not in str(stopped.value)
+    assert (home / APPLICATIONS_DIR / key).is_dir()
+
+
+def test_an_erase_stopped_before_anything_went_is_the_system_error(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    created(home)
+
+    def stuck(path: Path, *args: Any, **kwargs: Any) -> None:
+        raise PermissionError("refus simulé")
+
+    monkeypatch.setattr(Path, "unlink", stuck)
+    with pytest.raises(PermissionError):
+        erase(home)
+    assert (home / APPLICATIONS_FILE).is_file()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symbolic links need a privilege on Windows")
+def test_the_erase_never_follows_a_junction(
+    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Windows junction is no symbolic link to ``is_symlink``: played here by a link that only
+    ``is_junction`` reports. The erase removes it, never what it leads to, and counts nothing
+    behind it."""
+    elsewhere = tmp_path / "ailleurs"
+    (elsewhere / "cand-x").mkdir(parents=True)
+    (elsewhere / "cand-x" / "candidature.eml").write_bytes(b"garde-moi")
+    junction = home / APPLICATIONS_DIR
+    junction.parent.mkdir(parents=True, exist_ok=True)
+    junction.symlink_to(elsewhere, target_is_directory=True)
+    monkeypatch.setattr(Path, "is_symlink", lambda self: False)
+    monkeypatch.setattr(Path, "is_junction", lambda self: self == junction, raising=False)
+    assert erase(home) == Purged(offres=0, candidatures=0, courriels=0)
+    monkeypatch.undo()
+    assert not junction.is_symlink() and not junction.exists()
+    assert (elsewhere / "cand-x" / "candidature.eml").read_bytes() == b"garde-moi"
+
+
+def test_the_erase_counts_no_e_mail_behind_a_junction(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    key = created(home)
+    data(eml(home, key))
+    inner = home / APPLICATIONS_DIR / key
+    monkeypatch.setattr(retention, "is_link", lambda path: path == inner)
+    assert erase(home) == Purged(offres=1, candidatures=1, courriels=0)
