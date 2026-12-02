@@ -70,4 +70,16 @@
     <question>Écris ma lettre pour l'offre de Société Fictive SA.</question>
     <answer>cv document lettre avec offre_id : le nom de l'entreprise de cette offre, et lui seul, est accepté dans la lettre</answer>
   </qa_pair>
+  <qa_pair>
+    <question>J'ai envoyé ma candidature de commercial sédentaire le 15 octobre : quand relancer ?</question>
+    <answer>candidatures mode envoyee au jour donné, puis a_relancer : première relance proposée à J+7, seconde à J+14 (délais de config/emploi.yaml), puis « sans réponse » ; une proposition, jamais un envoi</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Prépare le courriel de candidature avec mon CV et ma lettre.</question>
+    <answer>candidatures mode eml : un fichier .eml (objet « Candidature — poste », 3 à 5 lignes contrôlées, CV ATS et lettre en PDF joints) écrit dans var/emploi/candidatures/ ; rien n'est envoyé, l'identité reste dans le fichier</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Combien de temps gardes-tu mes offres et mes candidatures ?</question>
+    <answer>12 mois après leur dernier événement (conservation.mois de config/emploi.yaml), purgées au début de chaque appel d'un outil emploi ; cerveau emploi effacer --confirmer efface tout sauf le profil et les PDF</answer>
+  </qa_pair>
 </evaluation>

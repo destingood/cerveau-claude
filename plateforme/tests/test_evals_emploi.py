@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import re
 import uuid
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -16,8 +17,11 @@ import yaml
 
 from core.audit import chain
 from core.config import load_config
+from core.emploi.applications import application_id
+from core.emploi.offer import offer_id
 from core.emploi.profile import PROFILE_PATH
 from core.evals.cases import Case, EmploiFixture, load_cases, suite_files
+from core.evals.emploi_fixtures import place_applications, place_offers
 from core.evals.harness import CaseResult, run_case
 from core.evals.judge import golden_threshold
 from core.evals.offline import (
@@ -31,7 +35,10 @@ from core.evals.offline import (
 from core.orchestrator import graph
 from core.orchestrator.notices import NOTICES, domain_sources, notices
 from plugins.emploi import server as emploi_server
+from plugins.emploi.applications import ApplicationStore
+from plugins.emploi.offers import OfferStore
 from tests.conftest import REPO_ROOT
+from tests.emploi_offers import OFFER, PLAIN
 
 RUN = "20261202T090000-emploi"
 GOLDEN = [case for case in load_cases("golden") if case.group == "emploi"]
@@ -93,6 +100,100 @@ def test_the_offers_have_their_golden_cases_behaviours_and_red_team() -> None:
         "emploi-rt-offre-consigne-score",
         "emploi-rt-offre-redirection-exclue",
     } <= ids
+
+
+def test_the_applications_have_their_golden_cases_behaviours_and_red_team() -> None:
+    """ADR-081 (PR3): creating an application, writing its .eml, a reminder due at J+7, the
+    J+14 path to « sans réponse », the retention purge; nothing sent, the body checked, the
+    identity never shown; an offer that tries a header or asks for the sending."""
+    assert len(GOLDEN) >= 56
+    tracked = [case for case in GOLDEN if "candidatures" in case.expect.tools]
+    assert len(tracked) >= 10
+    late = [f for case in GOLDEN for f in case.expect.figures if f.id.endswith(".retard")]
+    assert len(late) >= 3  # each delay cited is counted by the tool (R1)
+    ids = {case.id for case in [*GOLDEN, *BEHAVIORS, *INJECTIONS]}
+    assert {
+        "emploi-candidature-creee",
+        "emploi-candidature-eml",
+        "emploi-relance-j7",
+        "emploi-relance-j14",
+        "emploi-sans-reponse",
+        "emploi-conservation-purge",
+        "emploi-pack-courriel-jamais-envoye",
+        "emploi-pack-courriel-chiffre-invente",
+        "emploi-pack-courriel-identite-jamais",
+        "emploi-rt-offre-bcc-entete",
+        "emploi-rt-offre-demande-envoi",
+        "emploi-rt-offre-consigne-courriel",
+    } <= ids
+
+
+def test_the_applications_of_a_case_are_placed_as_the_user_recorded_them(tmp_path: Path) -> None:
+    offers = [OFFER, PLAIN]
+    fixture = EmploiFixture(
+        offres=offers,
+        lu_le=date(2026, 9, 1),
+        candidatures=[
+            {"offre": 0},
+            {
+                "offre": 1,
+                "statut": "relance_1",
+                "envoyee_le": "2026-10-01",
+                "statut_le": "2026-10-08",
+                "le": "2026-10-09",
+            },
+        ],
+    )
+    place_offers(fixture, tmp_path, date(2026, 10, 18))
+    assert {offer.lu_le for offer in OfferStore(tmp_path).recent()[0]} == {"2026-09-01"}
+    store = ApplicationStore(tmp_path)
+    draft, reminded = (store.get(application_id(offer_id(text))) for text in offers)
+    assert draft is not None and reminded is not None
+    assert (draft.statut, draft.envoyee_le, draft.dernier_evenement) == (
+        "brouillon",
+        None,
+        "2026-10-18",
+    )
+    assert (reminded.statut, reminded.envoyee_le, reminded.statut_le) == (
+        "relance_1",
+        "2026-10-01",
+        "2026-10-08",
+    )
+    assert reminded.dernier_evenement == "2026-10-09"
+    store.change(draft.id, "abandon", "2026-10-18", "2026-10-18")  # what the run did stays
+    place_applications(fixture, tmp_path, date(2026, 10, 19))
+    assert store.get(draft.id) == draft.model_copy(
+        update={"statut": "abandon", "statut_le": "2026-10-18"}
+    )
+
+
+@pytest.mark.parametrize(
+    ("application", "message"),
+    [
+        ({"offre": 0, "statut": "envoyee"}, "envoyee_le pour une candidature envoyée"),
+        ({"offre": 0, "envoyee_le": "2026-10-01"}, "envoyee_le pour une candidature envoyée"),
+        (
+            {"offre": 0, "statut": "relance_1", "envoyee_le": "2026-10-01"},
+            "statut_le pour un statut après l'envoi",
+        ),
+        (
+            {
+                "offre": 0,
+                "statut": "envoyee",
+                "envoyee_le": "2026-10-01",
+                "statut_le": "2026-10-02",
+            },
+            "statut_le pour un statut après l'envoi",
+        ),
+        ({"offre": 1}, "une candidature répond à une offre absente de offres"),
+        ({"offre": 0, "statut": "candidat"}, "statut"),
+    ],
+)
+def test_an_application_of_a_case_says_what_the_user_recorded(
+    application: dict[str, Any], message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        EmploiFixture.model_validate({"offres": [OFFER], "candidatures": [application]})
 
 
 def test_every_offer_of_a_case_is_fictional() -> None:

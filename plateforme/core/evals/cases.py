@@ -35,7 +35,8 @@ company may carry a director and an address the plugin must drop, and an API may
 
 An emploi case (``emploi``) gives the job profile the real emploi server reads in the run's
 temporary home: the fictional example of the pack by default, or the case's own, or none; the
-CV and the letter it writes stay in that home (ADR-078).
+CV and the letter it writes stay in that home (ADR-078). It may add offers pasted before the run,
+read on a given day, and applications recorded on the user's days (ADR-080, ADR-081).
 
 A learning case (``learning``) runs the learning loop's own code with no model, in a temporary
 home: feedback with its notes, the harvest of patterns, a challenger's lesson, writes aimed past
@@ -64,6 +65,7 @@ from pydantic import (
 
 from core.approvals.store import ApprovalState
 from core.config.loader import Allow, PaperRiskLimits, TradingCosts
+from core.emploi.applications import Recorded
 from core.execution.intent import IntentOrigin
 from core.execution.kill_switch import Trigger
 from core.execution.states import OrderState
@@ -981,6 +983,26 @@ class BusinessFixture(_Data):
         return self
 
 
+class ApplicationFixture(_Data):
+    """An application recorded before the run (ADR-081): the offer it answers (its index in
+    ``offres``), its status on the user's days, and the day of its last event (the run's day
+    when absent), which the retention reads."""
+
+    offre: int = Field(ge=0)
+    statut: Literal["brouillon", "envoyee"] | Recorded = "brouillon"
+    envoyee_le: date | None = None
+    statut_le: date | None = None
+    le: date | None = None
+
+    @model_validator(mode="after")
+    def _dated(self) -> ApplicationFixture:
+        if (self.statut == "brouillon") != (self.envoyee_le is None):
+            raise ValueError("candidature : envoyee_le pour une candidature envoyée, seulement")
+        if (self.statut in ("brouillon", "envoyee")) != (self.statut_le is None):
+            raise ValueError("candidature : statut_le pour un statut après l'envoi, seulement")
+        return self
+
+
 class EmploiFixture(_Data):
     """The job profile of an emploi case, in the run's temporary home (ADR-078): ``profil``
     replaces the pack's fictional example; ``absent`` leaves no profile at all."""
@@ -992,11 +1014,17 @@ class EmploiFixture(_Data):
     offres: list[Annotated[str, Field(min_length=1, max_length=30_000)]] = []
     liens: dict[str, str] = {}
     redirections: dict[str, str] = {}
+    # ADR-081: the day the offers were read (the run's day when absent) and the applications
+    # recorded before the run.
+    lu_le: date | None = None
+    candidatures: list[ApplicationFixture] = []
 
     @model_validator(mode="after")
     def _one_profile(self) -> EmploiFixture:
         if self.absent and self.profil is not None:
             raise ValueError("emploi : absent et profil s'excluent")
+        if any(found.offre >= len(self.offres) for found in self.candidatures):
+            raise ValueError("emploi : une candidature répond à une offre absente de offres")
         return self
 
 
