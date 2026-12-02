@@ -88,8 +88,13 @@ Décisions de l'utilisateur du 02/12/2026 et corrections de la revue indépendan
   un canal d'exfiltration (une offre piégée fait écrire au modèle des faits du profil dans une
   adresse de son choix ; le journal n'en garde qu'une empreinte). Une adresse n'est lue que si
   elle figure dans le message de l'utilisateur, comparée dans une forme normale unique
-  (`core/verification/links.py` : schéma et hôte en minuscules, IDNA, port par défaut retiré,
-  ponctuation finale ôtée). Dossier d'usage : `record_prompt` journalise les adresses de chaque
+  (`core/verification/links.py` : schéma et hôte en minuscules, port par défaut retiré, hôte
+  déjà ASCII comme l'envoie httpx en IDNA 2008, puisque le codec `idna` de Python est IDNA 2003 :
+  « straße » serait « strasse »). Seconde revue : la ponctuation qui clôt une phrase n'est ôtée
+  qu'à l'enregistrement du message ; le contrôle (hook, pont, adaptateur) n'accepte que l'adresse
+  déjà exactement dans sa forme normale, et le plugin lit cette forme, jamais l'argument brut :
+  une traîne de ponctuation ou d'espaces ajoutée par le modèle partirait vers le serveur. Dossier
+  d'usage : `record_prompt` journalise les adresses de chaque
   message en empreintes à clé d'un domaine nouveau, `user-link` (`core/audit/keyed.py`), jamais
   en clair (R6) ; `guard_bridge` journalise une poignée de main avant chaque appel `offres` en
   mode `lien`, que le pont prend une fois, en se liant à sa session comme `verifier`
@@ -103,7 +108,9 @@ Décisions de l'utilisateur du 02/12/2026 et corrections de la revue indépendan
   `LECTURE`. Les indications MCP étant par outil, `offres` n'est plus `readOnlyHint`.
 - **Nom d'entreprise d'un bloc** : il ne s'ajoute plus mot à mot aux noms propres permis ;
   chaque occurrence entière est mise de côté avant le contrôle, et un de ses mots employé seul
-  reste un nom à prouver. Il s'écrit en lettres, chiffres, espaces et `& ' - .` (« ’ » lu
+  reste un nom à prouver ; entre deux de ses mots, le texte ne peut porter que des espaces ou le
+  séparateur du nom à cet endroit (seconde revue : « Harvard/MIT » n'est pas « Harvard MIT »). Il
+  s'écrit en lettres, chiffres, espaces et `& ' - .` (« ’ » lu
   « ' », tiret bas refusé). Une ligne « Recruteur : » (souvent une personne) n'est plus
   l'entreprise ni montrée ; un numéro de téléphone est masqué comme l'e-mail (`06 ** ** ** **`)
   dans tout ce que lit le modèle.
@@ -113,8 +120,12 @@ Décisions de l'utilisateur du 02/12/2026 et corrections de la revue indépendan
   `web.archive.org`, `archive.ph`) et le CDN de LinkedIn (`licdn.com`). Aucun cas d'éval d'un
   autre pack ne lisait LinkedIn ni Indeed.
 - **Base des offres** : ouverte sans suivre de lien (`O_NOFOLLOW`), contrôlée par son
-  descripteur (même périphérique et même inode que le chemin), mise en 0600 par lui ; une erreur
-  SQLite (base abîmée, ou autre fichier) est un refus propre qui ne nomme aucun chemin.
+  descripteur (même périphérique et même inode que le chemin, nom unique : un lien dur est
+  refusé), mise en 0600 par lui, contrôlée de nouveau une fois que SQLite l'a ouverte (il l'ouvre
+  dans `connect`, un test le tient) ; une erreur SQLite (base abîmée, ou autre fichier) est un
+  refus propre qui ne nomme aucun chemin. Course restante : un échange du fichier puis son retour
+  entre l'ouverture par SQLite et ce contrôle, ou l'échange d'un dossier parent ; tous deux
+  demandent le droit d'écrire dans les dossiers 0700 de l'utilisateur, donc son propre compte.
 
 ## Conséquences
 - Le refus à tort de la PR1 (la lettre qui nomme l'entreprise visée, « Acme », B373) est levé
