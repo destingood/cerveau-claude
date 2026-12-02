@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from decimal import Decimal
 
 import pytest
@@ -373,4 +374,69 @@ def test_a_figure_the_reader_skips_is_listed(text: str, unread: list[str]) -> No
     ],
 )
 def test_what_the_reader_reads_or_leaves_out_on_purpose_is_not_unread(text: str) -> None:
+    assert unread_figures(text) == []
+
+
+# --- second review of B360 (02/12/2026): two numbers that nothing visible separates ------------
+
+HIDDEN_GAPS = [
+    "[](a)",
+    "![](a)",
+    "[](5)",
+    "<b></b>",
+    "<span></span>",
+    "<span title=3></span>",
+    "<!-- -->",
+    "<!-- 3 -->",
+    "&zwnj;",
+    "&#8203;",
+    "&nbsp;",
+    "<br>",
+    "\\",
+    "\\\\",
+    "\u0301",  # combining acute accent (Mn)
+    "\u0903",  # spacing combining mark (Mc)
+    "\u20dd",  # enclosing circle (Me)
+    "\x01",  # C0 control
+    "\x7f",
+    "^",  # modifier symbols (Sk)
+    "´",
+    "¨",
+    "\ue000",  # private use
+]
+
+
+@pytest.mark.parametrize("gap", HIDDEN_GAPS)
+def test_review2_two_numbers_that_nothing_visible_separates_are_unread(gap: str) -> None:
+    """Second review, finding 1: « 12<b></b>500 € » shows 12500 € but was read as 12 and 500 €."""
+    text = " ".join(f"Ton PEA vaut 12{gap}500 €.".split())
+    assert unread_figures(text) == [f"12{' '.join(gap.split())}500"]
+
+
+def test_review2_a_link_split_across_digits_is_unread() -> None:
+    assert unread_figures("Ton PEA vaut 12[5](a)00 €.") == ["12[5", "5](a)00"]
+
+
+def test_review2_no_hidden_character_lets_two_numbers_pass_for_one() -> None:
+    """The review's scan (``scan_split.py``): every combining mark, control, format, modifier
+    symbol or private character between two digit groups."""
+    hidden = {"Mn", "Mc", "Me", "Cc", "Cf", "Sk"}
+    private = [0xE000, 0xF8FF, 0xF0000, 0x10FFFD]  # 137 468 private characters: one per edge
+    for code in [*range(0x110000), *private]:
+        ch = chr(code)
+        if (unicodedata.category(ch) not in hidden and code not in private) or ch.isspace():
+            continue
+        text = f"Ton PEA vaut 12{ch}500 €."
+        assert unread_figures(text) or values(text) == [D("12500")], f"U+{code:04X}"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ton PEA vaut 12 500 €, à 1,5 % sur 10-15 ans, voir [1][2].",
+        "**1**0 000 € ; [la page](https://x.y/2024) ; <b>12</b> 500 ; 12 h 30",
+        "Le 02/12/2026, 2026-12-02.",
+    ],
+)
+def test_review2_numbers_kept_apart_by_something_visible_stay_read(text: str) -> None:
     assert unread_figures(text) == []

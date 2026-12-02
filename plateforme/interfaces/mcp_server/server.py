@@ -405,7 +405,8 @@ class Bridge:
         Le texte vérifié est le brouillon normalisé (NFC, blancs réduits à une espace), celui que
         le hook Stop compare : « 12\\n500 € » se lit 12 500 €, comme il s'affiche. Un chiffre que le
         lecteur ne lit pas (« Loyer:850€ », « 2500/mois », « EUR25000 », « ③ », un « € » seul) est
-        « illisible » et fait échouer la vérification.
+        « illisible » et fait échouer la vérification ; deux groupes de chiffres que rien de visible
+        ne sépare (« 12<b></b>500 », « 12[](a)500 », un accent combinant) aussi.
 
         La session et le message en cours viennent de la poignée de main que le hook
         ``guard_bridge`` journalise avant l'appel (ADR-076) : la dernière entrée scellée de ce
