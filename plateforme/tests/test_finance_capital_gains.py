@@ -420,6 +420,11 @@ def test_cli_writes_the_export_under_var_finance_exports_and_nowhere_else(home: 
         "file": "plus-values-2025.csv",
         "sha256": hashlib.sha256(data).hexdigest(),
     }
+    # The entry's clock is not searched: its milliseconds (".366+01:00") hold 366 one time in a
+    # thousand, which failed the CI once; an amount never reaches the "ts" field.
+    entry = json.loads(raw)
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T[\d:.]+[+-]\d{2}:\d{2}", entry.pop("ts"))
+    raw = json.dumps(entry, ensure_ascii=False)
     for amount in ("366", "513", "1357", "1945"):  # the journal never receives an amount
         # A whole number only: a random request id or hash may hold these digits by chance.
         number = re.compile(rf"(?<![0-9A-Za-z]){amount}(?![0-9A-Za-z])")
