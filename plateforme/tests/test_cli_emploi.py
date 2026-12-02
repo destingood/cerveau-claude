@@ -1,5 +1,6 @@
 """`cerveau emploi profil init|check|importer` and the cv.json importer (ADR-078): run by the user,
-never an overwrite, and nothing printed quotes a value of the profile."""
+never an overwrite, and nothing printed quotes a value of the profile. `cerveau emploi effacer`
+(ADR-081): nothing without --confirmer, never the profile, counts only in the journal."""
 
 from __future__ import annotations
 
@@ -13,9 +14,15 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
+from core.audit.chain import AuditJournal
 from core.emploi.importer import UNKNOWN, CvImportError, from_cv_json, to_yaml
-from core.emploi.profile import PROFILE_PATH, parse_profile
+from core.emploi.profile import OUTPUT_DIR, PROFILE_PATH, parse_profile
+from interfaces.cli import emploi as cli_emploi
 from interfaces.cli.main import app
+from plugins.emploi.applications import APPLICATIONS_DIR, APPLICATIONS_FILE, ApplicationStore
+from plugins.emploi.offers import OFFERS_FILE, OfferStore
+from plugins.emploi.retention import Purged
+from tests.emploi_offers import OFFER, PLAIN
 from tests.emploi_support import EXAMPLE, TEMPLATE
 
 runner = CliRunner()
@@ -173,3 +180,91 @@ def test_importer_says_what_is_wrong_with_the_file(home: Path, tmp_path: Path) -
     assert result.exit_code == 1  # written, then checked: the markers are to fill
     assert "- identite.nom : à remplir (A_DEFINIR)" in result.output
     assert not (home / PROFILE_PATH).is_symlink()
+
+
+# --- effacer (ADR-081) -------------------------------------------------------------------------
+
+
+def _stored(home: Path) -> tuple[Path, Path]:
+    """Two offers, one application with its e-mail, a profile and a PDF: what erase meets."""
+    offers = OfferStore(home)
+    applied = offers.add(OFFER, "coller", None, "2026-11-20")
+    offers.add(PLAIN, "coller", None, "2026-11-21")
+    found = ApplicationStore(home).create(applied.id, "2026-11-22")
+    folder = home / APPLICATIONS_DIR / found.id
+    folder.mkdir(parents=True)
+    (folder / "candidature.eml").write_bytes(b"X-Unsent: 1\r\n\r\n")
+    (home / PROFILE_PATH).write_text(EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+    pdf = home / OUTPUT_DIR / "cv.pdf"
+    pdf.parent.mkdir(parents=True, exist_ok=True)
+    pdf.write_bytes(b"%PDF-1.4 fictif")
+    return folder, pdf
+
+
+def _erasures(home: Path) -> list[dict[str, Any]]:
+    journal = AuditJournal(home / "var" / "audit" / "journal.jsonl")
+    return list(journal.payloads(actor="owner", event="DECISION", request_prefix="emploi-effacer-"))
+
+
+def test_erase_without_the_flag_erases_nothing(home: Path) -> None:
+    folder, _ = _stored(home)
+    result = runner.invoke(app, ["emploi", "effacer"])
+    assert result.exit_code == 1
+    assert "Rien n'est effacé : relance avec --confirmer" in result.output
+    assert (home / OFFERS_FILE).is_file() and (home / APPLICATIONS_FILE).is_file()
+    assert (folder / "candidature.eml").is_file()
+    assert _erasures(home) == []
+
+
+def test_erase_counts_what_goes_and_keeps_the_profile_and_the_pdfs(home: Path) -> None:
+    folder, pdf = _stored(home)
+    (home / OFFERS_FILE).with_name("offres.db-journal").write_bytes(b"")
+    profile = (home / PROFILE_PATH).read_text(encoding="utf-8")
+    result = runner.invoke(app, ["emploi", "effacer", "--confirmer"])
+    assert result.exit_code == 0, result.output
+    assert "Effacé : 2 offre(s), 1 candidature(s), 1 courriel(s) .eml." in result.output
+    assert "Le profil et les PDF de sorties/ restent." in result.output
+    for gone in (OFFERS_FILE, APPLICATIONS_FILE, APPLICATIONS_DIR):
+        assert not (home / gone).exists()
+    assert not (home / OFFERS_FILE).with_name("offres.db-journal").exists()
+    assert not folder.exists()
+    assert (home / PROFILE_PATH).read_text(encoding="utf-8") == profile
+    assert pdf.read_bytes() == b"%PDF-1.4 fictif"
+    assert _erasures(home) == [
+        {"effacement": "emploi", "offres": 2, "candidatures": 1, "courriels": 1}
+    ]
+    again = runner.invoke(app, ["emploi", "effacer", "--confirmer"])
+    assert again.exit_code == 0, again.output
+    assert "Effacé : 0 offre(s), 0 candidature(s), 0 courriel(s) .eml." in again.output
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symbolic links need a privilege on Windows")
+def test_erase_never_follows_a_link_in_place_of_the_folder(home: Path, tmp_path: Path) -> None:
+    elsewhere = tmp_path / "ailleurs"
+    elsewhere.mkdir()
+    (elsewhere / "offres.db").write_bytes(b"garde-moi")
+    (home / "var").mkdir(exist_ok=True)
+    (home / OFFERS_FILE).parent.symlink_to(elsewhere, target_is_directory=True)
+    result = runner.invoke(app, ["emploi", "effacer", "--confirmer"])
+    assert result.exit_code == 1
+    assert "lien" in result.output and str(elsewhere) not in result.output
+    assert (elsewhere / "offres.db").read_bytes() == b"garde-moi"
+    assert _erasures(home) == []
+
+
+@pytest.mark.parametrize("error", [PermissionError, IsADirectoryError])
+def test_an_erase_stopped_by_the_system_says_so(
+    home: Path, monkeypatch: pytest.MonkeyPatch, error: type[OSError]
+) -> None:
+    """A file held open on Windows (PermissionError) or a path turned into a folder: the user
+    is told the erase is incomplete, with no path, and nothing is journaled."""
+
+    def refuse(_home: Path) -> Purged:
+        raise error("refus simulé", str(home))
+
+    monkeypatch.setattr(cli_emploi, "erase", refuse)
+    result = runner.invoke(app, ["emploi", "effacer", "--confirmer"])
+    assert result.exit_code == 1
+    assert f"Effacement incomplet ({error.__name__}) : relance la commande." in result.output
+    assert str(home) not in result.output
+    assert _erasures(home) == []
