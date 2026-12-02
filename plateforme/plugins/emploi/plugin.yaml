@@ -4,10 +4,12 @@
 # de véracité déterministe ; offres (ECRITURE_INTERNE pour coller et lien, LECTURE pour voir et
 # lister ; seul outil ouvert sur le monde) garde une offre collée ou lue à une adresse que
 # l'utilisateur donne, sites exclus refusés avant toute requête ;
-# cv_offre (CALCUL) compare le profil à une offre par règle et rend un score par formule (R1).
-# Aucun envoi : COMMUNICATION_EXTERNE n'existe pas ici (ADR-036 D5).
+# cv_offre (CALCUL) compare le profil à une offre par règle et rend un score par formule (R1) ;
+# candidatures (ECRITURE_INTERNE pour creer, envoyee, statut, eml et relance_eml, LECTURE pour
+# voir, lister et a_relancer) suit les candidatures et écrit leurs courriels en .eml, jamais
+# envoyés (ADR-081). Aucun envoi : COMMUNICATION_EXTERNE n'existe pas ici (ADR-036 D5).
 id: emploi
-version: 0.2.0
+version: 0.3.0
 domain: emploi
 kind: tool
 transport: mcp-stdio
@@ -98,6 +100,31 @@ tools:
       openWorldHint: false
     input_schema: schemas/cv_offre.in.json
     output_schema: schemas/cv_offre.out.json
+  - name: candidatures
+    description: >-
+      Suit les candidatures de l'utilisateur, une par offre gardée par offres, et écrit leurs
+      courriels en .eml sous var/emploi/candidatures/, sans jamais rien envoyer. creer : brouillon
+      pour offre_id ; envoyee : date d'envoi donnée par l'utilisateur ; statut : relance_1,
+      relance_2, entretien, refus, offre, sans_reponse ou abandon, à la date qu'il donne (aucune
+      date inventée, aucune après aujourd'hui) ; eml : « Candidature — <poste> », corps de 3 à 5
+      lignes avec les variables {{identite.*}}, le CV ATS et la lettre de cette offre en pièces
+      jointes (lettre_texte, selection et reformulations comme pour cv), destinataire : l'e-mail
+      de l'offre ou vide ; relance_eml : brouillon de la relance due ; voir, lister ; a_relancer :
+      relances dues par règle (config/emploi.yaml : J+7 puis J+14 après l'envoi, puis sans
+      réponse), avec l'échéance et les jours de retard, jours de Paris. Le corps passe le contrôle
+      de la lettre ; l'expéditeur et la signature sont remplis sur la machine, jamais montrés. Une
+      relance est une proposition : l'utilisateur ouvre le .eml dans sa messagerie et l'envoie
+      lui-même. Offres et candidatures sont effacées 12 mois après leur dernier événement.
+    # creer, envoyee, statut, eml et relance_eml écrivent sous var/emploi/ (ECRITURE_INTERNE) ;
+    # voir, lister et a_relancer lisent seulement, et le serveur les contrôle comme LECTURE.
+    action_class: ECRITURE_INTERNE
+    annotations:
+      readOnlyHint: false
+      idempotentHint: true
+      destructiveHint: false
+      openWorldHint: false
+    input_schema: schemas/candidatures.in.json
+    output_schema: schemas/candidatures.out.json
 tests: tests/
 evals:
   questions: evals/questions.xml

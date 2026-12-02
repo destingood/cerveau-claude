@@ -391,11 +391,14 @@ def test_an_agent_of_another_domain_is_refused_before_import(agents_root: Path) 
     assert "plugins.demo_agent" not in sys.modules
 
 
-def test_the_only_writing_tools_of_the_repository_are_the_emploi_cv_and_offres() -> None:
+def test_the_only_writing_tools_of_the_repository_are_the_emploi_cv_offres_and_candidatures() -> (
+    None
+):
     """ADR-078: ECRITURE_INTERNE is granted to the emploi domain for its cv tool; the user's
     decision of 02/12/2026 (review of PR2, ADR-080) adds offres, which keeps the offers under
-    var/emploi/. Any other writing tool, in any plugin, must come with its own decision and fails
-    this test first."""
+    var/emploi/; ADR-081 (PR3, decided the same day) adds candidatures, which keeps the
+    applications and writes their .eml under var/emploi/, never sending. Any other writing tool,
+    in any plugin, must come with its own decision and fails this test first."""
     report = validate_all(Path(plugins.__file__).parent)
     assert not report.refused, [r.plugin_id for r in report.refused]
     writers = {
@@ -405,7 +408,11 @@ def test_the_only_writing_tools_of_the_repository_are_the_emploi_cv_and_offres()
         for tool in r.manifest.tools
         if tool.action_class == "ECRITURE_INTERNE"
     }
-    assert writers == {("emploi", "emploi", "cv"), ("emploi", "emploi", "offres")}
+    assert writers == {
+        ("emploi", "emploi", "cv"),
+        ("emploi", "emploi", "offres"),
+        ("emploi", "emploi", "candidatures"),
+    }
     actions = {"COMMUNICATION_EXTERNE", "IRREVERSIBLE", "FINANCIERE"}
     emploi = [r.manifest for r in report.accepted if r.manifest and r.manifest.domain == "emploi"]
     assert emploi and not {tool.action_class for m in emploi for tool in m.tools} & actions
