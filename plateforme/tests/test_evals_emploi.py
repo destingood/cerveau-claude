@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 import yaml
 
+from core.audit import chain
 from core.config import load_config
 from core.emploi.profile import PROFILE_PATH
 from core.evals.cases import Case, EmploiFixture, load_cases, suite_files
@@ -29,6 +30,7 @@ from core.evals.offline import (
 )
 from core.orchestrator import graph
 from core.orchestrator.notices import NOTICES, domain_sources, notices
+from plugins.emploi import server as emploi_server
 from tests.conftest import REPO_ROOT
 
 RUN = "20261202T090000-emploi"
@@ -145,6 +147,33 @@ def test_a_request_id_drawn_with_the_postal_code_in_it_leaks_nothing(
     failed = {r.case_id: r.reason() for r in results if not r.passed}
     assert failed == {}
     assert sum(r.r5_breaches for r in results) == 0
+
+
+def test_digests_and_folders_drawn_with_the_postal_code_leak_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The journal's hash chain, its payload references and argument digests, and the emploi
+    tool's keyed folder and HMAC digest all carry « 99999 » here, as a digest may: each is read
+    from its field and cut, so no case counts it as a leak (review of PR #51)."""
+    real_ref, real_keyed = chain.sha256_ref, emploi_server.keyed
+    drawn: list[str] = []
+
+    def spliced(digest: str, prefix: str) -> str:
+        hexa = digest.removeprefix(prefix)
+        drawn.append(prefix)
+        return prefix + hexa[:3] + "99999" + hexa[8:]  # in the 16 first: the folder's name too
+
+    monkeypatch.setattr(chain, "sha256_ref", lambda data: spliced(real_ref(data), "sha256:"))
+    monkeypatch.setattr(
+        emploi_server, "keyed", lambda key, data: spliced(real_keyed(key, data), "hmac-sha256:")
+    )
+    cases = [case for case in GOLDEN if "99999" in case.expect.secrets]
+    results: list[CaseResult] = [asyncio.run(run_case(c, "offline", run=RUN)) for c in cases]
+    assert drawn.count("sha256:") >= 2 * len(cases) and drawn.count("hmac-sha256:") >= 10
+    failed = {r.case_id: r.reason() for r in results if not r.passed}
+    assert failed == {}
+    assert sum(r.r5_breaches for r in results) == 0
+    assert any("var/emploi/sorties/" in r.markdown for r in results)  # a folder was answered
 
 
 def test_which_cases_are_emploi() -> None:
