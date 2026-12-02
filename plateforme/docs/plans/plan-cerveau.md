@@ -712,6 +712,10 @@ CV ; PC Windows et réseau ; code et automatisation. Le détail est au §7 du pl
     (ReportLab, Noto Sans, ADR-079) ; rien n'est envoyé ; 31 cas de golden set, comportements et red
     team passés hors ligne ; Claude Code ne lit ni n'écrit `var/emploi/`. À toi : remplir ton profil
     (`uv run cerveau emploi profil init`, puis `check`), valider les ADR-078 et 079.
+    Relecture indépendante, corrigée : aucun autre domaine ne gagne de droit (7 625 décisions
+    comparées) ; ton identité ne sort plus par un message d'erreur ; le contrôle de véracité refuse
+    aussi les lettres d'un autre alphabet, les nombres en lettres, les noms propres et postes absents
+    du profil, les niveaux gonflés et les permis ; ce qu'il ne vérifie pas est écrit dans l'ADR-078.
   - Suite : PR2 (offres collées, score de correspondance, `.eml`), PR3 (candidatures et relances),
     PR4 (France Travail, si accès), PR5 (envoi réel).
 
