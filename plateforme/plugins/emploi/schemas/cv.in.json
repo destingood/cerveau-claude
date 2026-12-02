@@ -63,7 +63,7 @@
         }
       ],
       "default": null,
-      "description": "Offre visée (inutilisé en PR1)",
+      "description": "Offre visée, donnée par offres",
       "title": "Offre Id"
     }
   },

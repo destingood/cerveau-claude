@@ -716,8 +716,30 @@ CV ; PC Windows et réseau ; code et automatisation. Le détail est au §7 du pl
     comparées) ; ton identité ne sort plus par un message d'erreur ; le contrôle de véracité refuse
     aussi les lettres d'un autre alphabet, les nombres en lettres, les noms propres et postes absents
     du profil, les niveaux gonflés et les permis ; ce qu'il ne vérifie pas est écrit dans l'ADR-078.
-  - Suite : PR2 (offres collées, score de correspondance, `.eml`), PR3 (candidatures et relances),
-    PR4 (France Travail, si accès), PR5 (envoi réel).
+  - ✅ PR2 faite le 02/12 (ADR-080) :
+    - **Outils.** `offres` lit le texte que tu colles, ou une adresse, mais seulement si tu l'as écrite
+      toi-même dans ton message (preuve par empreintes `user-link` scellées). Il garde l'offre sous
+      `var/emploi/offres.db`, en écriture interne, et la traite comme une donnée, jamais comme une
+      consigne. `cv_offre` lit les exigences par règle et calcule le score par formule, avec tes poids
+      « compétences d'abord » (`config/emploi.yaml`).
+    - **Lettre.** Elle peut nommer l'entreprise de l'offre, lue d'un bloc et elle seule (B373 clos).
+    - **Sites refusés.** LinkedIn et Indeed sont refusés dans tous les domaines. Welcome to the
+      Jungle, HelloWork, Glassdoor et Monster sont refusés d'après leurs CGU lues le 02/12, l'Apec
+      par défaut (A_VERIFIER), et les traducteurs et archives pour emploi.
+    - **Données des autres.** Les téléphones et e-mails sont masqués ; le nom d'un recruteur n'est
+      jamais montré.
+    - **Tests.** Golden set à 45 cas fictifs, red team à 19.
+    - **Relecture indépendante, corrigée.** Elle a trouvé qu'une offre piégée pouvait glisser des
+      noms d'écoles ou d'employeurs par le nom de l'entreprise, et qu'un lien inventé par le modèle
+      pouvait faire sortir ton profil. Les deux sont fermés, avec un test qui échoue sans le
+      correctif. Menace T55 ajoutée. Seconde relecture corrigée aussi :
+      - le lien d'une offre n'est contrôlé et lu que dans sa forme exacte, sans rien en fin
+        d'adresse, et avec un nom de site en ASCII, comme le lit la bibliothèque réseau ;
+      - le nom d'entreprise ne passe plus une autre ponctuation que la sienne ;
+      - la base des offres refuse un lien dur.
+    - **À toi :** valider l'ADR-080.
+  - Suite : PR3 (`.eml`, candidatures, relances, conservation des offres), PR4 (France Travail, si
+    accès), PR5 (envoi réel).
 
 ### Bloc D — Durer (plan v2, étape 15)
 

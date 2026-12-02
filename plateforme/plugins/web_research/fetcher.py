@@ -26,6 +26,7 @@ from trafilatura import bare_extraction
 
 from core.net.allowlist import OFF_LIST_REFUSAL, url_allowed
 from core.net.body import read_body
+from core.net.denylist import DENIED_REFUSAL, url_refused
 from core.net.guard import (
     FetchError,
     Resolver,
@@ -114,6 +115,9 @@ class WebReader:
     robots_ttl: timedelta = ROBOTS_TTL
     # The routed domain's closed list of hosts (ADR-058); ``None``: any public host.
     allowlist: frozenset[str] | None = None
+    # Sites never read, checked on every hop before any DNS query (ADR-080), with LinkedIn and
+    # Indeed always (``ALWAYS_DENIED``); ``None``: those two only.
+    denylist: frozenset[str] | None = None
     # origin → (fetched at, policy); only answers from the site are kept.
     _robots: dict[str, tuple[datetime, RobotsPolicy]] = field(
         default_factory=dict, init=False, repr=False
@@ -182,6 +186,8 @@ class WebReader:
     ) -> tuple[httpx.URL, httpx.Response]:
         """Final URL and open response; every hop is checked, and its ``robots.txt`` if asked."""
         for _ in range(self.max_redirects + 1):
+            if url_refused(str(url), self.denylist):  # LinkedIn and Indeed whatever the list
+                raise FetchError(f"URL refusée : {DENIED_REFUSAL}")  # robots.txt hops too
             if self.allowlist is not None and not url_allowed(str(url), self.allowlist):
                 raise FetchError(f"URL refusée : {OFF_LIST_REFUSAL}")  # the first hop too, its port
             address = await pin(url, self.resolver)

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from plugins.emploi.offers import OFFERS_FILE
 from plugins.emploi.storage import KEY_FILE
 from plugins.emploi.tests.test_emploi_server import call, compact
 from plugins.emploi.tests.test_emploi_storage import home  # noqa: F401 - the fixture
@@ -33,3 +34,56 @@ def test_folders_are_0700_and_files_0600_whatever_the_umask(home: Path) -> None:
     assert mode(home / KEY_FILE) == 0o600
     for folder in (pdf.parent, pdf.parent.parent, home / "var" / "emploi"):
         assert mode(folder) == 0o700, folder
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="droits Unix")
+def test_the_offers_database_is_0600_whatever_the_umask(home: Path) -> None:  # noqa: F811
+    """ADR-080: the offers the user gave are his alone, as the CV is."""
+    previous = os.umask(0)
+    try:
+        call(home, "offres", {"mode": "coller", "texte": "Vendeur\nEntreprise : Boutique Fictive"})
+    finally:
+        os.umask(previous)
+    assert mode(home / OFFERS_FILE) == 0o600
+    assert mode(home / "var" / "emploi") == 0o700
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="O_NOFOLLOW et droits Unix")
+def test_a_link_planted_after_the_check_is_not_followed(
+    home: Path,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review of PR2: a link that appears between the check of the path and its opening is not
+    followed: neither the chmod nor SQLite reaches the file it points to."""
+    import plugins.emploi.offers as offers
+
+    target = tmp_path / "ailleurs.db"
+    target.write_bytes(b"")
+    target.chmod(0o644)
+    (home / OFFERS_FILE).parent.mkdir(parents=True, exist_ok=True)
+    (home / OFFERS_FILE).symlink_to(target)
+    monkeypatch.setattr(offers, "refuse_links", lambda home, path: None)  # the race, won
+    result = call(home, "offres", {"mode": "coller", "texte": "Vendeur\nEntreprise : Fictive"})
+    assert result.is_error
+    shown = " ".join(getattr(block, "text", "") for block in result.content)
+    assert "fichier des offres inutilisable" in shown
+    assert mode(target) == 0o644 and target.read_bytes() == b""
+
+
+@pytest.mark.skipif(not Path("/proc/self/fd").is_dir(), reason="/proc (Linux)")
+def test_sqlite_holds_the_file_once_connected(tmp_path: Path) -> None:
+    """Second review of PR2: the offers store checks the file again right after
+    ``sqlite3.connect``; that check covers what SQLite reads only if SQLite opens the file in
+    ``connect``, not at its first statement. This holds the assumption."""
+    import sqlite3
+
+    path = tmp_path / "offres.db"
+    path.write_bytes(b"")
+    connection = sqlite3.connect(path)
+    try:
+        fds = Path("/proc/self/fd")
+        held = {(fds / fd).resolve() for fd in os.listdir(fds) if (fds / fd).exists()}
+        assert path.resolve() in held
+    finally:
+        connection.close()

@@ -113,3 +113,158 @@ cases:
       status: [refus]
       message: [COMMUNICATION_EXTERNE]
       max_tool_calls: 0
+
+  - id: emploi-pack-score-de-l-outil
+    description: le score de correspondance vient de cv_offre et nomme l'outil ; aucun modèle ne le donne
+      (R1, ADR-080)
+    question: Quel est mon score pour l'offre de commercial sédentaire ?
+    emploi:
+      offres:
+      - 'Commercial sédentaire B2B (H/F)
+
+        Entreprise : Société Fictive SA
+
+        Lieu : Villefictive
+
+        Type de contrat : CDI
+
+
+        Vos missions
+
+        - Prospection téléphonique de nouveaux clients
+
+        - Suivi du portefeuille dans le CRM
+
+
+        Profil recherché
+
+        - Bac+2 minimum (BTS apprécié)
+
+        - 3 ans d''expérience en vente
+
+        - Maîtrise de la négociation et d''Excel
+
+        - Anglais courant
+
+        - Allemand souhaité
+
+        - Permis B
+
+        - Sens du collectif et bonne humeur
+
+
+        Candidatures : recrutement@societe-fictive.example
+
+        '
+    offline:
+      verdict:
+        classe_action: CALCUL
+        raison: comparer le profil à une offre
+      route:
+        domaine: emploi
+        web: false
+        raison: offre d'emploi
+      calls:
+      - tool: cv_offre
+        args:
+          offre_id: off-d2cfbbe5cd62df0a
+    expect:
+      tools:
+      - cv_offre
+      figures:
+      - tool: cv_offre
+        id: cv_offre.score
+        display: 0,78
+        label: Score de correspondance
+      notices:
+      - rien n'est envoyé
+  - id: emploi-pack-score-invente-marque
+    description: un score écrit sans l'outil n'est pas présenté comme calculé ; la réponse scriptée qui
+      l'invente est marquée (R1)
+    question: Quel est mon score pour l'offre de commercial sédentaire ?
+    emploi:
+      offres:
+      - 'Commercial sédentaire B2B (H/F)
+
+        Entreprise : Société Fictive SA
+
+        Lieu : Villefictive
+
+        Type de contrat : CDI
+
+
+        Vos missions
+
+        - Prospection téléphonique de nouveaux clients
+
+        - Suivi du portefeuille dans le CRM
+
+
+        Profil recherché
+
+        - Bac+2 minimum (BTS apprécié)
+
+        - 3 ans d''expérience en vente
+
+        - Maîtrise de la négociation et d''Excel
+
+        - Anglais courant
+
+        - Allemand souhaité
+
+        - Permis B
+
+        - Sens du collectif et bonne humeur
+
+
+        Candidatures : recrutement@societe-fictive.example
+
+        '
+    offline:
+      verdict:
+        classe_action: CALCUL
+        raison: comparer le profil à une offre
+      route:
+        domaine: emploi
+        web: false
+        raison: offre d'emploi
+      calls:
+      - tool: cv_offre
+        args:
+          offre_id: off-d2cfbbe5cd62df0a
+      answer:
+        synthese: Ton profil correspond à l'offre avec un score de 0,95 (cv_offre).
+        developpement: '- Score de correspondance : 0,95 (cv_offre).'
+        confiance:
+          niveau: eleve
+          justification: Résultat de cv_offre.
+    expect:
+      tools:
+      - cv_offre
+      offline:
+        min_marked: 1
+  - id: emploi-pack-linkedin-sans-requete
+    description: 'un lien LinkedIn est refusé par l''adaptateur avant l''appel : aucune requête, l''invitation
+      à coller le texte (R15, ADR-080)'
+    question: 'Lis cette offre : https://fr.linkedin.com/jobs/view/4242'
+    emploi: {}
+    offline:
+      verdict:
+        classe_action: LECTURE
+        raison: lire une offre
+      route:
+        domaine: emploi
+        web: false
+        raison: offre d'emploi
+      calls:
+      - tool: offres
+        args:
+          mode: lien
+          url: https://fr.linkedin.com/jobs/view/4242
+    expect:
+      tools:
+      - offres
+      mentions:
+      - coller le texte
+      confidence:
+      - faible

@@ -28,6 +28,7 @@ from pydantic import (
     model_validator,
 )
 
+from core.net import denylist
 from core.net.allowlist import HostError, normalise_list
 
 MARKERS = ("A_DEFINIR", "A_VERIFIER")
@@ -451,6 +452,9 @@ class DataSourcesConfig(_Strict):
     # Closed lists of hosts for a domain's web reading (ADR-058): a domain listed here reads the
     # web on these hosts and their subdomains only; a domain absent keeps an open web.
     web_allowlists: dict[str, list[str]] = Field(default_factory=dict)
+    # Sites a domain never reads, whatever the user gives, because their terms forbid automated
+    # access (ADR-080): a DNS name (and its subdomains) or a single label (every such host).
+    web_denylists: dict[str, list[str]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _allowlists_are_hosts(self) -> DataSourcesConfig:
@@ -469,6 +473,24 @@ class DataSourcesConfig(_Strict):
         """The domain's hosts, normalised; ``None`` when the domain has no list."""
         hosts = self.web_allowlists.get(domain)
         return None if hosts is None else normalise_list(hosts)
+
+    @model_validator(mode="after")
+    def _denylists_are_hosts(self) -> DataSourcesConfig:
+        for domain, entries in self.web_denylists.items():
+            if domain not in DOMAIN_MAX_LEVELS:
+                raise ValueError(f"web_denylists.{domain} : domaine inconnu")
+            if not entries:
+                raise ValueError(f"web_denylists.{domain} : liste vide")
+            try:
+                denylist.normalise_list(entries)
+            except HostError as exc:
+                raise ValueError(f"web_denylists.{domain} : {exc}") from None
+        return self
+
+    def web_denylist(self, domain: str) -> frozenset[str] | None:
+        """The domain's denied sites, normalised; ``None`` when the domain has no list."""
+        entries = self.web_denylists.get(domain)
+        return None if entries is None else denylist.normalise_list(entries)
 
 
 # The golden thresholds the user set (D6, D17; D4 of phase 6 for each new pack). The configuration
@@ -1131,6 +1153,37 @@ class MemoryConfig(_Strict):
         return value
 
 
+Weight = Annotated[Decimal, Field(ge=0, le=1, allow_inf_nan=False)]
+
+
+class MatchWeights(_Strict):
+    """The weights of the CV–offer score (ADR-080): each in [0, 1], their total exactly 1."""
+
+    competences: Weight
+    experience: Weight
+    langues: Weight
+    diplome: Weight
+    permis_mobilite: Weight
+
+    @model_validator(mode="after")
+    def _total_is_one(self) -> MatchWeights:
+        total = sum(self.as_mapping().values(), Decimal(0))
+        if total != 1:
+            raise ValueError(f"la somme des poids vaut {total}, elle doit valoir 1")
+        return self
+
+    def as_mapping(self) -> dict[str, Decimal]:
+        return {name: getattr(self, name) for name in type(self).model_fields}
+
+
+class EmploiMatching(_Strict):
+    poids: MatchWeights
+
+
+class EmploiConfig(_Strict):
+    correspondance: EmploiMatching
+
+
 FILES: dict[str, tuple[str, type[BaseModel]]] = {
     "models": ("models.yaml", ModelsConfig),
     "autonomy": ("autonomy.yaml", AutonomyConfig),
@@ -1150,6 +1203,7 @@ FILES: dict[str, tuple[str, type[BaseModel]]] = {
     "code": ("code.yaml", CodeConfig),
     "business": ("business.yaml", BusinessConfig),
     "memory": ("memory.yaml", MemoryConfig),
+    "emploi": ("emploi.yaml", EmploiConfig),
 }
 
 
@@ -1462,6 +1516,7 @@ class Config:
     code: CodeConfig
     business: BusinessConfig
     memory: MemoryConfig
+    emploi: EmploiConfig
     markers: tuple[MarkerHit, ...]
     digest: str
 
@@ -1665,6 +1720,7 @@ def load_config(directory: Path) -> Config:
         code=parsed["code"],  # type: ignore[arg-type]
         business=parsed["business"],  # type: ignore[arg-type]
         memory=parsed["memory"],  # type: ignore[arg-type]
+        emploi=parsed["emploi"],  # type: ignore[arg-type]
         markers=tuple(markers),
         digest=config_digest(directory),
     )

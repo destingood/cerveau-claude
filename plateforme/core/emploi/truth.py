@@ -34,6 +34,7 @@ from core.emploi.claims import (
     number_words_problem,
     proper_name_problem,
     script_problem,
+    without_phrases,
 )
 from core.emploi.lexicon import Lexicon, Term
 from core.emploi.profile import (
@@ -209,9 +210,16 @@ def free_text_problems(
     known: set[Term],
     lexicon: Lexicon,
     origin: str,
+    names: Sequence[str] = (),
 ) -> list[str]:
     """The claims of a text the model wrote that ``sources`` and the profile do not hold, each
-    named by its category (core/emploi/claims.py); ``origin`` says what the sources are."""
+    named by its category (core/emploi/claims.py); ``origin`` says what the sources are.
+
+    ``names`` are proper names the text may also use, for the proper-name check only: the
+    company of the offer a letter answers (ADR-080). Each is one phrase: its whole occurrences
+    are set aside before that check, and its words never join the vocabulary, so that a word of
+    it used alone stays a name to check. They count as no source of a number, a term of the
+    lexicon, a job title or a level."""
     problems: list[str] = []
     if script_problem(text):
         problems.append(
@@ -222,7 +230,7 @@ def free_text_problems(
             f"nombre en lettres, multiplicateur ou chiffre romain absent {origin} (nombre)"
         )
     vocabulary = [*sources, *profile_texts(profil)]
-    if proper_name_problem(text, vocabulary, lexicon, known):
+    if proper_name_problem(without_phrases(text, names), vocabulary, lexicon, known):
         problems.append("nom propre ou sigle absent du profil (nom propre)")
     titles = [*sources, profil.titre, *(e.poste for e in profil.experiences)]
     if job_title_problem(text, titles):
@@ -345,9 +353,12 @@ def check_cv(profil: Profil, request: CvRequest, lexicon: Lexicon) -> tuple[CvCo
     return content, checked
 
 
-def check_letter(profil: Profil, request: CvRequest, lexicon: Lexicon) -> tuple[str, CheckReport]:
+def check_letter(
+    profil: Profil, request: CvRequest, lexicon: Lexicon, company: str | None = None
+) -> tuple[str, CheckReport]:
     """The letter as it will be rendered (NFKC) and its checks; its placeholders stay in place
-    until the renderer."""
+    until the renderer. ``company``: the bounded company name of the offer the letter answers
+    (``core.emploi.offer.company_name``), the one name it may add to the profile's."""
     text = normalised(request.lettre_texte or "")
     problems: list[str] = []
     names = [match.group(1) for match in PLACEHOLDER.finditer(text)]
@@ -365,7 +376,8 @@ def check_letter(profil: Profil, request: CvRequest, lexicon: Lexicon) -> tuple[
     if missing:
         problems.append("lettre : chiffre ou date absent du profil (nombre)")
     known = lexicon.terms_of(sources)
-    found = free_text_problems(body, sources, profil, known, lexicon, "du profil")
+    company_names = () if company is None else (company,)
+    found = free_text_problems(body, sources, profil, known, lexicon, "du profil", company_names)
     problems += [f"lettre : {problem}" for problem in found]
     if problems:
         raise TruthError(problems)

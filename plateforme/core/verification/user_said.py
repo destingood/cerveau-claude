@@ -4,12 +4,14 @@ Before B360, Claude Code copied the user's words into ``citations_utilisateur`` 
 believed them. Now, in the usage folder (``usage/``), a ``UserPromptSubmit`` hook
 (``.claude/hooks/record_prompt.py``) journals each message the user sends, by its numbers and dates
 only: for each one, its canonical keys, each as a keyed ``user-figure`` digest with its own nonce
-(``core.audit.keyed``), and its sign. Neither the text nor a number goes to the journal in clear
-(R6). The bridge learns the session of a ``verifier`` call through the entry the ``PreToolUse`` hook
-(``guard_bridge.py``) writes just before it (the *handshake*): the session, the prompt, the call
-and the digest of the normalised draft. It binds to the session of its first handshake, loads that
-session's figures (``session_evidence``) and traces the draft with them. The ``Stop`` hook
-(``guard_answer.py``) asks for a verification of the whole text of the turn.
+(``core.audit.keyed``), and its sign; and its addresses in normal form, each as a keyed
+``user-link`` digest (``core.verification.links``, ADR-080): the only ones ``offres`` may read
+(``core.verification.user_links``). Neither the text, a number nor an address goes to the
+journal in clear (R6). The bridge learns the session of a ``verifier`` call through the entry the
+``PreToolUse`` hook (``guard_bridge.py``) writes just before it (the *handshake*): the session,
+the prompt, the call and the digest of the normalised draft. It binds to the session of its first
+handshake, loads that session's figures (``session_evidence``) and traces the draft with them.
+The ``Stop`` hook (``guard_answer.py``) asks for a verification of the whole text of the turn.
 
 Keys (``said_keys``): what makes two writings of a number the same claim.
 
@@ -53,6 +55,7 @@ from typing import Any, Final
 from core.audit.chain import AuditError, AuditJournal, entry_hash, sha256_ref
 from core.audit.keyed import ENROLL_PREFIX, AuditKeyError, Digester, KeyStore, load_audit_key
 from core.verification.dates import DateKey, DateMention, extract_dates
+from core.verification.links import LINK_DOMAIN, message_links
 from core.verification.numbers import (
     NumberMention,
     Sign,
@@ -294,7 +297,8 @@ def record_prompt(
     journal: AuditJournal, digester: Digester, session_id: str, prompt_id: object, prompt: str
 ) -> dict[str, Any]:
     """Journal a user message by the keyed digests of its numbers and dates, and their counts,
-    sealed; never its text nor a number in clear. Returns the payload written."""
+    and of its addresses in normal form (``liens``, domain ``user-link``, ADR-080), sealed; never
+    its text, a number or an address in clear. Returns the payload written."""
     mentions, found = figures(prompt)
     total = len(mentions) + len(found)
     numbers = [
@@ -307,6 +311,7 @@ def record_prompt(
     room = max(0, MAX_FIGURES - len(mentions))
     date_set = sorted({key for d in found[:room] for key in said_keys(d)})
     dates = [digester.digest(FIGURE_DOMAIN, key) for key in date_set]
+    links = [digester.digest(LINK_DOMAIN, link) for link in message_links(prompt)]
     payload = seal(
         digester,
         {
@@ -323,6 +328,7 @@ def record_prompt(
                 "empreintes": sum(len(n["empreintes"]) for n in numbers) + len(dates),
             },
             "tronque": total > MAX_FIGURES,
+            "liens": links,  # ADR-080: the addresses offres may read (core.verification.links)
         },
     )
     journal.append(

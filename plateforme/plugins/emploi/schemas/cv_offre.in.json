@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "offre_id": {
+      "description": "Offre donnée par offres",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$",
+      "title": "Offre Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "offre_id"
+  ],
+  "title": "cv_offreArguments"
+}

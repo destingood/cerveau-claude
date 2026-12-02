@@ -50,7 +50,7 @@ from collections.abc import Iterable, Mapping
 from datetime import date
 from functools import cache
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import yaml
 from pydantic import (
@@ -987,6 +987,11 @@ class EmploiFixture(_Data):
 
     profil: dict[str, Any] | None = None
     absent: bool = False
+    # ADR-080: offers pasted before the run (texts, fictional), the pages of the fake web a
+    # link reads (URL → text), and its redirections (URL → Location). No request leaves.
+    offres: list[Annotated[str, Field(min_length=1, max_length=30_000)]] = []
+    liens: dict[str, str] = {}
+    redirections: dict[str, str] = {}
 
     @model_validator(mode="after")
     def _one_profile(self) -> EmploiFixture:

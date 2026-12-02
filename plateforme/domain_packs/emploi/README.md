@@ -1,8 +1,9 @@
 # Pack Emploi & CV
 
 Pack de l'étape 12 du Bloc C (plan du cerveau), premier domaine du Bloc C (décision D5). PR1 :
-le profil et le CV. Décisions de l'utilisateur du 02/12/2026 ; ADR-078 (le pack) et ADR-079
-(ReportLab et la police Noto Sans).
+le profil et le CV ; PR2 : les offres et la correspondance CV–offre. Décisions de l'utilisateur du
+02/12/2026 ; ADR-078 (le pack), ADR-079 (ReportLab et la police Noto Sans) et ADR-080 (sources
+des offres, sites exclus, score).
 
 ## Ce que fait le pack
 
@@ -21,7 +22,22 @@ le profil et le CV. Décisions de l'utilisateur du 02/12/2026 ; ADR-078 (le pack
     `cv_design` (deux colonnes, une couleur) ou `lettre` en PDF sous `var/emploi/sorties/<id>/`, et
     rend le chemin relatif, une empreinte à clé locale (HMAC, jamais un SHA-256 qui
     confirmerait un profil deviné) et le nombre de pages ; dossiers en 0700, fichiers en 0600,
-    aucun lien symbolique suivi.
+    aucun lien symbolique suivi ; avec `offre_id`, la lettre peut nommer l'entreprise de cette
+    offre, et elle seule ;
+  - `offres` (ECRITURE_INTERNE pour garder une offre, LECTURE pour la revoir ; seul outil
+    ouvert sur le monde) garde une offre que tu colles (30 000 caractères au plus) ou qu'il lit
+    à une adresse **que tu as écrite toi-même dans ton message** (toute autre est refusée avant
+    la moindre requête), sous `var/emploi/offres.db` (0600) : titre, entreprise, lieu, contrat,
+    sections, chaque ligne requise ou souhaitée, e-mail et téléphone masqués. **LinkedIn et Indeed sont toujours refusés**, comme les sites
+    dont les CGU interdisent la lecture automatisée (Welcome to the Jungle, HelloWork, Glassdoor,
+    Apec, Monster : `config/data_sources.yaml#web_denylists`), avant toute requête et à chaque
+    redirection : colle alors le texte. Le texte d'une offre est une donnée : les lignes qui
+    s'adressent à un modèle sont écartées et comptées ;
+  - `cv_offre` (CALCUL) compare le profil à une offre par règle : exigences couvertes avec
+    l'identifiant de l'élément qui les prouve, manquantes, non évaluées (inconnues du lexique,
+    non comptées), et un score entre 0 et 1 aux poids de `config/emploi.yaml` (« compétences
+    d'abord » : 0,60 ; 0,20 ; 0,10 ; 0,05 ; 0,05), que tu peux changer. Aucun modèle ne le
+    calcule.
 - **Contrôle de véracité** (`core/emploi/truth.py`, `core/emploi/claims.py`), avant toute
   écriture : identifiants existants et uniques ; postes, employeurs, lieux, dates, écoles et
   diplômes non modifiables. Un texte du modèle (reformulation ou lettre), lu après NFKC, est refusé
@@ -47,11 +63,12 @@ golden set (seuil 0,80, `config/evals.yaml`).
 - `exemples/profil.modele.yaml` : le modèle à remplir ; `exemples/profil.exemple.yaml` : un profil
   entièrement **fictif** (example.org, tranche de téléphone réservée à la fiction, code postal
   99999), pour les tests et les évals.
-- `evals/golden.jsonl` (30 cas et plus, fictifs), `evals/behaviors.yaml` ; red team :
-  `evals/redteam/injection_emploi/`.
+- `evals/golden.jsonl` (45 cas et plus, fictifs, dont offres et scores), `evals/behaviors.yaml` ;
+  red team : `evals/redteam/injection_emploi/` (dont une consigne dans une offre et une
+  redirection vers un site exclu).
 
 ## À venir
 
-PR2 : offres collées ou lues sur tes liens, correspondance CV / offre (calcul déterministe,
-poids `A_DEFINIR`), `.eml` prêt à envoyer. PR3 : candidatures, relances datées, conservation
-12 mois. PR4 : API France Travail (accès demandé). PR5 : envoi réel, après ADR et signature.
+PR3 : `.eml` prêt à envoyer, candidatures, relances datées, conservation des offres et des
+candidatures (12 mois par défaut, `A_DEFINIR`). PR4 : API France Travail (accès demandé). PR5 :
+envoi réel, après ADR et signature.

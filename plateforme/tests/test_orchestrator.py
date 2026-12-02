@@ -1150,6 +1150,35 @@ def test_the_routed_domain_s_web_list_reaches_the_plugins_scope(
     assert scope.web_allowlist == frozenset({"docs.python.org"})  # its own domain's list only
 
 
+def test_the_routed_domain_s_denied_sites_reach_the_plugins_scope(
+    tmp_path: Path, config_dir: Path
+) -> None:
+    """ADR-080: the scope carries the routed domain's denylist, and that one only."""
+    path = config_dir / "data_sources.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["web_denylists"] = {"code": ["Example.COM."], "emploi": ["linkedin"]}
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    reading = {"decision": "ok", "classe_action": "LECTURE", "raison": "lecture du dépôt"}
+    rig, seen = _code_rig(tmp_path, _config(config_dir), reading)
+    rig.brain.planner = [final()]
+    rig.ask("Que contient le dernier commit de mon dépôt ?")
+    [scope] = seen
+    assert scope.web_denylist == frozenset({"example.com"})
+
+
+def test_the_addresses_of_the_request_are_the_only_links_offres_may_read(
+    tmp_path: Path, config_dir: Path
+) -> None:
+    """ADR-080, review of PR2: the scope carries the request's own addresses, in normal form;
+    any other address is refused by the adapter in offres' lien mode."""
+    reading = {"decision": "ok", "classe_action": "LECTURE", "raison": "lecture du dépôt"}
+    rig, seen = _code_rig(tmp_path, _config(config_dir), reading)
+    rig.brain.planner = [final()]
+    rig.ask("Que dit HTTPS://Depot.Fictive.example/notes ? Rien d'autre.")
+    [scope] = seen
+    assert scope.user_links == frozenset({"https://depot.fictive.example/notes"})
+
+
 def test_a_code_agent_task_routed_outside_code_is_refused(rig: Rig) -> None:
     """The routing, not the input guard, picks the pack: the policy refuses it there (ADR-051)."""
     rig.brain.verdict = dict(AGENT_TASK)

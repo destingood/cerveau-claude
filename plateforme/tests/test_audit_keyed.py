@@ -75,11 +75,23 @@ NONCE = bytes(range(100, 116))
 def test_the_domains_are_separated() -> None:
     digester = Digester(TEST_KEY)
     digests = {digester.digest(domain, "42", nonce=NONCE) for domain in DOMAINS}  # type: ignore[arg-type]
-    assert len(digests) == len(DOMAINS) == 4  # journal-seal joined (B360, ADR-076)
-    assert {"bridge-argument", "proposal-summary", "user-figure", "journal-seal"} == DOMAINS
+    assert len(digests) == len(DOMAINS) == 5  # journal-seal (ADR-076), user-link (ADR-080)
+    assert {
+        "bridge-argument",
+        "proposal-summary",
+        "user-figure",
+        "journal-seal",
+        "user-link",
+    } == DOMAINS
     one = digester.digest("bridge-argument", "42")
     assert digester.matches("bridge-argument", "42", one)
     assert not digester.matches("user-figure", "42", one)  # a call argument proves no figure
+    link = "https://emplois.fictive.example/1"
+    given = digester.digest("user-link", link)
+    assert digester.matches("user-link", link, given)
+    for other in DOMAINS - {"user-link"}:  # a link of the user proves nothing else, and back
+        assert not digester.matches(other, link, given)  # type: ignore[arg-type]
+        assert not digester.matches("user-link", link, digester.digest(other, link))  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="domaine"):
         digester.digest("autre", "42")  # type: ignore[arg-type]
 

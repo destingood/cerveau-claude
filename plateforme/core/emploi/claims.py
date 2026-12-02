@@ -28,6 +28,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Sequence
 from decimal import Decimal
+from itertools import pairwise
 
 from core.emploi.lexicon import Lexicon, Term, normalise
 from core.emploi.profile import Profil
@@ -168,6 +169,8 @@ LICENCE_WORDS = {
 }
 _LICENCE = re.compile(r"(?i)\bpermis\b((?:\s+[\w-]+){0,4})")
 _SPACE_KEPT = "  "
+_PHRASE_WORD = re.compile(r"[^\W_]+")  # letters and digits: the words ``normalise`` keeps
+NEUTRAL_WORD = "entreprise"  # what a whole company name reads as, for the proper-name check
 
 
 def normalised(text: str) -> str:
@@ -233,6 +236,45 @@ def _words(texts: Iterable[str]) -> set[str]:
 def _opens_a_sentence(text: str, start: int) -> bool:
     before = text[:start].rstrip(" \t" + _SPACE_KEPT)
     return not before or before[-1] in _OPENING
+
+
+def _join(separator: str) -> str:
+    """A separator as compared: each run of white space one space, « ’ » read as « ' »."""
+    return re.sub(r"\s+", " ", separator.replace("’", "'"))
+
+
+def without_phrases(text: str, phrases: Sequence[str]) -> str:
+    """``text`` with each whole occurrence of a phrase replaced by a lower-case neutral word.
+
+    A phrase matches as a run of words whose normalised forms are its own, in order (« Société
+    Fictive SA », « societe fictive sa »…), never part of a longer word. Its words are not
+    vocabulary: one used outside the whole phrase stays a proper name to check (ADR-080, review
+    of PR2: « Entreprise : Harvard Google MIT Stanford » does not let a letter name Harvard).
+
+    Between two of its words, the text may hold white space only, or the very separator the
+    phrase holds there (« & », « ' », « - », « . »): « Harvard/MIT » or « Harvard, Google, MIT »
+    is no occurrence of « Harvard MIT » (second review of PR2)."""
+    for phrase in phrases:
+        parts = list(_PHRASE_WORD.finditer(phrase))
+        wanted = [normalise(part.group(0)) for part in parts]
+        if not wanted or not all(wanted):  # a word normalise cannot read: never set aside
+            continue
+        joins = [_join(phrase[a.end() : b.start()]) for a, b in pairwise(parts)]
+        words = list(_PHRASE_WORD.finditer(text))
+        spans: list[tuple[int, int]] = []
+        index = 0
+        while index + len(wanted) <= len(words):
+            run = words[index : index + len(wanted)]
+            between = [_join(text[a.end() : b.start()]) for a, b in pairwise(run)]
+            same_words = [normalise(word.group(0)) for word in run] == wanted
+            if same_words and all(t in (" ", p) for t, p in zip(between, joins, strict=True)):
+                spans.append((run[0].start(), run[-1].end()))
+                index += len(wanted)
+            else:
+                index += 1
+        for start, end in reversed(spans):
+            text = text[:start] + NEUTRAL_WORD + text[end:]
+    return text
 
 
 def proper_name_problem(
@@ -343,4 +385,5 @@ __all__ = [
     "number_words_problem",
     "proper_name_problem",
     "script_problem",
+    "without_phrases",
 ]

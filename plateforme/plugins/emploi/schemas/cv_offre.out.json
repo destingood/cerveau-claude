@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Covered": {
+      "additionalProperties": false,
+      "properties": {
+        "exigence": {
+          "$ref": "#/$defs/Requirement"
+        },
+        "preuves": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Preuves",
+          "type": "array"
+        }
+      },
+      "required": [
+        "exigence",
+        "preuves"
+      ],
+      "title": "Covered",
+      "type": "object"
+    },
+    "Figure": {
+      "additionalProperties": false,
+      "description": "A number for the planner. ``unit``: a currency code, ``%`` (``value`` is a fraction),\n``XXX/EUR`` (units of XXX for one euro), ``titres``, ``jours``, ``séances``, ``ans`` or\n``score`` (in [0, 1]).",
+      "properties": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        },
+        "display": {
+          "title": "Display",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "display",
+        "unit"
+      ],
+      "title": "Figure",
+      "type": "object"
+    },
+    "MatchReport": {
+      "additionalProperties": false,
+      "description": "What ``cv_offre`` returns; every number is a figure (R1).",
+      "properties": {
+        "couvertes": {
+          "items": {
+            "$ref": "#/$defs/Covered"
+          },
+          "title": "Couvertes",
+          "type": "array"
+        },
+        "manquantes": {
+          "items": {
+            "$ref": "#/$defs/Missing"
+          },
+          "title": "Manquantes",
+          "type": "array"
+        },
+        "non_evaluees": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Non Evaluees",
+          "type": "array"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Figure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "categories": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Figure"
+          },
+          "title": "Categories",
+          "type": "object"
+        },
+        "poids": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Figure"
+          },
+          "title": "Poids",
+          "type": "object"
+        },
+        "experience_profil": {
+          "$ref": "#/$defs/Figure"
+        },
+        "exigences": {
+          "$ref": "#/$defs/Figure"
+        },
+        "regles": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Regles",
+          "type": "array"
+        }
+      },
+      "required": [
+        "couvertes",
+        "manquantes",
+        "non_evaluees",
+        "score",
+        "categories",
+        "poids",
+        "experience_profil",
+        "exigences",
+        "regles"
+      ],
+      "title": "MatchReport",
+      "type": "object"
+    },
+    "Missing": {
+      "additionalProperties": false,
+      "properties": {
+        "exigence": {
+          "$ref": "#/$defs/Requirement"
+        },
+        "raison": {
+          "title": "Raison",
+          "type": "string"
+        }
+      },
+      "required": [
+        "exigence",
+        "raison"
+      ],
+      "title": "Missing",
+      "type": "object"
+    },
+    "Requirement": {
+      "additionalProperties": false,
+      "properties": {
+        "categorie": {
+          "enum": [
+            "competences",
+            "experience",
+            "langues",
+            "diplome",
+            "permis_mobilite"
+          ],
+          "title": "Categorie",
+          "type": "string"
+        },
+        "libelle": {
+          "title": "Libelle",
+          "type": "string"
+        },
+        "requis": {
+          "title": "Requis",
+          "type": "boolean"
+        },
+        "niveau": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Niveau"
+        }
+      },
+      "required": [
+        "categorie",
+        "libelle",
+        "requis"
+      ],
+      "title": "Requirement",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "offre_id": {
+      "title": "Offre Id",
+      "type": "string"
+    },
+    "titre": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Titre"
+    },
+    "entreprise": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Entreprise"
+    },
+    "correspondance": {
+      "$ref": "#/$defs/MatchReport"
+    },
+    "rappel": {
+      "title": "Rappel",
+      "type": "string"
+    }
+  },
+  "required": [
+    "offre_id",
+    "titre",
+    "entreprise",
+    "correspondance",
+    "rappel"
+  ],
+  "title": "MatchResult",
+  "type": "object"
+}
