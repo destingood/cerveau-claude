@@ -123,18 +123,17 @@ def test_only_the_values_of_the_known_fields_are_identifiers() -> None:
     }
     keyed = "hmac-sha256:" + "1" * 16 + ":" + "2" * 32 + ":" + "3" * 64
     payload = {
-        "arguments": {"document": "sha256:" + "e" * 64, "lettre_texte": keyed},
+        # a SHA-256 digest is cut; a keyed digest and a clear value a writer kept there are not
+        "arguments": {
+            "document": "sha256:" + "e" * 64,
+            "lettre_texte": keyed,
+            "note": "f" * 20 + POSTAL,
+        },
         "replay_arguments": {"texte": "f" * 20 + POSTAL},  # a value: never an identifier
         "digest_key_id": "1" * 16,
         "policy": {"request_id": REQUEST, "motif": "a" * 30 + POSTAL},
     }
-    assert payload_identifiers(payload, "TOOL_CALL") == {
-        "e" * 64,
-        "1" * 16,
-        "2" * 32,
-        "3" * 64,
-        REQUEST,
-    }
+    assert payload_identifiers(payload, "TOOL_CALL") == {"e" * 64, "1" * 16, REQUEST}
     assert payload_identifiers(payload, "DECISION") == {"1" * 16, REQUEST}  # no tool arguments
     answer = {"answer": {"sha256": "4" * 64, "texte": "5" * 64}}
     assert payload_identifiers(answer, "DECISION") == {"4" * 64}

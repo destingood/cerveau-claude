@@ -97,7 +97,13 @@ def payload_identifiers(payload: Any, event: str | None = None) -> set[str]:
         found |= _found(_at(payload, "answer.sha256"))
         arguments = payload.get("arguments")
         if event == "TOOL_CALL" and isinstance(arguments, Mapping):
-            found |= _found(arguments.values())
+            # a SHA-256 digest only: a clear value a writer kept there stays searched, and so does
+            # a keyed digest (a rare false alarm at worst, never a hidden leak)
+            found |= _found(
+                value
+                for value in arguments.values()
+                if isinstance(value, str) and HASH_RE.match(value)
+            )
     return found
 
 
