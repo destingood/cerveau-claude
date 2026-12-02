@@ -80,12 +80,16 @@ def test_the_lexicon_file_is_checked(tmp_path: Path) -> None:
     text = LEXICON_PATH.read_text(encoding="utf-8")
     double = tmp_path / "double.yaml"
     double.write_text(
-        text.replace("  - libelle: SAP\n", "  - libelle: SAP\n    synonymes: [excel]\n")
+        text.replace("  - libelle: SAP\n", "  - libelle: SAP\n    synonymes: [excel]\n"),
+        encoding="utf-8",
     )
     with pytest.raises(LexiconError, match="forme en double"):
         load_lexicon(double)
     empty = tmp_path / "vide.yaml"
-    empty.write_text(text.replace("  - libelle: SAP\n", "  - libelle: SAP\n    synonymes: ['+']\n"))
+    empty.write_text(
+        text.replace("  - libelle: SAP\n", "  - libelle: SAP\n    synonymes: ['+']\n"),
+        encoding="utf-8",  # the lexicon holds accents: Windows' default encoding is not UTF-8
+    )
     with pytest.raises(LexiconError, match="forme vide"):
         load_lexicon(empty)
 
