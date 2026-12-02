@@ -182,6 +182,38 @@ def test_a_company_word_used_alone_stays_a_proper_name() -> None:
     assert not proper_name_problem(masked, vocabulary, lexicon(), known())
 
 
+@pytest.mark.parametrize(
+    ("company", "claim"),
+    [
+        ("Harvard MIT", "Diplômée de Harvard/MIT, je postule."),
+        ("Harvard Google MIT Stanford", "Diplômée : Harvard, Google, MIT, Stanford."),
+        ("Harvard Google MIT Stanford", "Passée par Harvard (Google) MIT Stanford."),
+        ("Harvard-MIT", "Diplômée de Harvard MIT et de Harvard.MIT, je postule."),
+    ],
+)
+def test_a_company_name_does_not_match_across_other_punctuation(company: str, claim: str) -> None:
+    """Second review of PR2 (LOW): between two of its words, only white space or the phrase's
+    own separator; « Harvard/MIT » names two schools, not the company « Harvard MIT »."""
+    vocabulary = [*SOURCE, *profile_texts(example())]
+    masked = without_phrases(claim, [company])
+    assert "Harvard" in masked
+    assert proper_name_problem(masked, vocabulary, lexicon(), known())
+
+
+@pytest.mark.parametrize(
+    ("company", "text"),
+    [
+        ("Démo & Fils", "chez Démo & Fils"),
+        ("L'Atelier Fictif", "chez L’Atelier  Fictif."),  # typographic apostrophe, two spaces
+        ("Société Fictive SA", "chez Société\nFictive SA"),
+        ("Fictive-Conseil", "chez Fictive-Conseil"),
+        ("Fictive-Conseil", "chez Fictive Conseil"),  # white space for its own separator
+    ],
+)
+def test_a_company_name_matches_with_its_own_separators(company: str, text: str) -> None:
+    assert without_phrases(text, [company]).startswith("chez entreprise")
+
+
 def test_a_job_title_after_comme_must_be_in_the_profile() -> None:
     titles = [example().titre, *(e.poste for e in example().experiences)]
     assert job_title_problem("j'ai travaillé comme directrice", titles)
