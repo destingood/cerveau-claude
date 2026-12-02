@@ -34,6 +34,7 @@ from core.emploi.claims import (
     number_words_problem,
     proper_name_problem,
     script_problem,
+    without_phrases,
 )
 from core.emploi.lexicon import Lexicon, Term
 from core.emploi.profile import (
@@ -215,8 +216,10 @@ def free_text_problems(
     named by its category (core/emploi/claims.py); ``origin`` says what the sources are.
 
     ``names`` are proper names the text may also use, for the proper-name check only: the
-    company of the offer a letter answers (ADR-080). They count as no source of a number, a
-    term of the lexicon, a job title or a level."""
+    company of the offer a letter answers (ADR-080). Each is one phrase: its whole occurrences
+    are set aside before that check, and its words never join the vocabulary, so that a word of
+    it used alone stays a name to check. They count as no source of a number, a term of the
+    lexicon, a job title or a level."""
     problems: list[str] = []
     if script_problem(text):
         problems.append(
@@ -226,8 +229,8 @@ def free_text_problems(
         problems.append(
             f"nombre en lettres, multiplicateur ou chiffre romain absent {origin} (nombre)"
         )
-    vocabulary = [*sources, *profile_texts(profil), *names]
-    if proper_name_problem(text, vocabulary, lexicon, known):
+    vocabulary = [*sources, *profile_texts(profil)]
+    if proper_name_problem(without_phrases(text, names), vocabulary, lexicon, known):
         problems.append("nom propre ou sigle absent du profil (nom propre)")
     titles = [*sources, profil.titre, *(e.poste for e in profil.experiences)]
     if job_title_problem(text, titles):

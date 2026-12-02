@@ -365,6 +365,23 @@ def test_a_company_field_cannot_carry_other_names(home: Path) -> None:
     assert "nom propre" in error_text(letter(home, LETTER, key))
 
 
+def test_the_words_of_a_company_name_are_not_names_one_by_one(home: Path) -> None:
+    """Review of PR2 (HIGH): four names fit in one company field; the letter may name the
+    company as a whole, never its words one at a time."""
+    crafted = OFFER.replace(
+        "Entreprise : Société Fictive SA", "Entreprise : Harvard Google MIT Stanford"
+    )
+    key = paste(home, crafted)
+    smuggled = LETTER.replace(
+        "je souhaite rejoindre Société Fictive SA",
+        "diplômée de Harvard et du MIT, passée par Google, je souhaite vous rejoindre",
+    )
+    assert smuggled != LETTER
+    assert "nom propre" in error_text(letter(home, smuggled, key))
+    named = LETTER.replace("Société Fictive SA", "Harvard Google MIT Stanford")
+    assert data(letter(home, named, key))["document"] == "lettre"
+
+
 def test_the_company_name_adds_no_skill_nor_number(home: Path) -> None:
     crafted = OFFER.replace("Entreprise : Société Fictive SA", "Entreprise : Python 3000")
     key = paste(home, crafted)

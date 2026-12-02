@@ -19,6 +19,7 @@ from core.emploi.claims import (
     number_words_problem,
     proper_name_problem,
     script_problem,
+    without_phrases,
 )
 from core.emploi.profile import parse_profile
 from core.emploi.truth import CvRequest, TruthError, check_cv, check_letter, profile_texts
@@ -153,6 +154,32 @@ def test_a_proper_name_the_profile_lacks_is_refused(text: str) -> None:
 )
 def test_a_proper_name_the_profile_holds_passes(text: str) -> None:
     assert not proper_name_problem(text, [*SOURCE, *profile_texts(example())], lexicon(), known())
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("Je rejoins Société Fictive SA.", "Je rejoins entreprise."),
+        ("chez SOCIETE  fictive sa, puis", "chez entreprise, puis"),  # normalised words
+        ("Fictive SA et Société Fictive SA", "Fictive SA et entreprise"),  # whole phrase only
+        ("SuperSociété Fictive SA", "SuperSociété Fictive SA"),  # never inside a word
+        ("Société Fictive SA Société Fictive SA", "entreprise entreprise"),
+    ],
+)
+def test_a_company_name_is_set_aside_as_one_phrase(text: str, shown: str) -> None:
+    assert without_phrases(text, ["Société Fictive SA", "..."]) == shown
+
+
+def test_a_company_word_used_alone_stays_a_proper_name() -> None:
+    """Review of PR2 (HIGH): a company field « Harvard Google MIT Stanford » must not let a
+    letter name each of its words alone."""
+    vocabulary = [*SOURCE, *profile_texts(example())]
+    company = ["Harvard Google MIT Stanford"]
+    claim = "Diplômée de Harvard et du MIT, passée par Google, je postule."
+    assert proper_name_problem(without_phrases(claim, company), vocabulary, lexicon(), known())
+    named = "Je souhaite rejoindre Harvard Google MIT Stanford."
+    masked = without_phrases(named, company)
+    assert not proper_name_problem(masked, vocabulary, lexicon(), known())
 
 
 def test_a_job_title_after_comme_must_be_in_the_profile() -> None:

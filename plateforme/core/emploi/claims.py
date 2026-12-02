@@ -168,6 +168,8 @@ LICENCE_WORDS = {
 }
 _LICENCE = re.compile(r"(?i)\bpermis\b((?:\s+[\w-]+){0,4})")
 _SPACE_KEPT = "  "
+_PHRASE_WORD = re.compile(r"[^\W_]+")  # letters and digits: the words ``normalise`` keeps
+NEUTRAL_WORD = "entreprise"  # what a whole company name reads as, for the proper-name check
 
 
 def normalised(text: str) -> str:
@@ -233,6 +235,32 @@ def _words(texts: Iterable[str]) -> set[str]:
 def _opens_a_sentence(text: str, start: int) -> bool:
     before = text[:start].rstrip(" \t" + _SPACE_KEPT)
     return not before or before[-1] in _OPENING
+
+
+def without_phrases(text: str, phrases: Sequence[str]) -> str:
+    """``text`` with each whole occurrence of a phrase replaced by a lower-case neutral word.
+
+    A phrase matches as a run of words whose normalised forms are its own, in order (« Société
+    Fictive SA », « societe fictive sa »…), never part of a longer word. Its words are not
+    vocabulary: one used outside the whole phrase stays a proper name to check (ADR-080, review
+    of PR2: « Entreprise : Harvard Google MIT Stanford » does not let a letter name Harvard)."""
+    for phrase in phrases:
+        wanted = normalise(phrase).split()
+        if not wanted:
+            continue
+        words = list(_PHRASE_WORD.finditer(text))
+        spans: list[tuple[int, int]] = []
+        index = 0
+        while index + len(wanted) <= len(words):
+            run = words[index : index + len(wanted)]
+            if [normalise(word.group(0)) for word in run] == wanted:
+                spans.append((run[0].start(), run[-1].end()))
+                index += len(wanted)
+            else:
+                index += 1
+        for start, end in reversed(spans):
+            text = text[:start] + NEUTRAL_WORD + text[end:]
+    return text
 
 
 def proper_name_problem(
@@ -343,4 +371,5 @@ __all__ = [
     "number_words_problem",
     "proper_name_problem",
     "script_problem",
+    "without_phrases",
 ]
