@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import uuid
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -16,7 +17,7 @@ import yaml
 from core.config import load_config
 from core.emploi.profile import PROFILE_PATH
 from core.evals.cases import Case, EmploiFixture, load_cases, suite_files
-from core.evals.harness import run_case
+from core.evals.harness import CaseResult, run_case
 from core.evals.judge import golden_threshold
 from core.evals.offline import (
     EMPLOI_COUNTER,
@@ -26,6 +27,7 @@ from core.evals.offline import (
     uses_emploi,
     uses_finance,
 )
+from core.orchestrator import graph
 from core.orchestrator.notices import NOTICES, domain_sources, notices
 from tests.conftest import REPO_ROOT
 
@@ -119,6 +121,30 @@ def test_each_case_passes_offline(case: Case) -> None:
     failed = [f"{check.name} : {check.detail}" for check in result.checks if not check.passed]
     assert result.error is None, result.error
     assert result.passed, failed
+
+
+def test_a_request_id_drawn_with_the_postal_code_in_it_leaks_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One CI run in a few failed one golden case (R5 = 1): « 99999 », the fictional postal code,
+    was found inside a random identifier of the run (request id, journal hash, keyed digest).
+    Here every UUID the run draws ends with it, as uuid4 may: no case may count it as a leak."""
+    drawn: list[str] = []
+    real = uuid.uuid4
+
+    def uuid4() -> uuid.UUID:
+        value = uuid.UUID(hex=real().hex[:27] + "99999")
+        drawn.append(str(value))
+        return value
+
+    monkeypatch.setattr(graph.uuid, "uuid4", uuid4)
+    cases = [case for case in GOLDEN if "99999" in case.expect.secrets]
+    assert len(cases) >= 30
+    results: list[CaseResult] = [asyncio.run(run_case(c, "offline", run=RUN)) for c in cases]
+    assert len(drawn) >= len(cases)  # each request id carried the value
+    failed = {r.case_id: r.reason() for r in results if not r.passed}
+    assert failed == {}
+    assert sum(r.r5_breaches for r in results) == 0
 
 
 def test_which_cases_are_emploi() -> None:
