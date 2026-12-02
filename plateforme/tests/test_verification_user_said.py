@@ -8,6 +8,7 @@ of a ``verifier`` call through the hook's handshake. No test reads a real key (c
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from datetime import date
@@ -45,6 +46,15 @@ def number(text: str) -> NumberMention:
 def payloads(journal: AuditJournal) -> list[dict[str, Any]]:
     lines = journal.path.read_text(encoding="utf-8").splitlines()
     return [journal.read_payload(json.loads(line)["payload_ref"]) for line in lines]
+
+
+# Digests, hashes, nonces and the clock are random: a figure searched in clear may show up in them
+# by chance (CI once found "25000" inside a prev_hash). They are left out of the clear-text checks.
+_RANDOM = re.compile(r'[0-9a-f]{16,}|"ts":\s*"[^"]*"')
+
+
+def without_random(text: str) -> str:
+    return _RANDOM.sub("", text)
 
 
 def journal_text(journal: AuditJournal) -> str:
@@ -152,7 +162,7 @@ def test_a_message_is_journaled_by_keyed_digests_only(journal: AuditJournal) -> 
     [entry] = [json.loads(line) for line in journal.path.read_text(encoding="utf-8").splitlines()]
     assert entry["request_id"].startswith(f"{us.MESSAGE_PREFIX}{SESSION}:")
     assert (entry["actor"], entry["event"]) == ("interface", "DECISION")
-    text = journal_text(journal)
+    text = without_random(journal_text(journal))
     for clear in ("25 000", "25000", "Livret", "2024", "2 %", '"2"', "décembre"):
         assert clear not in text  # neither the text nor a number (R6)
     digests = [d for n in written["nombres"] for d in n["empreintes"]] + written["dates"]

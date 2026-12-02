@@ -416,6 +416,15 @@ class KeyIn:
         self.key = key
 
 
+# Digests, hashes, nonces and the clock are random: a figure searched in clear may show up in them
+# by chance (CI once found "25000" inside a prev_hash). They are left out of the clear-text checks.
+_RANDOM = re.compile(r'[0-9a-f]{16,}|"ts":\s*"[^"]*"')
+
+
+def without_random(text: str) -> str:
+    return _RANDOM.sub("", text)
+
+
 def journal_text(journal: AuditJournal) -> str:
     payloads = sorted(journal.payload_dir.iterdir()) if journal.payload_dir.exists() else []
     return journal.path.read_text(encoding="utf-8") + "".join(
@@ -702,7 +711,7 @@ def test_the_verification_entry_has_the_session_and_digest_but_no_number(tmp_pat
         "illisibles": 0,
     }
     assert user_said.sealed(KEYED, payload)  # forging or altering it needs the key
-    written = journal_text(session.log)
+    written = without_random(journal_text(session.log))
     for clear in ("25 000", "25000", "Livret", "2026-11-26", "26/11"):
         assert clear not in written
 
