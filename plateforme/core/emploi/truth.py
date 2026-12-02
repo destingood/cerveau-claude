@@ -49,6 +49,7 @@ from core.emploi.profile import (
     Profil,
     Resultat,
 )
+from core.emploi.web_mentions import web_mention_problem
 from core.verification.figures import Figure, count
 from core.verification.numbers import unread_figures
 from core.verification.trace import Evidence, trace
@@ -370,19 +371,28 @@ def check_email_body(
 ) -> tuple[str, CheckReport]:
     """The body of an application e-mail or a reminder (ADR-081): 3 to 5 lines, under every
     check of the letter (the same placeholders, numbers, names, terms and levels), the company
-    of the offer it answers allowed as one phrase. The signature is the plugin's, not the
-    model's."""
+    of the offer it answers allowed as one phrase; and no web address, e-mail address or domain
+    name the profile does not hold (``core/emploi/web_mentions.py``, review of PR3). The
+    signature is the plugin's, not the model's."""
     lines = [line for line in normalised(body).splitlines() if line.strip()]
     if not MIN_EMAIL_LINES <= len(lines) <= MAX_EMAIL_LINES:
         raise TruthError(
             [f"courriel : {MIN_EMAIL_LINES} à {MAX_EMAIL_LINES} lignes non vides attendues"]
         )
-    return _check_free_text("courriel", body, profil, lexicon, company)
+    return _check_free_text("courriel", body, profil, lexicon, company, web=True)
 
 
 def _check_free_text(
-    where: str, raw: str, profil: Profil, lexicon: Lexicon, company: str | None
+    where: str,
+    raw: str,
+    profil: Profil,
+    lexicon: Lexicon,
+    company: str | None,
+    *,
+    web: bool = False,
 ) -> tuple[str, CheckReport]:
+    """``web``: refuse web addresses, e-mail addresses and domain names (the e-mail body; the
+    letter keeps its PR1 rules, B380)."""
     text = normalised(raw)
     problems: list[str] = []
     names = [match.group(1) for match in PLACEHOLDER.finditer(text)]
@@ -403,6 +413,8 @@ def _check_free_text(
     company_names = () if company is None else (company,)
     found = free_text_problems(body, sources, profil, known, lexicon, "du profil", company_names)
     problems += [f"{where} : {problem}" for problem in found]
+    if web and web_mention_problem(body, sources):
+        problems.append(f"{where} : adresse web, adresse e-mail ou nom de domaine (lien)")
     if problems:
         raise TruthError(problems)
     return text, report(LETTER_RULES, 0, 0, checked, len(lexicon.terms(body)), len(names))
