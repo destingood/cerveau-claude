@@ -738,6 +738,11 @@ CV ; PC Windows et réseau ; code et automatisation. Le détail est au §7 du pl
       - le nom d'entreprise ne passe plus une autre ponctuation que la sienne ;
       - la base des offres refuse un lien dur.
     - **À toi :** valider l'ADR-080.
+    PR #50 fusionnée le 02/12. Un cas emploi du golden set échouait par hasard (≈ 1 à 2 % des
+    runs) : le code postal fictif « 99999 » apparaissait dans un identifiant aléatoire du run, et le
+    contrôle « secret absent » le comptait comme une fuite. Le correctif du contrôle (les
+    identifiants opaques sont ignorés, sauf si le secret a lui-même leur forme) passe par une PR
+    dédiée, à valider par toi (règle des évals).
   - Suite : PR3 (`.eml`, candidatures, relances, conservation des offres), PR4 (France Travail, si
     accès), PR5 (envoi réel).
 
