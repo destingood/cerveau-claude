@@ -46,3 +46,26 @@ def test_the_offers_database_is_0600_whatever_the_umask(home: Path) -> None:  # 
         os.umask(previous)
     assert mode(home / OFFERS_FILE) == 0o600
     assert mode(home / "var" / "emploi") == 0o700
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="O_NOFOLLOW et droits Unix")
+def test_a_link_planted_after_the_check_is_not_followed(
+    home: Path,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review of PR2: a link that appears between the check of the path and its opening is not
+    followed: neither the chmod nor SQLite reaches the file it points to."""
+    import plugins.emploi.offers as offers
+
+    target = tmp_path / "ailleurs.db"
+    target.write_bytes(b"")
+    target.chmod(0o644)
+    (home / OFFERS_FILE).parent.mkdir(parents=True, exist_ok=True)
+    (home / OFFERS_FILE).symlink_to(target)
+    monkeypatch.setattr(offers, "refuse_links", lambda home, path: None)  # the race, won
+    result = call(home, "offres", {"mode": "coller", "texte": "Vendeur\nEntreprise : Fictive"})
+    assert result.is_error
+    shown = " ".join(getattr(block, "text", "") for block in result.content)
+    assert "fichier des offres inutilisable" in shown
+    assert mode(target) == 0o644 and target.read_bytes() == b""

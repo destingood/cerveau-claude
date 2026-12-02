@@ -6,6 +6,7 @@ DNS: no test opens a socket. A denied link must reach neither."""
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -299,6 +300,64 @@ def test_a_storage_problem_is_refused_without_writing(home: Path, tmp_path: Path
     assert "lien symbolique" in error_text(tool(home, "offres", {"mode": "lister"}))
     assert "lien symbolique" in error_text(tool(home, "cv_offre", {"offre_id": "off-1"}))
     assert not (elsewhere / "offres.db").exists()
+
+
+def _clean_refusal(home: Path, result: CallToolResult, words: str) -> None:
+    message = error_text(result)
+    assert words in message
+    assert "offres.db" not in message and str(home) not in message  # names no path
+
+
+def test_a_corrupt_database_is_a_clean_refusal(home: Path) -> None:
+    """Review of PR2: a SQLite error (here, a file that is no database) becomes a refusal that
+    names no path, for every tool that reads the offers."""
+    path = home / OFFERS_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"pas une base SQLite, " * 50)
+    words = "base des offres illisible"
+    _clean_refusal(home, tool(home, "offres", {"mode": "lister"}), words)
+    _clean_refusal(home, tool(home, "offres", {"mode": "coller", "texte": OFFER}), words)
+    _clean_refusal(home, tool(home, "cv_offre", {"offre_id": "off-1"}), words)
+    _clean_refusal(home, letter(home, LETTER, "off-1"), words)
+
+
+def test_a_folder_in_place_of_the_database_is_refused(home: Path) -> None:
+    (home / OFFERS_FILE).mkdir(parents=True, exist_ok=True)
+    words = "fichier des offres inutilisable"
+    _clean_refusal(home, tool(home, "offres", {"mode": "coller", "texte": OFFER}), words)
+
+
+def test_a_file_swapped_before_sqlite_opens_it_is_refused(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The file SQLite opens must be the one just checked (device and inode)."""
+    import sqlite3
+
+    real = sqlite3.connect
+
+    def swapped(path: Any, *args: Any, **kwargs: Any) -> sqlite3.Connection:
+        fresh = Path(path).with_name("remplacant")
+        fresh.write_bytes(b"")
+        os.replace(fresh, path)
+        return real(path, *args, **kwargs)
+
+    paste(home)
+    monkeypatch.setattr(sqlite3, "connect", swapped)
+    words = "fichier des offres inutilisable"
+    _clean_refusal(home, tool(home, "offres", {"mode": "lister"}), words)
+
+
+def test_a_database_sqlite_cannot_open_is_a_clean_refusal(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sqlite3
+
+    def refuse(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+        raise sqlite3.OperationalError("unable to open database file")
+
+    monkeypatch.setattr(sqlite3, "connect", refuse)
+    words = "base des offres illisible"
+    _clean_refusal(home, tool(home, "offres", {"mode": "coller", "texte": OFFER}), words)
 
 
 # --- cv_offre ----------------------------------------------------------------------------------
