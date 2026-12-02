@@ -54,7 +54,7 @@ from core.orchestrator.packs import Pack, load_packs
 from core.policy.engine import decide, kill_switch_engaged
 from core.registry.manifest import ToolSpec, validate_plugin
 from core.verification.dates import TIMEZONE
-from core.verification.links import NOT_GIVEN_REFUSAL, link_call, normalise_link
+from core.verification.links import NOT_GIVEN_REFUSAL, exact_link, link_call
 from core.verification.numbers import unread_figures
 from core.verification.trace import Evidence, ToolOutput, tool_output, trace
 from core.verification.user_links import (
@@ -432,8 +432,10 @@ class Bridge:
         of this address (``guard_bridge``), of the bound session once there is one, binds the
         bridge to its session as ``verifier`` does; the address must be in one of that session's
         journaled messages (``user-link`` digests). Returns the refusal, or ``None`` and the
-        address in normal form; each handshake serves once, cited by the journaled check."""
-        link = normalise_link(url) if isinstance(url, str) else None
+        address; each handshake serves once, cited by the journaled check. The address must be
+        exactly its own normal form: a tail the model adds would reach the server (second
+        review of PR2)."""
+        link = exact_link(url)
         if link is None:
             return NOT_GIVEN_REFUSAL, frozenset()
         bound = self.session_id

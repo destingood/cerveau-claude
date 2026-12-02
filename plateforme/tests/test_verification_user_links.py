@@ -34,7 +34,10 @@ def ask(journal: AuditJournal, url: str = LINK, session: str = SESSION) -> str:
 
 
 def test_a_handshake_names_the_address_by_its_digest_only(journal: AuditJournal) -> None:
-    handshake = ask(journal, "HTTPS://Emplois.Fictive.example:443/offres/42.")
+    for other in ("HTTPS://Emplois.Fictive.example:443/offres/42", f"{LINK} ", f" {LINK}"):
+        with pytest.raises(ValueError, match="forme normale"):  # second review: exact form only
+            ask(journal, other)
+    handshake = ask(journal, LINK)
     [line] = journal.path.read_text(encoding="utf-8").splitlines()
     entry = json.loads(line)
     assert entry["request_id"].startswith(f"{ul.LINK_REQUEST_PREFIX}{SESSION}:")

@@ -30,7 +30,7 @@ from typing import Any, Final
 
 from core.audit.chain import AuditJournal
 from core.audit.keyed import Digester
-from core.verification.links import LINK_DOMAIN, normalise_link
+from core.verification.links import LINK_DOMAIN, exact_link
 from core.verification.user_said import (
     DRAFT_DOMAIN,
     HOOK_SOURCE,
@@ -69,10 +69,11 @@ def record_link_request(
     url: str,
 ) -> str:
     """The handshake of an ``offres`` link call, journaled before the bridge receives it, sealed;
-    returns its id. An address without a normal form raises ``ValueError``: the hook refuses."""
-    link = normalise_link(url)
+    returns its id. An address that is not exactly its own normal form (a tail added, another
+    writing, none at all) raises ``ValueError``: the hook refuses (second review of PR2)."""
+    link = exact_link(url)
     if link is None:
-        raise ValueError("adresse illisible")
+        raise ValueError("adresse hors de sa forme normale")
     handshake = uuid.uuid4().hex
     journal.append(
         actor="interface",

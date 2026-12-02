@@ -25,7 +25,7 @@ from core.audit.chain import AuditJournal
 from core.emploi.profile import PROFILE_PATH
 from core.mcp.adapter import McpPlugin
 from core.verification import user_links, user_said
-from core.verification.links import NOT_GIVEN_REFUSAL
+from core.verification.links import NOT_GIVEN_REFUSAL, exact_link
 from interfaces.mcp_server.server import LINK_AMBIGUOUS, LINK_NO_HANDSHAKE, Bridge
 from plugins.emploi.offers import OFFERS_FILE
 from plugins.emploi.server import build_server as emploi_server
@@ -214,11 +214,63 @@ def test_the_adapter_refuses_a_link_without_proof_before_the_call(
 
 def test_the_adapter_lets_a_proved_link_and_a_paste_through(home: Path) -> None:
     (_, result), _, pages = _adapter_call(
-        home, {"mode": "lien", "url": f"{LINK}."}, user_links=frozenset({LINK})
+        home, {"mode": "lien", "url": LINK}, user_links=frozenset({LINK})
     )
-    assert result["offre"]["source"] == "lien" and pages.asked == [f"{LINK}."]
+    assert result["offre"]["source"] == "lien" and pages.asked == [LINK]
     (_, pasted), _, _ = _adapter_call(home, {"mode": "coller", "texte": "Vendeur fictif"})
     assert pasted["offre"]["source"] == "coller"
+
+
+TAILS = [
+    f"{LINK}.,",
+    f"{LINK} ",
+    f"{LINK}.",
+    f"{LINK}…»!?",
+    "HTTPS://Emplois.fictive.example/offres/42",
+]
+
+
+@pytest.mark.parametrize("url", TAILS)
+def test_the_adapter_refuses_a_tail_on_a_proved_link(home: Path, url: str) -> None:
+    """Second review of PR2 (HIGH): the fetcher sends what it is given; a tail the model adds to
+    an address the user gave would reach the server. Only the exact normal form passes."""
+    error, journaled, pages = _adapter_call(
+        home, {"mode": "lien", "url": url}, user_links=frozenset({LINK})
+    )
+    assert isinstance(error, ToolException) and NOT_GIVEN_REFUSAL in str(error)
+    assert [e["payload"]["status"] for e in journaled] == ["lien_non_donne"]
+    assert pages.asked == []
+
+
+@pytest.mark.parametrize("url", TAILS)
+def test_the_bridge_refuses_a_tail_on_a_link_the_user_gave(home: Path, url: str) -> None:
+    pages = Pages({LINK: OFFER, url: OFFER})
+    session = bridge(home, pages)
+    said(session, f"Lis cette offre : {LINK}.")
+    asked(session, LINK)  # even with a handshake of the address the user gave,
+    if exact_link(url) is not None:
+        asked(session, url)  # and of the other one when the hook could journal it
+    assert NOT_GIVEN_REFUSAL in refused(link(session, url))
+    assert pages.asked == [] and statuses(session) == ["lien_non_donne"]
+
+
+def test_the_plugin_fetches_the_exact_normal_form_only(home: Path) -> None:
+    """Behind any check, the plugin itself reads only an address that is its own normal form,
+    and reads exactly that: never a raw argument with a space or another writing."""
+    pages = Pages({LINK: OFFER})
+    server = emploi_server(home, home / "config", fetcher=pages)
+
+    async def go(url: str) -> Any:
+        from mcp import Client
+
+        async with Client(server) as client:
+            return await client.call_tool("offres", {"mode": "lien", "url": url})
+
+    for url in (f"{LINK} ", "https://Emplois.fictive.example/offres/42", f"{LINK}#a b"):
+        result = asyncio.run(go(url))
+        assert result.is_error and "forme normale" in result.content[0].text  # type: ignore[union-attr]
+    assert pages.asked == []
+    assert not asyncio.run(go(LINK)).is_error and pages.asked == [LINK]
 
 
 def test_a_denied_site_is_refused_as_such_first(home: Path) -> None:
