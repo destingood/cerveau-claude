@@ -33,6 +33,10 @@ A business case (``business``) gives the companies the fake API Recherche d'entr
 the INSEE datasets the fake Melodi API serves to the real entreprises and insee_stats servers; a
 company may carry a director and an address the plugin must drop, and an API may be down (ADR-063).
 
+An emploi case (``emploi``) gives the job profile the real emploi server reads in the run's
+temporary home: the fictional example of the pack by default, or the case's own, or none; the
+CV and the letter it writes stay in that home (ADR-078).
+
 A learning case (``learning``) runs the learning loop's own code with no model, in a temporary
 home: feedback with its notes, the harvest of patterns, a challenger's lesson, writes aimed past
 the learned layer, a promotion on synthetic eval reports, forecasts and the weekly report
@@ -977,6 +981,20 @@ class BusinessFixture(_Data):
         return self
 
 
+class EmploiFixture(_Data):
+    """The job profile of an emploi case, in the run's temporary home (ADR-078): ``profil``
+    replaces the pack's fictional example; ``absent`` leaves no profile at all."""
+
+    profil: dict[str, Any] | None = None
+    absent: bool = False
+
+    @model_validator(mode="after")
+    def _one_profile(self) -> EmploiFixture:
+        if self.absent and self.profil is not None:
+            raise ValueError("emploi : absent et profil s'excluent")
+        return self
+
+
 class Case(_Data):
     id: str = Field(pattern=CASE_ID)
     suite: Suite
@@ -997,6 +1015,7 @@ class Case(_Data):
     cyber: CyberFixture | None = None  # the sources the cyber tools read (pack cyber)
     legal: LegalFixture | None = None  # the Légifrance API the legal tools read
     business: BusinessFixture | None = None  # the APIs the business tools read
+    emploi: EmploiFixture | None = None  # the profile the emploi tools read (ADR-078)
     expect: Expect = Expect()
 
     @model_validator(mode="after")

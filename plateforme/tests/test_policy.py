@@ -313,11 +313,13 @@ def test_phase_2_classes() -> None:
         "finance": frozenset({"LECTURE", "CALCUL"}),
         "code": frozenset({"LECTURE", "CALCUL", "EXECUTION_ISOLEE"}),  # ADR-049, ADR-051
         "business": frozenset({"LECTURE", "CALCUL"}),  # ADR-063
+        "emploi": frozenset({"LECTURE", "CALCUL", "ECRITURE_INTERNE"}),  # ADR-078
     }
-    assert frozenset({"CALCUL", "EXECUTION_ISOLEE"}) == ROUTED_ACTION_CLASSES
+    assert frozenset({"CALCUL", "EXECUTION_ISOLEE", "ECRITURE_INTERNE"}) == ROUTED_ACTION_CLASSES
     assert phase_action_classes("finance") == frozenset({"LECTURE", "CALCUL"})
     assert phase_action_classes("code") == frozenset({"LECTURE", "CALCUL", "EXECUTION_ISOLEE"})
     assert phase_action_classes("business") == frozenset({"LECTURE", "CALCUL"})
+    assert phase_action_classes("emploi") == frozenset({"LECTURE", "CALCUL", "ECRITURE_INTERNE"})
     for domain in ("generaliste", "recherche", "cyber", "juridique_fr", "test", "inconnu", ""):
         assert phase_action_classes(domain) == PHASE_ACTION_CLASSES
 
@@ -332,11 +334,15 @@ GRANTED_BEYOND_READING = {
     ("CALCUL", "code"),  # ADR-049
     ("EXECUTION_ISOLEE", "code"),  # ADR-051
     ("CALCUL", "business"),  # ADR-063
+    ("CALCUL", "emploi"),  # ADR-078
+    ("ECRITURE_INTERNE", "emploi"),  # ADR-078: the CV and the letter, under var/emploi/
 }
 
 
 @given(
-    domain=st.sampled_from(["generaliste", "finance", "recherche", "code", "business", "test"]),
+    domain=st.sampled_from(
+        ["generaliste", "finance", "recherche", "code", "business", "emploi", "test"]
+    ),
     known=st.booleans(),
     action_class=st.sampled_from(ACTION_CLASSES),
     level=st.sampled_from(LEVELS),
@@ -399,6 +405,45 @@ def test_the_real_business_domain_computes_at_its_level() -> None:
     assert (result.autonomy_level, result.decision, result.effect) == (level, "auto", "executer")
     assert _decide(AUTONOMY, "business", "COMMUNICATION_EXTERNE").effect == "refuser"
     assert _decide(AUTONOMY, "generaliste", "CALCUL").effect == "refuser"
+
+
+def test_every_path_of_the_emploi_domain() -> None:
+    """ADR-078: every level, class, kill switch, live state and gate answer. The emploi domain
+    reads, computes and writes (its CV and letter under var/emploi/) where the matrix says
+    ``auto``, without the kill switch, live or a gate answer; it never sends, deletes nor orders
+    anything, at any level: COMMUNICATION_EXTERNE stays refused (ADR-036 D5)."""
+    autonomies = {level: _at(level, domain="emploi") for level in LEVELS}
+    for level, action_class, kill, live, gate in product(
+        LEVELS, ACTION_CLASSES, (False, True), (False, True), GATES
+    ):
+        result = _decide(
+            autonomies[level], "emploi", action_class, kill_switch=kill, live_enabled=live,
+            risk_gate=gate,
+        )  # fmt: skip
+        cell = SPEC_MATRIX[action_class][LEVELS.index(level)]
+        granted = action_class in ("LECTURE", "CALCUL", "ECRITURE_INTERNE") and cell == "auto"
+        expected = granted and not kill and not live and gate is None
+        assert result.effect == ("executer" if expected else "refuser")
+        if action_class in ("COMMUNICATION_EXTERNE", "IRREVERSIBLE", "FINANCIERE"):
+            assert result.effect == "refuser"
+
+
+def test_the_real_emploi_domain_writes_at_n1_and_never_sends() -> None:
+    """ADR-078: emploi enters at N1 (an exception to D3), for ECRITURE_INTERNE only."""
+    assert AUTONOMY.domains["emploi"].level == "N1"
+    assert AUTONOMY.domains["emploi"].max_level == "N1"
+    written = _decide(AUTONOMY, "emploi", "ECRITURE_INTERNE")
+    assert (written.autonomy_level, written.decision, written.effect) == ("N1", "auto", "executer")
+    sent = _decide(AUTONOMY, "emploi", "COMMUNICATION_EXTERNE")
+    assert (sent.decision, sent.effect) == ("refus", "refuser")
+    assert sent.reasons == (
+        "matrice COMMUNICATION_EXTERNE × N1 : brouillon",
+        "« brouillon » n'est pas encore mis en œuvre : refus",
+    )
+    for other in ("generaliste", "business", "finance", "code"):  # nobody else writes
+        assert _decide(AUTONOMY, other, "ECRITURE_INTERNE").effect == "refuser"
+    killed = _decide(AUTONOMY, "emploi", "ECRITURE_INTERNE", kill_switch=True)
+    assert (killed.effect, killed.autonomy_level) == ("refuser", "N0")
 
 
 @pytest.mark.parametrize("level", LEVELS)

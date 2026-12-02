@@ -37,3 +37,4 @@ packs:
   cyber: [infra]            # défense de tes machines et services : leur description
   juridique_fr: []          # questions juridiques : souvent personnelles, rien par défaut
   business: [business, contenu]
+  emploi: []                # ADR-078 : aucun souvenir ; le profil seul, par ses outils

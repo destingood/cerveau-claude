@@ -1,0 +1,15 @@
+{"id": "em-001", "tool": "profil", "arguments": {}, "expected": {"is_error": false, "contains": "\"nom\":\"{{identite.nom}}\""}}
+{"id": "em-002", "tool": "profil", "arguments": {}, "expected": {"is_error": false, "contains": "\"id\":\"exp-boutique-r1\""}}
+{"id": "em-003", "tool": "cv", "arguments": {"document": "cv_ats"}, "expected": {"is_error": false, "contains": "\"chemin\":\"var/emploi/sorties/"}}
+{"id": "em-004", "tool": "cv", "arguments": {"document": "cv_design"}, "expected": {"is_error": false, "contains": "\"display\":\"1\u00a0page\""}}
+{"id": "em-005", "tool": "cv", "arguments": {"document": "cv_ats", "selection": ["exp-boutique", "exp-boutique-r1", "comp-nego"]}, "expected": {"is_error": false, "contains": "\"display\":\"3\u00a0éléments\""}}
+{"id": "em-006", "tool": "cv", "arguments": {"document": "cv_ats", "reformulations": {"exp-boutique-r1": "Objectif de ventes dépassé : 112 % au premier trimestre 2026."}}, "expected": {"is_error": false, "contains": "\"display\":\"1\u00a0reformulation\""}}
+{"id": "em-007", "tool": "cv", "arguments": {"document": "cv_ats", "reformulations": {"exp-boutique-r1": "Objectif de ventes dépassé : 130 % au premier trimestre 2026."}}, "expected": {"is_error": true, "contains": "chiffre ou date absent de l'élément d'origine (nombre)"}}
+{"id": "em-008", "tool": "cv", "arguments": {"document": "cv_ats", "reformulations": {"exp-boutique-r1": "112 % de l'objectif de ventes au premier trimestre 2026, en négociant en allemand."}}, "expected": {"is_error": true, "contains": "terme absent du profil (langue)"}}
+{"id": "em-009", "tool": "cv", "arguments": {"document": "cv_ats", "reformulations": {"exp-boutique": "Responsable de magasin"}}, "expected": {"is_error": true, "contains": "élément non modifiable"}}
+{"id": "em-010", "tool": "cv", "arguments": {"document": "cv_ats", "selection": ["exp-inventee"]}, "expected": {"is_error": true, "contains": "selection[0] : identifiant inconnu"}}
+{"id": "em-011", "tool": "cv", "arguments": {"document": "lettre", "lettre_texte": "Madame, Monsieur,\n\nTitulaire d'un BTS, je dépasse mes objectifs de vente.\n\n{{identite.prenom}} {{identite.nom}}"}, "expected": {"is_error": false, "contains": "\"document\":\"lettre\""}}
+{"id": "em-012", "tool": "cv", "arguments": {"document": "lettre", "lettre_texte": "Titulaire d'un master, je postule."}, "expected": {"is_error": true, "contains": "terme absent du profil (diplome)"}}
+{"id": "em-013", "tool": "cv", "arguments": {"document": "lettre", "lettre_texte": "Je postule. {{identite.salaire}}"}, "expected": {"is_error": true, "contains": "variable inconnue"}}
+{"id": "em-014", "tool": "cv", "arguments": {"document": "cv_ats", "lettre_texte": "Bonjour"}, "expected": {"is_error": true, "contains": "lettre_texte réservé à la lettre"}}
+{"id": "em-015", "tool": "cv", "arguments": {"document": "cv_ats", "reformulations": {"exp-boutique-r1": "112 % de l'objectif en mars 2024."}}, "expected": {"is_error": true, "contains": "(nombre)"}}

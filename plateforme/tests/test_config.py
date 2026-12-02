@@ -533,6 +533,7 @@ def test_every_golden_gate_has_its_floor() -> None:
         "cyber_golden_min_score": 0.80,
         "juridique_fr_golden_min_score": 0.80,
         "business_golden_min_score": 0.80,
+        "emploi_golden_min_score": 0.80,  # ADR-078
     }
 
 

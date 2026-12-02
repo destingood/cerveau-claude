@@ -483,6 +483,7 @@ GOLDEN_FLOORS: Mapping[str, float] = MappingProxyType(
         "cyber_golden_min_score": 0.80,
         "juridique_fr_golden_min_score": 0.80,
         "business_golden_min_score": 0.80,
+        "emploi_golden_min_score": 0.80,  # ADR-078, set on 2026-12-02 before any measure
     }
 )
 # The highest level each domain may ever reach, from the table of section 9.2 (ADR-043). The
@@ -496,12 +497,14 @@ DOMAIN_MAX_LEVELS: Mapping[str, str] = MappingProxyType(
         "cyber": "N1",
         "juridique_fr": "N1",
         "business": "N1",
+        "emploi": "N1",  # ADR-078
     }
 )
 # The level a domain without a signed promotion rule may hold: generaliste keeps the N1 of phase
 # 1, every other domain enters and stays at N0 (D3, ADR-043). Only an ADR raises it here; a
-# domain under ``promotion`` is capped by the user's signatures instead.
-UNSIGNED_LEVELS: Mapping[str, str] = MappingProxyType({"generaliste": "N1"})
+# domain under ``promotion`` is capped by the user's signatures instead. ADR-078 (the user's
+# decision of 2026-12-02): emploi enters at N1, for ECRITURE_INTERNE under var/emploi/ only.
+UNSIGNED_LEVELS: Mapping[str, str] = MappingProxyType({"generaliste": "N1", "emploi": "N1"})
 
 
 class EvalThresholds(_Strict):
@@ -512,6 +515,7 @@ class EvalThresholds(_Strict):
     cyber_golden_min_score: Score | Marker
     juridique_fr_golden_min_score: Score | Marker
     business_golden_min_score: Score | Marker
+    emploi_golden_min_score: Score | Marker
     behavior_suites_R1_to_R5_pass_rate: Score
     # The largest drop of score against the reference run that passes (R9): a score lies in [0, 1].
     regression_block_delta: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] | Marker
@@ -1293,6 +1297,10 @@ FEATURES: dict[str, Feature] = {
     "evals.gate.business": Feature(
         "Seuil du golden set Business",
         ("evals:thresholds.business_golden_min_score", "evals:thresholds.regression_block_delta"),
+    ),
+    "evals.gate.emploi": Feature(
+        "Seuil du golden set Emploi & CV (ADR-078)",
+        ("evals:thresholds.emploi_golden_min_score", "evals:thresholds.regression_block_delta"),
     ),
     "learning.calibration_drift": Feature(
         "Dérive de calibration des prévisions (rétrogradation, ADR-064)", ("evals:calibration",)

@@ -11,6 +11,9 @@ dates and reading day, taken from the tool output and checked by strict patterns
 service-public page brings the update date found on it, if any. Any legal source, or a question
 routed to ``juridique_fr``, adds the R16 warning.
 
+The emploi pack (ADR-078) adds its own warning to every answer routed to it: the CV and the
+letter come from the user's profile alone, after a truthfulness check, and nothing is sent.
+
 The business pack (I5, I8) does the same: a company search is dated by its reading day, a
 statistic of INSEE by its dataset, update date and reading day; a question routed to
 ``business`` adds its R16 warning, and the draft marker when the question asks for a text to
@@ -70,6 +73,11 @@ NOTICES: dict[str, str] = {
     "brouillon": (
         "Brouillon — non envoyé : CERVEAU n'a aucun outil d'envoi ; relire avant tout usage (D22)."
     ),
+    "emploi": (
+        "Aide à la décision personnelle : CV et lettre tirés de ton seul profil, après un contrôle "
+        "de véracité ; rien n'est envoyé, CERVEAU n'a aucun outil d'envoi. Relire chaque document "
+        "avant tout usage (R16, ADR-078)."
+    ),
 }
 OWASP_HOST = "owasp.org"
 LEGIFRANCE_HOST = "legifrance.gouv.fr"
@@ -93,6 +101,7 @@ STATS_NOTICE = (
     "{read}."
 )
 BUSINESS_DOMAIN = "business"
+EMPLOI_DOMAIN = "emploi"
 MAX_SERIES = 10  # dated INSEE notices shown
 _ARTICLE_KEY = re.compile(rf"legifrance:(LEGIARTI\d{{12}}):({_DAY}):({_DAY}|-):({_DAY})", re.ASCII)
 _SERVICE_PUBLIC_KEY = re.compile(rf"service_public:({_DAY})", re.ASCII)
@@ -188,8 +197,13 @@ def page_sources(pages: Iterable[Page]) -> tuple[str, ...]:
 
 
 def domain_sources(domain: str) -> tuple[str, ...]:
-    """A question routed to the legal or business pack always carries its R16 warning."""
-    return {LEGAL_DOMAIN: ("juridique",), BUSINESS_DOMAIN: ("business",)}.get(domain, ())
+    """A question routed to the legal, business or emploi pack always carries its R16 warning."""
+    warnings = {
+        LEGAL_DOMAIN: ("juridique",),
+        BUSINESS_DOMAIN: ("business",),
+        EMPLOI_DOMAIN: ("emploi",),  # ADR-078: nothing is sent
+    }
+    return warnings.get(domain, ())
 
 
 def draft_sources(domain: str, question: str, texts: Iterable[str]) -> tuple[str, ...]:

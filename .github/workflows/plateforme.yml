@@ -54,13 +54,14 @@ jobs:
       # engine, the approvals, the governance, the live adapter, the network guard-rails of the
       # reader plugins (ADR-043), the deep research engine (ADR-045), the code pack (ADR-047), the
       # memory reader (ADR-072), the business, learning, reports, cyber packs, the Claude Code
-      # eval bench (ADR-074), the audit key with its enrolment (ADR-077) and the user's figures
-      # journaled by the hooks (ADR-076).
+      # eval bench (ADR-074), the audit key with its enrolment (ADR-077), the user's figures
+      # journaled by the hooks (ADR-076) and the emploi pack's profile, check and renderer (ADR-078).
       - run: >-
           uv run pytest --cov=core/risk_gate --cov=core/policy --cov=core/approvals
           --cov=core/governance --cov=core.execution.live --cov=core/net --cov=core/research
           --cov=core/code --cov=plugins/legifrance --cov=core/business --cov=core/memory
           --cov=plugins/business_calc --cov=plugins/entreprises --cov=plugins/insee_stats
+          --cov=core/emploi --cov=plugins/emploi --cov=interfaces.cli.emploi
           --cov=core.learning.calibration --cov=core.learning.forecasts --cov=core.learning.layer
           --cov=core.learning.gate --cov=core.learning.patterns --cov=core.learning.champion
           --cov=core/reports --cov=interfaces.cli.report --cov=core.evals.claude_code

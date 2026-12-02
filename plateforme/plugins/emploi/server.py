@@ -1,0 +1,269 @@
+"""MCP server ``emploi``: the profile, read, and the CV and the cover letter, written (ADR-078).
+
+- ``profil`` (LECTURE): the profile with the identity replaced by placeholders, so that the model
+  sees every item by its identifier and never a name, an address, a phone number or an e-mail.
+- ``cv`` (ECRITURE_INTERNE): the truthfulness check (``core/emploi/truth.py``), then a PDF under
+  ``var/emploi/sorties/<id>/`` (``core/emploi/render.py``), where the identity is filled in on the
+  user's machine. It answers relative paths, SHA-256 digests, page counts and the check's report.
+
+Before every call the server reads the profile and the configuration again and asks the policy
+engine, at the domain's effective level and under the kill switch, whether ``ECRITURE_INTERNE`` may
+run in ``emploi``: the adapter already asks, and the plugin does not rely on it. Nothing is sent:
+no network, no e-mail, no tool of class ``COMMUNICATION_EXTERNE``. An error names paths, fields and
+kinds of problem, never a value of the profile (the adapter journals error texts).
+
+No ``from __future__ import annotations`` here: the MCP SDK reads the tool signatures at runtime.
+"""
+
+import hashlib
+import json
+import os
+from collections.abc import Callable
+from pathlib import Path
+from typing import Annotated, Any
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from core.config.loader import ConfigError, load_config
+from core.emploi.lexicon import Lexicon, LexiconError, default_lexicon
+from core.emploi.profile import (
+    ITEM_ID,
+    OUTPUT_DIR,
+    Profil,
+    ProfileError,
+    load_profile,
+    problems_of,
+    profile_location,
+)
+from core.emploi.render import RenderError, render_cv, render_letter
+from core.emploi.truth import (
+    CheckReport,
+    CvRequest,
+    Document,
+    TruthError,
+    check_cv,
+    check_letter,
+)
+from core.finance.views import config_location, home_location
+from core.governance.signatures import effective_autonomy
+from core.policy.engine import decide, kill_switch_engaged
+from core.verification.figures import Figure, count
+from plugins.emploi import __version__
+
+DOMAIN = "emploi"
+WRITE = "ECRITURE_INTERNE"
+INVALID_CONFIG = "configuration invalide : lancer `cerveau config check`"
+NOTHING_SENT = (
+    "Rien n'a été envoyé : le document est sur ta machine, à relire avant tout usage ; CERVEAU n'a "
+    "aucun outil d'envoi (ADR-078)."
+)
+STYLES = {"cv_ats": "ats", "cv_design": "design"}
+# Same texts as plugin.yaml (a test keeps them equal).
+DESCRIPTIONS = {
+    "profil": (
+        "Lit le profil d'emploi de l'utilisateur (var/emploi/profil.yaml, qu'il remplit "
+        "lui-même) : titre, accroche, expériences et leurs résultats, formations, compétences, "
+        "langues (CECRL), permis, mobilité, chacun avec son identifiant. L'identité (nom, "
+        "adresse, téléphone, e-mail, date de naissance, lien) n'est jamais rendue : seulement "
+        "des variables comme {{identite.nom}}, que le rendu PDF remplit sur la machine."
+    ),
+    "cv": (
+        "Écrit un CV (cv_ats : une colonne, lisible par les logiciels de tri ; cv_design : deux "
+        "colonnes et une couleur) ou une lettre de motivation en PDF sous var/emploi/sorties/, "
+        "depuis le profil seul. selection : identifiants et ordre des éléments (vide : tout le "
+        "profil) ; reformulations : {identifiant d'un résultat ou accroche: texte} ; lettre_texte "
+        "avec les variables {{identite.*}}. Un contrôle de véracité refuse tout ajout : poste, "
+        "employeur, dates, diplôme, compétence, langue ou chiffre absents du profil. Rend les "
+        "chemins relatifs, le SHA-256 et le nombre de pages ; rien n'est envoyé."
+    ),
+}
+READS = ToolAnnotations(
+    read_only_hint=True, idempotent_hint=True, destructive_hint=False, open_world_hint=False
+)
+WRITES = ToolAnnotations(
+    read_only_hint=False, idempotent_hint=True, destructive_hint=False, open_world_hint=False
+)
+INSTRUCTIONS = (
+    "Profil d'emploi et CV de l'utilisateur, pour lui seul (R16). Le profil est la seule source : "
+    "ne jamais ajouter une expérience, un diplôme, une compétence, une langue ni un chiffre ; "
+    "pour ajouter quelque chose, l'utilisateur modifie lui-même var/emploi/profil.yaml. "
+    "L'identité reste des variables {{identite.*}}. Rien n'est envoyé."
+)
+
+Loader = Callable[[], Lexicon]
+
+
+class PublicProfile(BaseModel):
+    """The profile as a model sees it: identity placeholders, every item with its identifier."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    profil: dict[str, Any]
+    elements: Figure
+
+
+class Written(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    chemin: str  # relative to the project
+    sha256: str
+    pages: Figure
+
+
+class CvResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    document: Document
+    dossier: str
+    fichiers: list[Written]
+    controle: CheckReport
+    offre_id: str | None
+    rappel: str
+
+
+def allowed(home: Path, config_dir: Path) -> None:
+    """Refuse unless the policy, read now, lets ``emploi`` write (kill switch first, R4)."""
+    try:
+        config = load_config(config_dir)
+    except ConfigError:
+        raise ToolError(INVALID_CONFIG) from None
+    autonomy = effective_autonomy(config.autonomy, home).autonomy
+    decision = decide(
+        autonomy,
+        request_id="emploi-cv",
+        domain=DOMAIN,
+        action_class=WRITE,
+        kill_switch=kill_switch_engaged(home),
+        live_enabled=config.live.enabled,
+    )
+    if decision.effect != "executer":
+        raise ToolError("refus de la politique : " + " ; ".join(decision.reasons))
+
+
+def output_id(request: CvRequest, profil: Profil) -> str:
+    """The same request on the same profile writes to the same folder, with the same bytes."""
+    canonical = json.dumps(
+        {"demande": request.model_dump(mode="json"), "profil": profil.digest()},
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+
+
+def _folder(home: Path, identifier: str) -> Path:
+    """``var/emploi/sorties/<id>/``, created; a link on the way is refused (no write elsewhere)."""
+    outputs = home / OUTPUT_DIR
+    folder = outputs / identifier
+    for place in (outputs.parent, outputs, folder):
+        if place.is_symlink():
+            raise ToolError("dossier de sortie refusé : lien symbolique sous var/emploi/")
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def write(home: Path, profil: Profil, request: CvRequest, lexicon: Lexicon) -> CvResult:
+    if request.document == "lettre":
+        report = check_letter(profil, request, lexicon)
+        content = None
+    else:
+        content, report = check_cv(profil, request, lexicon)
+    identifier = output_id(request, profil)
+    folder = _folder(home, identifier)
+    target = folder / f"{request.document}.pdf"
+    partial = folder / f".{request.document}.pdf.partiel"
+    if content is None:
+        rendered = render_letter(request.lettre_texte or "", profil.identite, profil.titre, partial)
+    else:
+        rendered = render_cv(content, profil.identite, STYLES[request.document], partial)  # type: ignore[arg-type]
+    partial.replace(target)
+    relative = target.relative_to(home).as_posix()
+    written = Written(
+        chemin=relative,
+        sha256=rendered.sha256,
+        pages=count(f"{request.document}.pages", rendered.pages, "pages"),
+    )
+    return CvResult(
+        document=request.document,
+        dossier=folder.relative_to(home).as_posix(),
+        fichiers=[written],
+        controle=report,
+        offre_id=request.offre_id,
+        rappel=NOTHING_SENT,
+    )
+
+
+def build_server(home: Path, config_dir: Path, lexicon: Loader = default_lexicon) -> MCPServer:
+    server = MCPServer("emploi", version=__version__, instructions=INSTRUCTIONS)
+
+    def profile() -> Profil:
+        try:
+            return load_profile(profile_location(home))
+        except ProfileError as exc:
+            raise ToolError(str(exc)) from None
+
+    def words() -> Lexicon:
+        try:
+            return lexicon()
+        except LexiconError as exc:
+            raise ToolError(str(exc)) from None
+
+    @server.tool(
+        name="profil", description=DESCRIPTIONS["profil"], annotations=READS, structured_output=True
+    )
+    async def profil() -> PublicProfile:
+        found = profile()
+        return PublicProfile(
+            profil=found.public(), elements=count("profil.elements", len(found.items()), "éléments")
+        )
+
+    @server.tool(
+        name="cv", description=DESCRIPTIONS["cv"], annotations=WRITES, structured_output=True
+    )
+    async def cv(
+        document: Annotated[Document, Field(description="cv_ats, cv_design ou lettre")],
+        selection: Annotated[
+            list[Annotated[str, Field(pattern=ITEM_ID)]],
+            Field(max_length=150, description="Identifiants des éléments, dans l'ordre voulu"),
+        ] = [],  # noqa: B006 (the SDK copies the default; a tuple would publish another schema)
+        reformulations: Annotated[
+            dict[
+                Annotated[str, Field(pattern=ITEM_ID)],
+                Annotated[str, Field(min_length=1, max_length=400)],
+            ],
+            Field(max_length=60, description="Identifiant d'un résultat (ou accroche) → texte"),
+        ] = {},  # noqa: B006
+        lettre_texte: Annotated[
+            str | None,
+            Field(min_length=1, max_length=6000, description="Lettre, avec {{identite.*}}"),
+        ] = None,
+        offre_id: Annotated[
+            str | None,
+            Field(pattern=r"^[A-Za-z0-9_-]{1,64}$", description="Offre visée (inutilisé en PR1)"),
+        ] = None,
+    ) -> CvResult:
+        allowed(home, config_dir)
+        try:
+            request = CvRequest(
+                document=document,
+                selection=tuple(selection),
+                reformulations=dict(reformulations),
+                lettre_texte=lettre_texte,
+                offre_id=offre_id,
+            )
+        except ValidationError as exc:
+            raise ToolError("demande invalide : " + " ; ".join(problems_of(exc))) from None
+        try:
+            return write(home, profile(), request, words())
+        except (TruthError, RenderError) as exc:
+            raise ToolError(str(exc)) from None
+
+    return server
+
+
+def main() -> None:
+    environ = dict(os.environ)
+    build_server(home_location(environ), config_location(environ)).run()

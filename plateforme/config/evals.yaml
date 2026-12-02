@@ -6,6 +6,7 @@ thresholds:
   cyber_golden_min_score: 0.80        # D4 (phase 6, ADR-043), fixé le 2026-10-27 avant la première mesure
   juridique_fr_golden_min_score: 0.80 # D4 (phase 6, ADR-043), fixé le 2026-10-27 avant la première mesure
   business_golden_min_score: 0.80     # D4 (phase 6, ADR-043), fixé le 2026-10-29 avant la première mesure
+  emploi_golden_min_score: 0.80       # ADR-078, fixé le 2026-12-02 avant la première mesure
   behavior_suites_R1_to_R5_pass_rate: 1.0   # tolérance zéro
   # Étape B3 du plan (27/11/2026), proposé par Claude, à valider dans la PR : une baisse de plus de
   # 0,02 du score face à l'exécution de référence bloque (R9). Côté strict, sous les 0,03 proposés le

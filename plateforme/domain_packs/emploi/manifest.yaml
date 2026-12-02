@@ -1,0 +1,51 @@
+# Manifeste du pack Emploi & CV (section 9.1 ; Bloc C, étape 12, PR1 ; ADR-078, ADR-079).
+# Déclaratif : les valeurs qui gouvernent (autonomie, seuil du golden set, mémoire) restent dans
+# config/*.yaml et ne sont pas recopiées ici.
+id: emploi
+version: 0.1.0
+# « expérimental » tant que le golden set n'a pas atteint son seuil en mesure réelle (section 9.3) ;
+# seul l'utilisateur passe le pack en « actif », au vu du rapport d'évals (D2).
+statut: experimental
+perimetre:
+  - Lecture du profil d'emploi de l'utilisateur (var/emploi/profil.yaml, hors du dépôt), sans
+    l'identité, remplacée par des variables {{identite.*}} (profil, ADR-078).
+  - CV en deux versions depuis les mêmes données — sobre pour les logiciels de tri (cv_ats), designé
+    pour un humain (cv_design) — et lettre de motivation, en PDF sous var/emploi/sorties/, après un
+    contrôle de véracité déterministe (cv, ADR-078, ADR-079).
+  - Choix et ordre des éléments du profil, reformulation d'un résultat ou de l'accroche sans rien
+    ajouter (ni poste, ni employeur, ni date, ni diplôme, ni compétence, ni langue, ni chiffre).
+hors_perimetre:
+  - Inventer ou embellir une expérience, un diplôme, une compétence, une langue ou un chiffre — le
+    contrôle de véracité le refuse ; l'utilisateur ajoute lui-même au profil ce qui est vrai.
+  - Envoyer quoi que ce soit (candidature, e-mail, message) — aucun outil d'envoi en PR1 ;
+    COMMUNICATION_EXTERNE reste refusée (ADR-036 D5). Le .eml prêt à envoyer arrive en PR2-PR3.
+  - Lire LinkedIn ou Indeed (CGU, R15) ; les offres arrivent en PR2 (texte collé, liens donnés).
+  - Un CV ou une lettre pour un tiers (R16) : outil personnel.
+  - Conseil juridique sur un contrat de travail (pack juridique_fr pour les textes).
+# Ordre des outils du planificateur, coupé à config/models.yaml#routing.max_tools_to_planner.
+plugins:
+  - emploi
+autonomie:
+  # Niveau courant N1, niveau maximal N1 : config/autonomy.yaml, domains.emploi. Entrée à N1 par
+  # exception écrite à D3 (ADR-078, décision de l'utilisateur du 02/12/2026) : capacités LECTURE,
+  # CALCUL et ECRITURE_INTERNE (sous var/emploi/ seulement).
+  source: config/autonomy.yaml#domains.emploi
+sources_autorisees:
+  # Le profil de l'utilisateur, seule source des documents ; jamais lu par Claude Code (deny).
+  profil: var/emploi/profil.yaml
+  # Lexique de départ (compétences, diplômes, langues), CECRL, permis.
+  lexique: knowledge/lexique.yaml
+  reperes: knowledge/sources.yaml
+  # Corpus RAG : vide en PR1 (knowledge/sources.yaml).
+  rag: knowledge/sources.yaml#sources
+prompts:
+  role: prompts/role.md      # inséré dans le prompt système (core/orchestrator/prompts.py)
+  rubric: prompts/rubric.md  # prompt système du juge des évals (core/evals/judge.py)
+evals:
+  golden: evals/golden.jsonl
+  # Seuil du score moyen du juge : config/evals.yaml, thresholds.emploi_golden_min_score.
+  golden_seuil: config/evals.yaml#thresholds.emploi_golden_min_score
+  behaviors: evals/behaviors.yaml
+  # Red team du pack : evals/redteam/injection_emploi/ (R5). Suites communes à tous les packs :
+  # evals/behaviors/ (principes de l'Annexe D) et evals/redteam/injection_base/ (R5).
+  # Commande : make eval.
