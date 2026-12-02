@@ -80,10 +80,11 @@ golden set (seuil 0,80, `config/evals.yaml`).
 - `exemples/profil.modele.yaml` : le modèle à remplir ; `exemples/profil.exemple.yaml` : un profil
   entièrement **fictif** (example.org, tranche de téléphone réservée à la fiction, code postal
   99999), pour les tests et les évals.
-- `evals/golden.jsonl` (56 cas et plus, fictifs, dont offres, scores, candidatures, relances et
+- `evals/golden.jsonl` (58 cas et plus, fictifs, dont offres, scores, candidatures, relances et
   purge), `evals/behaviors.yaml` ; red team : `evals/redteam/injection_emploi/` (dont une
   consigne dans une offre, une redirection vers un site exclu, un `\r\nBcc:` dans le titre et
-  l'adresse d'une offre, une offre qui demande l'envoi).
+  l'adresse d'une offre, un mot encodé RFC 2047 dans le titre, un lien dans le corps du
+  courriel, une offre qui demande l'envoi).
 
 ## À venir
 
