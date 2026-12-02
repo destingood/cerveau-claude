@@ -29,13 +29,12 @@ from pydantic import BaseModel, ConfigDict
 
 from core.emploi.lexicon import normalise
 from core.guardrails.injection import injection_signals
+from core.net.denylist import ALWAYS_DENIED  # the user's decision, in every domain (ADR-080)
 
 MAX_OFFER_CHARS = 30_000
 MAX_LINE_CHARS = 400
 MAX_COMPANY_CHARS = 80
 MAX_COMPANY_WORDS = 6
-# Decision of the user (02/12/2026): never read, whatever the configuration says (ADR-080).
-ALWAYS_DENIED = frozenset({"linkedin", "lnkd.in", "indeed"})
 SectionName = Literal["intro", "profil", "competences", "missions", "atouts", "autre", "texte"]
 REQUIREMENT_SECTIONS: frozenset[SectionName] = frozenset({"profil", "competences", "atouts"})
 HEADINGS: dict[str, SectionName] = {

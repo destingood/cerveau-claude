@@ -65,7 +65,12 @@ from core.net.allowlist import (
     to_env,
     url_allowed,
 )
-from core.net.denylist import DENIED_REFUSAL, UNLISTED_TOOLS, URL_TOOLS, url_denied
+from core.net.denylist import (
+    DENIED_REFUSAL,
+    UNLISTED_TOOLS,
+    URL_TOOLS,
+    url_refused,
+)
 from core.policy.engine import PolicyDecision, decide, kill_switch_engaged
 from core.registry.manifest import PluginManifest, ToolSpec, validate_plugin
 
@@ -503,14 +508,12 @@ class McpPlugin:
         ):  # ADR-058: refused before the call, never sent
             self._journal(spec, shown, status="hors_liste", error=OFF_LIST_REFUSAL)
             raise ToolException(f"{spec.name} : {OFF_LIST_REFUSAL}")
-        denylist = self._scope.web_denylist
         url = arguments.get("url")
         if (
-            denylist is not None
-            and spec.name in URL_TOOLS
+            spec.name in URL_TOOLS
             and url is not None
-            and url_denied(str(url), denylist)
-        ):  # ADR-080: refused before the call, never sent
+            and url_refused(str(url), self._scope.web_denylist)
+        ):  # ADR-080: refused before the call, never sent; LinkedIn and Indeed in every domain
             self._journal(spec, shown, status="site_exclu", error=DENIED_REFUSAL)
             raise ToolException(f"{spec.name} : {DENIED_REFUSAL}")
         isolated = isolation if spec.action_class == ISOLATED else None

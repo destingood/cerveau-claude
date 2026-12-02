@@ -5,7 +5,9 @@ MCP adapter passes it through a whitelist) and never logs or returns it; without
 ``web_search`` answers with an error and ``web_read`` still works. Which URLs may be read is
 decided by the orchestrator (search results or the user's question), not here. When the orchestrator
 sets ``CERVEAU_WEB_ALLOWLIST`` (ADR-058), the search drops the results off that list and the
-reader refuses any hop off it, redirections included.
+reader refuses any hop off it, redirections included. LinkedIn and Indeed are never read nor
+returned, in any domain (the user's decision, ADR-080): the reader refuses them at every hop and
+the search drops their results.
 
 No ``from __future__ import annotations`` here: the MCP SDK reads the tool signatures at runtime.
 """
@@ -19,6 +21,7 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from core.net.allowlist import ALLOWLIST_ENV, parse_env, url_allowed
+from core.net.denylist import named_always_denied
 from core.net.guard import FetchError
 from plugins.web_research import __version__
 from plugins.web_research.fetcher import WebReader
@@ -82,6 +85,7 @@ def build_server(
             hits = await provider.search(query, asked)
         except SearchError as exc:
             raise ToolError(str(exc)) from None
+        hits = [hit for hit in hits if not named_always_denied(hit.url)]  # ADR-080
         if allowlist is not None:
             hits = [hit for hit in hits if url_allowed(hit.url, allowlist)]
         results = [

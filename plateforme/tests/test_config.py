@@ -1525,6 +1525,12 @@ def test_the_emploi_domain_denies_the_sites_whose_terms_forbid_automated_access(
         "glassdoor",
         "apec.fr",
         "monster",
+        # review of PR2: LinkedIn's CDN, and proxies and mirrors that would read any denied site
+        "licdn.com",
+        "translate.goog",
+        "web.archive.org",
+        "archive.org",
+        "archive.ph",
     }
     assert sources.web_denylist("generaliste") is None  # every other domain is unchanged
     assert sources.web_allowlist("emploi") is None  # the web stays open off the list

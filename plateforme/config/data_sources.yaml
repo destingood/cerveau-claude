@@ -170,6 +170,11 @@ web_denylists:
     - glassdoor                       # Terms of Use du 01/07/2026 : « scrape, strip, or mine »
     - apec.fr                         # CGU candidats non lues : refus par défaut (à vérifier)
     - monster                         # Terms du 27/07/2026 : « robots, spiders » interdits
+    - licdn.com                       # CDN de LinkedIn (revue de la PR2)
+    - translate.goog                  # mandataire de Google Traduction : lirait tout site exclu
+    - web.archive.org                 # miroir de l'Internet Archive (couvert aussi par archive.org)
+    - archive.org                     # Internet Archive : copies des pages d'autres sites
+    - archive.ph                      # miroir archive.today
 quality:
   max_staleness_sessions: 1           # D12 : données de clôture
   min_quality_score_above_N1: 0.90    # D12

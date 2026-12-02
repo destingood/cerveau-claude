@@ -5,23 +5,36 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from langchain_core.tools import ToolException
+from mcp import Client
 
+from core.config import load_config
+from core.mcp.adapter import McpPlugin
 from core.net.allowlist import HostError
 from core.net.denylist import (
+    ALWAYS_DENIED,
     DENIED_REFUSAL,
     host_denied,
+    named_always_denied,
     normalise_entry,
     normalise_list,
     url_denied,
+    url_refused,
 )
 from core.net.guard import FetchError
 from plugins.web_research.fetcher import WebReader
+from plugins.web_research.search import Hit
+from plugins.web_research.server import build_server
+from tests.conftest import REPO_ROOT
 from tests.net_doubles import PUBLIC_V4, FakeDns, FakeWeb
+from tests.test_mcp_adapter import digest, entries, make_scope, session, spec
 
 DENIED = normalise_list(["linkedin", "Indeed", "lnkd.in", "apec.fr"])
 LABEL = st.from_regex(r"[a-z]([a-z0-9-]{0,10}[a-z0-9])?", fullmatch=True)
@@ -186,3 +199,97 @@ def test_a_host_off_the_list_is_read_as_before() -> None:
 def test_the_refusal_says_what_to_do_and_names_no_host() -> None:
     assert "coller le texte" in DENIED_REFUSAL
     assert "linkedin" not in DENIED_REFUSAL.lower()
+
+
+# --- LinkedIn and Indeed in every domain; proxies and mirrors for emploi (review of PR2) ---------
+
+EMPLOI = load_config(REPO_ROOT / "config").data_sources.web_denylist("emploi") or frozenset()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www-linkedin-com.translate.goog/jobs/view/1?_x_tr_sl=en",
+        "https://web.archive.org/web/2026/https://www.linkedin.com/jobs/view/1",
+        "https://archive.org/details/offre",
+        "https://archive.ph/AbCdE",
+        "https://media.licdn.com/dms/image/1",
+    ],
+)
+def test_proxies_and_mirrors_of_denied_sites_are_denied_for_emploi(url: str) -> None:
+    """A proxy or a mirror would read a denied site for us: denied like the site itself."""
+    assert url_denied(url, EMPLOI)
+
+
+@pytest.mark.parametrize(
+    ("url", "named"),
+    [
+        ("https://www.linkedin.com/in/x", True),
+        ("https://xn--lnkedin-rog.com/jobs/1", True),  # « lіnkedin », Cyrillic « і »
+        ("https://indeed.co.uk/viewjob", True),
+        ("https://offres.example.org/1", False),
+        ("http://169.254.169.254/latest/meta-data/", False),  # left to the anti-SSRF guard
+        ("not a url", False),
+    ],
+)
+def test_without_a_list_only_the_names_of_linkedin_and_indeed_are_denied(
+    url: str, named: bool
+) -> None:
+    """Without a domain's list, an address or an unreadable URL keeps the guard's refusal."""
+    assert named_always_denied(url) is named
+    assert url_refused(url, None) is named
+    assert url_refused(url, frozenset({"apec.fr"})) is (named or "example.org" not in url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["https://www.linkedin.com/in/x", "https://lnkd.in/abc", "https://fr.indeed.com/viewjob"],
+)
+def test_the_reader_refuses_linkedin_and_indeed_without_any_list(url: str) -> None:
+    """R15, the user's decision: a reader with no list still never asks them (no DNS query)."""
+    web, dns = FakeWeb(), FakeDns({httpx.URL(url).host: [PUBLIC_V4]})
+    with pytest.raises(FetchError, match="ADR-080"):
+        _read(_reader(web, dns, None), url)
+    assert dns.queries == [] and web.requests == []
+
+
+def test_the_adapter_refuses_linkedin_in_a_domain_without_a_list(tmp_path: Path) -> None:
+    """generaliste has no denylist: web_read of LinkedIn is refused all the same, never sent."""
+    scope = make_scope(tmp_path)
+    assert scope.domain == "generaliste" and scope.web_denylist is None
+    url = "https://www.linkedin.com/jobs/view/1"
+
+    async def go(plugin: McpPlugin) -> Any:
+        return await plugin.call(spec(plugin, "web_read"), {"url": url})
+
+    with pytest.raises(ToolException, match="ADR-080"):
+        session(scope, go)
+    [entry] = entries(scope)
+    assert entry["payload"]["status"] == "site_exclu"
+    assert entry["payload"]["arguments"] == {"url": digest(url)}
+    assert scope.budget.tool_calls == 0  # never sent, never counted
+
+
+class Provider:
+    name = "fake"
+
+    async def search(self, query: str, count: int) -> list[Hit]:
+        return [
+            Hit("Offre", "https://www.linkedin.com/jobs/view/1", "a"),
+            Hit("Offre", "https://fr.indeed.com/viewjob?jk=1", "b"),
+            Hit("Offre", "https://offres.example.org/1", "c"),
+        ]
+
+
+def test_web_search_never_returns_linkedin_or_indeed() -> None:
+    """The search server drops them in every domain, with or without a list of hosts."""
+
+    async def go() -> Any:
+        async with Client(build_server(Provider(), _reader(FakeWeb(), FakeDns({}), None))) as c:
+            return await c.call_tool("web_search", {"query": "vendeur"})
+
+    result = asyncio.run(go())
+    assert not result.is_error and result.structured_content is not None
+    urls = [hit["url"] for hit in result.structured_content["results"]]
+    assert urls == ["https://offres.example.org/1"]
+    assert {"linkedin", "lnkd.in", "indeed"} == ALWAYS_DENIED
