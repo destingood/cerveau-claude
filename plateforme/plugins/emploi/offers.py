@@ -93,7 +93,10 @@ class OfferStore:
         except sqlite3.Error:
             raise StorageError(UNREADABLE) from None
         try:
-            _same_file(self.path, checked)  # nothing swapped in before SQLite opened it
+            # SQLite opens the file in connect (a test holds it): nothing was swapped in before
+            # it did. Left: a swap and a swap back between connect and this check, or of a
+            # parent folder, which needs write access to the 0700 folders (ADR-080).
+            _same_file(self.path, checked)
             with connection:
                 connection.execute(_SCHEMA)
                 yield connection
@@ -154,11 +157,13 @@ class OfferStore:
 
 
 def _same_file(path: Path, opened: os.stat_result) -> None:
-    """``path`` is, without following a link, the regular file ``opened``."""
+    """``path`` is, without following a link, the regular file ``opened``, and its only name: a
+    hard link would share the user's offers with a file elsewhere (second review of PR2)."""
     here = os.lstat(path)
-    if not stat.S_ISREG(here.st_mode) or (here.st_dev, here.st_ino) != (
-        opened.st_dev,
-        opened.st_ino,
+    if (
+        not stat.S_ISREG(here.st_mode)
+        or here.st_nlink != 1
+        or (here.st_dev, here.st_ino) != (opened.st_dev, opened.st_ino)
     ):
         raise StorageError(UNUSABLE)
 

@@ -345,6 +345,18 @@ def test_a_corrupt_database_is_a_clean_refusal(home: Path) -> None:
     _clean_refusal(home, letter(home, LETTER, "off-1"), words)
 
 
+def test_a_hard_link_in_place_of_the_database_is_refused(home: Path, tmp_path: Path) -> None:
+    """Second review of PR2: a hard link would share the offers with a file elsewhere."""
+    elsewhere = tmp_path / "ailleurs.db"
+    elsewhere.write_bytes(b"")
+    (home / OFFERS_FILE).parent.mkdir(parents=True, exist_ok=True)
+    os.link(elsewhere, home / OFFERS_FILE)
+    words = "fichier des offres inutilisable"
+    _clean_refusal(home, tool(home, "offres", {"mode": "coller", "texte": OFFER}), words)
+    _clean_refusal(home, tool(home, "offres", {"mode": "lister"}), words)
+    assert elsewhere.read_bytes() == b""
+
+
 def test_a_folder_in_place_of_the_database_is_refused(home: Path) -> None:
     (home / OFFERS_FILE).mkdir(parents=True, exist_ok=True)
     words = "fichier des offres inutilisable"

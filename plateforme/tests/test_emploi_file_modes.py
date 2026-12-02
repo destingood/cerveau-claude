@@ -69,3 +69,21 @@ def test_a_link_planted_after_the_check_is_not_followed(
     shown = " ".join(getattr(block, "text", "") for block in result.content)
     assert "fichier des offres inutilisable" in shown
     assert mode(target) == 0o644 and target.read_bytes() == b""
+
+
+@pytest.mark.skipif(not Path("/proc/self/fd").is_dir(), reason="/proc (Linux)")
+def test_sqlite_holds_the_file_once_connected(tmp_path: Path) -> None:
+    """Second review of PR2: the offers store checks the file again right after
+    ``sqlite3.connect``; that check covers what SQLite reads only if SQLite opens the file in
+    ``connect``, not at its first statement. This holds the assumption."""
+    import sqlite3
+
+    path = tmp_path / "offres.db"
+    path.write_bytes(b"")
+    connection = sqlite3.connect(path)
+    try:
+        fds = Path("/proc/self/fd")
+        held = {(fds / fd).resolve() for fd in os.listdir(fds) if (fds / fd).exists()}
+        assert path.resolve() in held
+    finally:
+        connection.close()
