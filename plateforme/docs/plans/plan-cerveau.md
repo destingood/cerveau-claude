@@ -572,6 +572,10 @@ hook au-dessus de 150 ms, premier démarrage après un changement compris ; `bra
      mot-nombre. Corpus 28/28 et 22/22 ; golden sets intacts ; ≈ 8 ms par hook sur 30 000 entrées.
      Rien ne s'active avant que tu déclares le pont dans `usage/.mcp.json` ; sept points à vérifier
      sur ton PC (ADR-076, « Mise en service »), Claude Code 2.1.328 au moins.
+     Seconde relecture le 02/12, corrigée : lecture limitée au dossier d'usage (`.env` et `secrets/`
+     n'y sont plus lisibles), compaction bloquée, chiffres collés par un caractère invisible refusés,
+     chiffres romains, sosies et mots de quantité vérifiés, réglages figés pendant la session, erreur
+     d'API journalisée ; ton choix : ton message est bloqué si Python ne démarre pas.
   4. Plus tard : `proposer_action` ne mène à rien (le résumé est perdu, son empreinte se devine) ; il
      faudra une file d'intentions hors de portée de Claude (étape de la chaîne d'approbation). Chaque
      appel lance un nouveau processus : 1,2 à 1,6 s pour un outil de 8 ms.
