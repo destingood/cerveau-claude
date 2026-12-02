@@ -1,0 +1,140 @@
+# Lexique de départ du pack Emploi & CV (ADR-078) : compétences, diplômes et langues, chacun avec
+# ses synonymes. Le contrôle de véracité (core/emploi/truth.py) y cherche, sans casse ni accents,
+# par mots entiers, chaque terme qu'un texte du modèle revendique : une reformulation ou une lettre
+# qui nomme un terme absent du profil est refusée, catégorie nommée, valeur jamais citée. Un terme
+# absent du lexique n'est pas contrôlé : la liste s'allonge quand les évals le justifient (R13).
+# Chaque forme n'apparaît qu'une fois dans tout le fichier (un test le vérifie).
+version: 1
+competences:
+  - libelle: Négociation
+    synonymes: [négocier, négociateur, négociatrice, négociations]
+  - libelle: Prospection
+    synonymes: [prospecter, prospection téléphonique, phoning, démarchage]
+  - libelle: Vente
+    synonymes: [vendre, techniques de vente, vente conseil, vente en magasin]
+  - libelle: Relation client
+    synonymes: [service client, relation clientèle, satisfaction client, fidélisation]
+  - libelle: Gestion de projet
+    synonymes: [gestion de projets, chef de projet, conduite de projet, pilotage de projet]
+  - libelle: Management
+    synonymes: [manager, encadrement, management d'équipe, encadrer une équipe]
+  - libelle: Comptabilité
+    synonymes: [comptable, tenue de comptabilité]
+  - libelle: Paie
+    synonymes: [gestion de la paie, bulletins de paie]
+  - libelle: Contrôle de gestion
+    synonymes: [contrôleur de gestion, contrôleuse de gestion]
+  - libelle: Marketing digital
+    synonymes: [marketing numérique, webmarketing, marketing en ligne]
+  - libelle: Référencement naturel
+    synonymes: [SEO]
+  - libelle: Référencement payant
+    synonymes: [SEA, Google Ads]
+  - libelle: Réseaux sociaux
+    synonymes: [community management, community manager, social media]
+  - libelle: Rédaction
+    synonymes: [rédactionnel, rédiger, copywriting]
+  - libelle: Excel
+    synonymes: [Microsoft Excel, tableur]
+  - libelle: Word
+    synonymes: [Microsoft Word, traitement de texte]
+  - libelle: PowerPoint
+    synonymes: [Microsoft PowerPoint]
+  - libelle: CRM
+    synonymes: [gestion de la relation client, logiciel CRM]
+  - libelle: Salesforce
+  - libelle: HubSpot
+  - libelle: SAP
+  - libelle: Python
+  - libelle: Java
+  - libelle: JavaScript
+    synonymes: [JS]
+  - libelle: TypeScript
+  - libelle: SQL
+    synonymes: [PostgreSQL, MySQL]
+  - libelle: Linux
+  - libelle: Docker
+  - libelle: Git
+    synonymes: [GitHub, GitLab]
+  - libelle: Photoshop
+    synonymes: [Adobe Photoshop]
+  - libelle: Illustrator
+    synonymes: [Adobe Illustrator]
+  - libelle: After Effects
+    synonymes: [Adobe After Effects]
+  - libelle: Premiere Pro
+    synonymes: [Adobe Premiere]
+  - libelle: Figma
+  - libelle: Montage vidéo
+    synonymes: [monteur vidéo, monteuse vidéo, montage de vidéos]
+  - libelle: Logistique
+    synonymes: [supply chain, chaîne logistique, gestion des stocks]
+  - libelle: Achats
+    synonymes: [acheteur, acheteuse, gestion des achats]
+  - libelle: Recrutement
+    synonymes: [recruter, recruteur, recruteuse, chargé de recrutement]
+  - libelle: Animation de formations
+    synonymes: [formateur, formatrice, animer des formations]
+  - libelle: Merchandising
+    synonymes: [marchandisage, visual merchandising]
+  - libelle: Encaissement
+    synonymes: [tenue de caisse, caisse enregistreuse]
+  - libelle: Analyse de données
+    synonymes: [data analyse, data analysis, analyste de données]
+  - libelle: Cybersécurité
+    synonymes: [sécurité informatique]
+  - libelle: Soudure
+    synonymes: [soudeur, soudeuse, soudage]
+  - libelle: Conduite d'engins
+    synonymes: [CACES]
+  - libelle: Secourisme
+    synonymes: [SST, sauveteur secouriste du travail, PSC1]
+  - libelle: HACCP
+    synonymes: [hygiène alimentaire]
+diplomes:
+  - libelle: CAP
+    synonymes: [certificat d'aptitude professionnelle]
+  - libelle: BEP
+  - libelle: Bac
+    synonymes: [baccalauréat, bac pro, bac professionnel, bac général, bac technologique]
+  - libelle: Bac+2
+    synonymes: [BTS, DUT, DEUG, DEUST]
+  - libelle: Bac+3
+    synonymes: [licence, licence professionnelle, bachelor]
+  - libelle: Bac+4
+    synonymes: [master 1]  # « maîtrise » écarté : « je maîtrise » est un verbe
+  - libelle: Bac+5
+    synonymes: [master, master 2, diplôme d'ingénieur, ingénieur diplômé, MBA]
+  - libelle: Bac+8
+    synonymes: [doctorat, PhD, thèse de doctorat]
+langues:
+  - libelle: Français
+    synonymes: [francophone]
+  - libelle: Anglais
+    synonymes: [anglophone, English]
+  - libelle: Allemand
+    synonymes: [germanophone, Deutsch]
+  - libelle: Espagnol
+    synonymes: [hispanophone, Español]
+  - libelle: Italien
+    synonymes: [italophone, Italiano]
+  - libelle: Portugais
+    synonymes: [lusophone, Português]
+  - libelle: Néerlandais
+    synonymes: [néerlandophone]
+  - libelle: Arabe
+    synonymes: [arabophone]
+  - libelle: Chinois
+    synonymes: [mandarin, sinophone]
+  - libelle: Japonais
+  - libelle: Russe
+    synonymes: [russophone]
+  - libelle: Polonais
+  - libelle: Turc
+  - libelle: Langue des signes française
+    synonymes: [LSF]
+# Niveaux du Cadre européen commun de référence pour les langues (Conseil de l'Europe).
+cecrl: [A1, A2, B1, B2, C1, C2]
+# Catégories du permis de conduire en France (code de la route, article R221-4 ; A_VERIFIER à
+# chaque mise à jour du lexique).
+permis: [AM, A1, A2, A, B, BE, C1, C1E, C, CE, D1, D1E, D, DE]

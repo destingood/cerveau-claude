@@ -1,0 +1,51 @@
+# Modèle du profil d'emploi (ADR-078). `cerveau emploi profil init` le copie dans
+# var/emploi/profil.yaml, hors du dépôt : c'est la seule source de tes CV et lettres, et aucun outil
+# ne l'écrit. Remplace chaque A_DEFINIR, retire ce qui ne te concerne pas, puis lance
+# `cerveau emploi profil check`. Exemple complet et fictif : profil.exemple.yaml, à côté.
+#
+# - identite : ne quitte jamais ta machine ; le modèle ne voit que des variables {{identite.nom}}.
+# - Chaque élément a un identifiant (lettres minuscules, chiffres, tirets), unique dans le profil ;
+#   « accroche » est réservé. Un outil cite un élément par son identifiant, jamais par sa valeur.
+# - Dates : AAAA ou AAAA-MM ; fin absente = poste en cours.
+# - Rien d'inventé : le contrôle de véracité refuse toute compétence, langue, diplôme ou chiffre
+#   absent d'ici. Pour en ajouter un, c'est ici, et c'est toi.
+version: 1
+identite:
+  prenom: A_DEFINIR
+  nom: A_DEFINIR
+  # adresse: 1 rue …
+  # code_postal: "00000"
+  # ville: …
+  # telephone: 06 …
+  # email: …@…
+  # date_naissance: AAAA-MM-JJ   (facultatif ; rien ne l'exige en France)
+  # lien: https://…
+titre: A_DEFINIR
+# accroche: Deux phrases : ce que tu fais, ta meilleure preuve, le poste visé.
+experiences:
+  - id: exp-1
+    poste: A_DEFINIR
+    entreprise: A_DEFINIR
+    # lieu: Ville
+    debut: "2020-01"
+    # fin: "2024-06"
+    resultats:
+      - id: exp-1-r1
+        texte: A_DEFINIR
+formations:
+  - id: form-1
+    diplome: A_DEFINIR
+    # niveau: CAP, BEP, Bac, Bac+1 … Bac+8
+    ecole: A_DEFINIR
+    # annee: 2020
+competences:
+  - id: comp-1
+    libelle: A_DEFINIR
+    # niveau: notions, intermediaire, avance ou expert
+langues:
+  - id: lang-1
+    langue: Français
+    cecrl: maternelle   # A1 … C2, ou maternelle
+permis: []              # par exemple [B]
+# mobilite: Ta zone ou tes conditions de déplacement
+centres_interet: []
