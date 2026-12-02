@@ -12,6 +12,8 @@
       "Edit(/var/audit/**)",
       "Read(/var/emploi/**)",
       "Edit(/var/emploi/**)",
+      "Read(//**/var/emploi/**)",
+      "Edit(//**/var/emploi/**)",
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(**/.env)",
