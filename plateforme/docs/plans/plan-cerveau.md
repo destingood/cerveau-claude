@@ -732,7 +732,11 @@ CV ; PC Windows et réseau ; code et automatisation. Le détail est au §7 du pl
     - **Relecture indépendante, corrigée.** Elle a trouvé qu'une offre piégée pouvait glisser des
       noms d'écoles ou d'employeurs par le nom de l'entreprise, et qu'un lien inventé par le modèle
       pouvait faire sortir ton profil. Les deux sont fermés, avec un test qui échoue sans le
-      correctif. Menace T55 ajoutée.
+      correctif. Menace T55 ajoutée. Seconde relecture corrigée aussi :
+      - le lien d'une offre n'est contrôlé et lu que dans sa forme exacte, sans rien en fin
+        d'adresse, et avec un nom de site en ASCII, comme le lit la bibliothèque réseau ;
+      - le nom d'entreprise ne passe plus une autre ponctuation que la sienne ;
+      - la base des offres refuse un lien dur.
     - **À toi :** valider l'ADR-080.
   - Suite : PR3 (`.eml`, candidatures, relances, conservation des offres), PR4 (France Travail, si
     accès), PR5 (envoi réel).
