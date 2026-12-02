@@ -1,0 +1,35 @@
+"""Unix modes of what the emploi cv tool writes (review of PR1): folders 0700, files 0600, whatever
+the umask. Unix only: kept here, outside the plugin's folder, so that Windows, where it is skipped,
+does not count its lines as uncovered in the coverage gate (CI windows-latest, PR #49)."""
+
+from __future__ import annotations
+
+import json
+import os
+import stat
+import sys
+from pathlib import Path
+
+import pytest
+
+from plugins.emploi.storage import KEY_FILE
+from plugins.emploi.tests.test_emploi_server import call, compact
+from plugins.emploi.tests.test_emploi_storage import home  # noqa: F401 - the fixture
+
+
+def mode(path: Path) -> int:
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="droits Unix")
+def test_folders_are_0700_and_files_0600_whatever_the_umask(home: Path) -> None:  # noqa: F811
+    previous = os.umask(0)
+    try:
+        data = json.loads(compact(call(home, "cv", {"document": "cv_ats"})))
+    finally:
+        os.umask(previous)
+    pdf = home / data["fichiers"][0]["chemin"]
+    assert mode(pdf) == 0o600
+    assert mode(home / KEY_FILE) == 0o600
+    for folder in (pdf.parent, pdf.parent.parent, home / "var" / "emploi"):
+        assert mode(folder) == 0o700, folder

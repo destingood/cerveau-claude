@@ -5,10 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import shutil
-import stat
-import sys
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -27,8 +24,6 @@ from plugins.emploi.storage import (
     write_private,
 )
 from plugins.emploi.tests.test_emploi_server import EXAMPLE, ROOT, call, compact, error_text
-
-POSIX = sys.platform != "win32"
 
 
 def can_link() -> bool:
@@ -50,24 +45,6 @@ def home(tmp_path: Path) -> Path:
     (tmp_path / PROFILE_PATH).parent.mkdir(parents=True)
     shutil.copy(EXAMPLE, tmp_path / PROFILE_PATH)
     return tmp_path
-
-
-def mode(path: Path) -> int:
-    return stat.S_IMODE(path.stat().st_mode)
-
-
-@pytest.mark.skipif(not POSIX, reason="droits Unix")
-def test_folders_are_0700_and_files_0600_whatever_the_umask(home: Path) -> None:
-    previous = os.umask(0)
-    try:
-        data = json.loads(compact(call(home, "cv", {"document": "cv_ats"})))
-    finally:
-        os.umask(previous)
-    pdf = home / data["fichiers"][0]["chemin"]
-    assert mode(pdf) == 0o600
-    assert mode(home / KEY_FILE) == 0o600
-    for folder in (pdf.parent, pdf.parent.parent, home / "var" / "emploi"):
-        assert mode(folder) == 0o700, folder
 
 
 def test_the_digests_are_keyed_by_the_local_key(home: Path) -> None:
