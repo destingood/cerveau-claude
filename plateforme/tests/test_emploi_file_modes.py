@@ -87,3 +87,54 @@ def test_sqlite_holds_the_file_once_connected(tmp_path: Path) -> None:
         assert path.resolve() in held
     finally:
         connection.close()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="droits Unix")
+def test_the_applications_their_emails_and_folders_are_private(home: Path) -> None:  # noqa: F811
+    """Review of PR3 (ADR-081): candidatures.db and each .eml 0600, their folders 0700, whatever
+    the umask."""
+    from plugins.emploi.applications import APPLICATIONS_DIR, APPLICATIONS_FILE
+    from plugins.emploi.tests.test_emploi_applications import created, eml
+    from plugins.emploi.tests.test_emploi_offers import data
+
+    previous = os.umask(0)
+    try:
+        key = created(home)
+        written = home / data(eml(home, key))["courriel"]["chemin"]
+    finally:
+        os.umask(previous)
+    assert mode(home / APPLICATIONS_FILE) == 0o600
+    assert written.suffix == ".eml" and mode(written) == 0o600
+    for folder in (written.parent, home / APPLICATIONS_DIR, home / "var" / "emploi"):
+        assert mode(folder) == 0o700, folder
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symbolic links need a privilege on Windows")
+def test_the_purge_never_follows_a_link_in_place_of_an_applications_folder(
+    home: Path,  # noqa: F811
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Review of PR3: an application past its retention whose folder is a link to elsewhere:
+    the purge refuses (no path named) and deletes nothing there; every emploi tool is refused
+    until it is fixed, so the retention is never skipped."""
+    from plugins.emploi.applications import APPLICATIONS_DIR, ApplicationStore
+    from plugins.emploi.tests.test_emploi_applications import at, created, eml
+    from plugins.emploi.tests.test_emploi_offers import data, tool
+
+    old = at("2025-11-20")
+    key = created(home)
+    ApplicationStore(home).touch(key, "2025-11-20")
+    data(eml(home, key, clock=old))
+    folder = home / APPLICATIONS_DIR / key
+    for path in folder.iterdir():
+        path.unlink()
+    folder.rmdir()
+    elsewhere = tmp_path_factory.mktemp("ailleurs")
+    (elsewhere / "garde.eml").write_bytes(b"garde-moi")
+    folder.symlink_to(elsewhere, target_is_directory=True)
+    result = tool(home, "profil", {}, clock=at("2026-11-21"))
+    shown = " ".join(getattr(block, "text", "") for block in result.content)
+    assert result.is_error and "lien symbolique refusé" in shown
+    assert str(elsewhere) not in shown and str(home) not in shown
+    assert (elsewhere / "garde.eml").read_bytes() == b"garde-moi"
+    assert ApplicationStore(home).get(key) is not None  # nothing purged past the link
