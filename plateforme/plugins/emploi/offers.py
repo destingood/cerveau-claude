@@ -85,8 +85,12 @@ class OfferStore:
         SQLite error (a corrupt file, or not a database) becomes a ``StorageError``."""
         private_folder(self.home, self.path.parent)
         refuse_links(self.home, self.path)
-        with contextlib.suppress(FileExistsError):
+        try:
             create_new(self.path, b"")
+        except FileExistsError:
+            pass  # the database is already there: it is checked below
+        except OSError:  # Windows: a folder in its place refuses the creation itself
+            raise StorageError(UNUSABLE) from None
         checked = self._checked_file()
         try:
             connection = sqlite3.connect(self.path)

@@ -363,6 +363,38 @@ def test_a_folder_in_place_of_the_database_is_refused(home: Path) -> None:
     _clean_refusal(home, tool(home, "offres", {"mode": "coller", "texte": OFFER}), words)
 
 
+def test_a_refused_creation_is_a_clean_refusal(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows refuses to create the file over a folder with PermissionError, not
+    FileExistsError: the same clean refusal, simulated so that it runs everywhere."""
+    from plugins.emploi import offers
+
+    def refused(path: Path, data: bytes) -> None:
+        raise PermissionError("refusé")
+
+    monkeypatch.setattr(offers, "create_new", refused)
+    words = "fichier des offres inutilisable"
+    _clean_refusal(home, tool(home, "offres", {"mode": "coller", "texte": OFFER}), words)
+
+
+def test_a_file_that_cannot_be_opened_is_a_clean_refusal(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The open without following a link fails (a link, a folder, no right): a clean refusal,
+    simulated so that it runs on Windows too, where a folder never reaches this open."""
+    from plugins.emploi import offers
+
+    real = offers.os.open
+
+    def refused(path: Any, flags: int, *args: Any) -> int:
+        if not flags & os.O_CREAT:  # the check's open, not the creation of the empty file
+            raise PermissionError("refusé")
+        return real(path, flags, *args)
+
+    monkeypatch.setattr(offers.os, "open", refused)
+    words = "fichier des offres inutilisable"
+    _clean_refusal(home, tool(home, "offres", {"mode": "coller", "texte": OFFER}), words)
+
+
 def test_a_file_swapped_before_sqlite_opens_it_is_refused(
     home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
