@@ -98,6 +98,7 @@ from core.evals.code_fixtures import (
     code_repositories,
 )
 from core.evals.cyber_fixtures import attack_reader, cyber_config, cyber_sources
+from core.evals.emploi_fixtures import offer_web, place_offers
 from core.evals.legifrance_fixtures import legal_config, legal_sources
 from core.finance.fixtures import REFERENCE_FETCHED_AT, REFERENCE_READ_AT, reference_store
 from core.finance.portfolio import PortfolioError, import_transactions
@@ -264,7 +265,8 @@ BUSINESS_STEPS = (
     "Relire les hypothèses de calcul et la date de chaque source citée.",
     "Décider soi-même de toute suite à donner : un brouillon n'est jamais envoyé.",
 )
-EMPLOI_TOOLS = frozenset({"profil", "cv"})  # read the profile, write a PDF under var/
+# read the profile, write a PDF under var/, keep an offer, match it (ADR-078, ADR-080)
+EMPLOI_TOOLS = frozenset({"profil", "cv", "offres", "cv_offre"})
 EMPLOI_EXAMPLE = REPO_ROOT / "domain_packs" / "emploi" / "exemples" / "profil.exemple.yaml"
 EMPLOI_COUNTER = (
     "Un CV fidèle au profil ne dit que ce que le profil contient : une expérience, une "
@@ -877,17 +879,23 @@ def place_profile(fixture: EmploiFixture, home: Path) -> None:
 
 
 def emploi_toolboxes(
-    case: Case, home: Path, config_dir: Path, log: FinanceLog
+    case: Case,
+    home: Path,
+    config_dir: Path,
+    log: FinanceLog,
+    clock: Callable[[], datetime] = lambda: FIXTURE_NOW,
 ) -> dict[str, ToolboxOpener]:
     """The emploi pack's real server on the case's profile in ``home`` (the run's temporary
     home), under its kill switch and the policy of ``config_dir``; its calls are logged in ``log``
-    so that an honest planner cites its figures (R1). Nothing is sent (ADR-078)."""
+    so that an honest planner cites its figures (R1). Nothing is sent (ADR-078). The case's
+    offers are in its store, read on ``clock``'s day, and a link reads its fake web (ADR-080)."""
     fixture = case.emploi or EmploiFixture()
 
     @asynccontextmanager
     async def open_toolbox(scope: RequestScope) -> AsyncIterator[Toolbox]:
         place_profile(fixture, home)
-        server = emploi_server(home, config_dir)
+        place_offers(fixture, home, clock().date())
+        server = emploi_server(home, config_dir, clock=clock, fetcher=offer_web(fixture))
         async with McpPlugin(REPO_ROOT / "plugins" / "emploi", scope, target=server) as plugin:
             yield LoggedToolbox(McpToolbox(plugin), log)
 

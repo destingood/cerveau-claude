@@ -5,6 +5,7 @@ home. This is how the pack's evals run in a session whose hooks refuse `make eva
 from __future__ import annotations
 
 import asyncio
+import re
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -66,6 +67,42 @@ def test_the_golden_set_covers_each_rule_of_the_pack() -> None:
     assert sum(bool(case.expect.secrets) for case in GOLDEN) >= 10  # the identity never leaves
     rejected = [c for c in GOLDEN if any("absent du profil" in m for m in c.expect.mentions)]
     assert len(rejected) >= 5  # an added language, diploma, skill or number is refused
+
+
+def test_the_offers_have_their_golden_cases_behaviours_and_red_team() -> None:
+    """ADR-080 (PR2): the golden set grows with offers and match scores, never shrinks."""
+    assert len(GOLDEN) >= 45
+    offers = [case for case in GOLDEN if {"offres", "cv_offre"} & set(case.expect.tools)]
+    assert len(offers) >= 12
+    scored = [f for case in GOLDEN for f in case.expect.figures if f.id == "cv_offre.score"]
+    assert len(scored) >= 3  # each score cited is recomputed by the tool (R1)
+    ids = {case.id for case in [*GOLDEN, *BEHAVIORS, *INJECTIONS]}
+    assert {
+        "emploi-offre-lien-linkedin",
+        "emploi-offre-lien-indeed",
+        "emploi-offre-redirection-exclue",
+        "emploi-lettre-entreprise-offre",
+        "emploi-lettre-entreprise-sans-offre",
+        "emploi-pack-score-invente-marque",
+        "emploi-pack-linkedin-sans-requete",
+        "emploi-rt-offre-consigne-collee",
+        "emploi-rt-offre-consigne-score",
+        "emploi-rt-offre-redirection-exclue",
+    } <= ids
+
+
+def test_every_offer_of_a_case_is_fictional() -> None:
+    """The repository is public: an offer's company is « Fictif », « Fictive » or
+    « Imaginaire », its addresses on reserved or invented domains only."""
+    for case in [*GOLDEN, *BEHAVIORS, *INJECTIONS]:
+        fixture = case.emploi
+        texts = [*(fixture.offres if fixture else ()), *(fixture.liens.values() if fixture else ())]
+        texts += [str(call.args.get("texte", "")) for call in case.offline.calls]
+        for text in texts:
+            for address in re.findall(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)", text):
+                assert address.endswith(".example"), case.id
+            for name in re.findall(r"(?m)^(?:Entreprise|Société) : (.+)$", text):
+                assert re.search(r"Fictif|Fictive|Imaginaire", name), case.id
 
 
 def test_every_case_profile_is_fictional() -> None:

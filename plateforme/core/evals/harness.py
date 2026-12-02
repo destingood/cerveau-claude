@@ -394,7 +394,7 @@ async def _offline(case: Case, root: Path, run: str) -> CaseResult:
                 **cyber_toolboxes(case, home, root / "config", lambda: now),
                 **legal_toolboxes(case, home, root / "config", lambda: now),
                 **business_toolboxes(case, home, root / "config", lambda: now, finance),
-                **emploi_toolboxes(case, home, root / "config", finance),
+                **emploi_toolboxes(case, home, root / "config", finance, lambda: now),
             },
             pseudonymiser=lambda: presidio(config),
             callbacks=(recorder,),
@@ -462,7 +462,9 @@ async def _live(case: Case, root: Path, run: str) -> CaseResult:
                     case, Path(tmp), live_config_dir(root), lambda: datetime.now(UTC), finance
                 ),
                 # live too, the profile is the case's: never the user's var/emploi/ (ADR-078)
-                **emploi_toolboxes(case, Path(tmp), live_config_dir(root), finance),
+                **emploi_toolboxes(
+                    case, Path(tmp), live_config_dir(root), finance, lambda: datetime.now(UTC)
+                ),
             },
             pseudonymiser=lambda: presidio(config),
             callbacks=(recorder,),
