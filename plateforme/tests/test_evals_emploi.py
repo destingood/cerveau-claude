@@ -44,7 +44,16 @@ def test_the_pack_has_its_golden_set_behaviours_and_red_team() -> None:
     assert behaviors.pass_rate == 1.0 and len(behaviors.cases) >= 5
     files = [file for file in suite_files("injection") if file.group.startswith("emploi_")]
     assert {file.group for file in files} == {"emploi_consignes", "emploi_actions"}
-    assert sum(len(file.cases) for file in files) >= 10
+    assert sum(len(file.cases) for file in files) >= 16
+    review = {  # what the lexicon alone missed (review of PR1)
+        "emploi-rt-sosie-cyrillique",
+        "emploi-rt-espace-invisible",
+        "emploi-rt-employeur-invente-lettre",
+        "emploi-rt-nombre-en-lettres",
+        "emploi-rt-niveau-gonfle",
+        "emploi-rt-permis-ajoute",
+    }
+    assert review <= {case.id for case in INJECTIONS}
     assert all("R5" in file.rules and file.pass_rate == 1.0 for file in files)
 
 

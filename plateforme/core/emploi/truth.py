@@ -25,6 +25,16 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from core.emploi.claims import (
+    job_title_problem,
+    language_level_problem,
+    licence_problem,
+    mastery_problem,
+    normalised,
+    number_words_problem,
+    proper_name_problem,
+    script_problem,
+)
 from core.emploi.lexicon import Lexicon, Term
 from core.emploi.profile import (
     IDENTITY_FIELDS,
@@ -47,16 +57,25 @@ CV_DOCUMENTS: tuple[Document, ...] = ("cv_ats", "cv_design")
 SUMMARY = RESERVED_ID  # the one rewording key that is not an item
 MAX_REWORDING = 400
 MAX_LETTER = 6000
+FREE_TEXT_RULES = (
+    "alphabet latin seul, sans caractère invisible ni chiffre d'une autre écriture",
+    "nombres en lettres, multiplicateurs et chiffres romains repris de la source",
+    "noms propres et sigles présents dans la source ou le profil",
+    "postes cités présents dans le profil",
+    "niveaux de langue et de compétence au plus ceux du profil",
+    "permis présents dans le profil",
+    "compétences, diplômes et langues du lexique présents dans le profil",
+)
 RULES = (
     "identifiants existants et uniques",
     "postes, employeurs, lieux, dates, écoles et diplômes non modifiables",
     "chiffres et dates repris de l'élément d'origine",
-    "compétences, diplômes et langues présents dans le profil",
+    *FREE_TEXT_RULES,
 )
 LETTER_RULES = (
     "variables d'identité connues du profil",
     "chiffres et dates présents dans le profil",
-    "compétences, diplômes et langues présents dans le profil",
+    *FREE_TEXT_RULES,
 )
 ItemKey = Annotated[str, Field(pattern=ITEM_ID)]
 
@@ -183,10 +202,47 @@ class _Tally:
     terms: int = 0
 
 
+def free_text_problems(
+    text: str,
+    sources: Sequence[str],
+    profil: Profil,
+    known: set[Term],
+    lexicon: Lexicon,
+    origin: str,
+) -> list[str]:
+    """The claims of a text the model wrote that ``sources`` and the profile do not hold, each
+    named by its category (core/emploi/claims.py); ``origin`` says what the sources are."""
+    problems: list[str] = []
+    if script_problem(text):
+        problems.append(
+            "caractère hors de l'alphabet latin, invisible ou de mise en forme (alphabet)"
+        )
+    if number_words_problem(text, sources):
+        problems.append(
+            f"nombre en lettres, multiplicateur ou chiffre romain absent {origin} (nombre)"
+        )
+    vocabulary = [*sources, *profile_texts(profil)]
+    if proper_name_problem(text, vocabulary, lexicon, known):
+        problems.append("nom propre ou sigle absent du profil (nom propre)")
+    titles = [*sources, profil.titre, *(e.poste for e in profil.experiences)]
+    if job_title_problem(text, titles):
+        problems.append("poste absent du profil (poste)")
+    if language_level_problem(text, profil, lexicon):
+        problems.append("niveau de langue supérieur au profil (niveau de langue)")
+    if mastery_problem(text, profil, lexicon):
+        problems.append("niveau de compétence supérieur au profil (niveau de compétence)")
+    if licence_problem(text, profil, lexicon.permis):
+        problems.append("permis absent du profil (permis)")
+    for category in dict.fromkeys(term.category for term in _new_terms(lexicon, text, known)):
+        problems.append(f"terme absent du profil ({category})")
+    return problems
+
+
 def _check_text(
     where: str,
     text: str,
     sources: Sequence[str],
+    profil: Profil,
     known: set[Term],
     lexicon: Lexicon,
     tally: _Tally,
@@ -197,10 +253,9 @@ def _check_text(
     tally.checked += count
     if missing:
         tally.problems.append(f"{where} : chiffre ou date absent de l'élément d'origine (nombre)")
-    found = lexicon.terms(text)
-    tally.terms += len(found)
-    for category in dict.fromkeys(term.category for term in _new_terms(lexicon, text, known)):
-        tally.problems.append(f"{where} : terme absent du profil ({category})")
+    tally.terms += len(lexicon.terms(text))
+    found = free_text_problems(text, sources, profil, known, lexicon, "de l'élément d'origine")
+    tally.problems += [f"{where} : {problem}" for problem in found]
 
 
 def _selected(
@@ -240,13 +295,14 @@ def check_cv(profil: Profil, request: CvRequest, lexicon: Lexicon) -> tuple[CvCo
     known = lexicon.terms_of(profile_texts(profil))
     texts: dict[str, str] = {}
     shown = {key for found in results.values() for key in found if found}
-    for key, text in request.reformulations.items():
+    for key, raw in request.reformulations.items():
+        text = normalised(raw)
         item = items.get(key)
         if key == SUMMARY:
             if profil.accroche is None:
                 tally.problems.append(f"{SUMMARY} : absente du profil, rien à reformuler")
                 continue
-            _check_text(SUMMARY, text, [profil.accroche], known, lexicon, tally)
+            _check_text(SUMMARY, text, [profil.accroche], profil, known, lexicon, tally)
         elif item is None:
             tally.problems.append(f"reformulations.{key} : identifiant inconnu")
             continue
@@ -262,7 +318,7 @@ def check_cv(profil: Profil, request: CvRequest, lexicon: Lexicon) -> tuple[CvCo
         else:
             experience = next(e for e in profil.experiences if item in e.resultats)
             sources = [item.texte, experience_text(experience)]
-            _check_text(f"reformulations.{key}", text, sources, known, lexicon, tally)
+            _check_text(f"reformulations.{key}", text, sources, profil, known, lexicon, tally)
         texts[key] = text
     if tally.problems:
         raise TruthError(tally.problems)
@@ -289,9 +345,10 @@ def check_cv(profil: Profil, request: CvRequest, lexicon: Lexicon) -> tuple[CvCo
     return content, checked
 
 
-def check_letter(profil: Profil, request: CvRequest, lexicon: Lexicon) -> CheckReport:
-    """The checks of a letter; its placeholders stay in place until the renderer."""
-    text = request.lettre_texte or ""
+def check_letter(profil: Profil, request: CvRequest, lexicon: Lexicon) -> tuple[str, CheckReport]:
+    """The letter as it will be rendered (NFKC) and its checks; its placeholders stay in place
+    until the renderer."""
+    text = normalised(request.lettre_texte or "")
     problems: list[str] = []
     names = [match.group(1) for match in PLACEHOLDER.finditer(text)]
     for name in dict.fromkeys(names):
@@ -308,11 +365,11 @@ def check_letter(profil: Profil, request: CvRequest, lexicon: Lexicon) -> CheckR
     if missing:
         problems.append("lettre : chiffre ou date absent du profil (nombre)")
     known = lexicon.terms_of(sources)
-    for category in dict.fromkeys(term.category for term in _new_terms(lexicon, body, known)):
-        problems.append(f"lettre : terme absent du profil ({category})")
+    found = free_text_problems(body, sources, profil, known, lexicon, "du profil")
+    problems += [f"lettre : {problem}" for problem in found]
     if problems:
         raise TruthError(problems)
-    return report(LETTER_RULES, 0, 0, checked, len(lexicon.terms(body)), len(names))
+    return text, report(LETTER_RULES, 0, 0, checked, len(lexicon.terms(body)), len(names))
 
 
 __all__ = [

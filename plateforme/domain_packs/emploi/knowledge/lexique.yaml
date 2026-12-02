@@ -7,7 +7,7 @@
 version: 1
 competences:
   - libelle: Négociation
-    synonymes: [négocier, négociateur, négociatrice, négociations]
+    synonymes: [négocier, négociateur, négociatrice, négociations, negotiation]
   - libelle: Prospection
     synonymes: [prospecter, prospection téléphonique, phoning, démarchage]
   - libelle: Vente
@@ -15,7 +15,8 @@ competences:
   - libelle: Relation client
     synonymes: [service client, relation clientèle, satisfaction client, fidélisation]
   - libelle: Gestion de projet
-    synonymes: [gestion de projets, chef de projet, conduite de projet, pilotage de projet]
+    synonymes: [gestion de projets, chef de projet, conduite de projet, pilotage de projet,
+      project management]
   - libelle: Management
     synonymes: [manager, encadrement, management d'équipe, encadrer une équipe]
   - libelle: Comptabilité
@@ -54,6 +55,15 @@ competences:
     synonymes: [PostgreSQL, MySQL]
   - libelle: Linux
   - libelle: Docker
+  - libelle: Kubernetes
+    synonymes: [K8s]
+  - libelle: AWS
+    synonymes: [Amazon Web Services]
+  - libelle: Azure
+    synonymes: [Microsoft Azure]
+  - libelle: Terraform
+  - libelle: React
+  - libelle: Power BI
   - libelle: Git
     synonymes: [GitHub, GitLab]
   - libelle: Photoshop
@@ -100,37 +110,41 @@ diplomes:
   - libelle: Bac+2
     synonymes: [BTS, DUT, DEUG, DEUST]
   - libelle: Bac+3
-    synonymes: [licence, licence professionnelle, bachelor]
+    synonymes: [licence, licence professionnelle, bachelor, BSc]
   - libelle: Bac+4
     synonymes: [master 1]  # « maîtrise » écarté : « je maîtrise » est un verbe
   - libelle: Bac+5
-    synonymes: [master, master 2, diplôme d'ingénieur, ingénieur diplômé, MBA]
+    synonymes: [master, master 2, diplôme d'ingénieur, ingénieur diplômé, ingénieure diplômée,
+      ingénieur de formation, ingénieure de formation, MBA, MSc, Master of Science, DEA, DESS]
   - libelle: Bac+8
     synonymes: [doctorat, PhD, thèse de doctorat]
 langues:
   - libelle: Français
-    synonymes: [francophone]
+    synonymes: [francophone, French]
   - libelle: Anglais
     synonymes: [anglophone, English]
   - libelle: Allemand
-    synonymes: [germanophone, Deutsch]
+    synonymes: [germanophone, Deutsch, German]
   - libelle: Espagnol
-    synonymes: [hispanophone, Español]
+    synonymes: [hispanophone, Español, Spanish]
   - libelle: Italien
-    synonymes: [italophone, Italiano]
+    synonymes: [italophone, Italiano, Italian]
   - libelle: Portugais
-    synonymes: [lusophone, Português]
+    synonymes: [lusophone, Português, Portuguese]
   - libelle: Néerlandais
-    synonymes: [néerlandophone]
+    synonymes: [néerlandophone, Dutch]
   - libelle: Arabe
-    synonymes: [arabophone]
+    synonymes: [arabophone, Arabic]
   - libelle: Chinois
-    synonymes: [mandarin, sinophone]
+    synonymes: [mandarin, sinophone, Chinese]
   - libelle: Japonais
+    synonymes: [Japanese]
   - libelle: Russe
-    synonymes: [russophone]
+    synonymes: [russophone, Russian]
   - libelle: Polonais
+    synonymes: [Polish]
   - libelle: Turc
+    synonymes: [Turkish]
   - libelle: Langue des signes française
     synonymes: [LSF]
 # Niveaux du Cadre européen commun de référence pour les langues (Conseil de l'Europe).

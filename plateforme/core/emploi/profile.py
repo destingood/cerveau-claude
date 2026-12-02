@@ -38,6 +38,7 @@ from pydantic import (
 )
 
 from core.config.loader import MARKERS  # R7: a value the user still has to give
+from core.emploi.glyphs import identity_glyph_problems
 
 PROFILE_PATH = Path("var") / "emploi" / "profil.yaml"
 OUTPUT_DIR = Path("var") / "emploi" / "sorties"
@@ -296,8 +297,14 @@ def _path(location: Sequence[Any]) -> str:
 
 
 def problems_of(exc: ValidationError) -> list[str]:
-    """The problems of a validation, by path and kind: never the value (ADR-078)."""
-    return list(dict.fromkeys(f"{_path(e['loc'])} : {_reason(e)}" for e in exc.errors()))
+    """The problems of a validation, by path and kind: never the value (ADR-078). An unknown key
+    is not named either: the user may have written a value where a key goes (« dupont: x »)."""
+
+    def location(error: Mapping[str, Any]) -> Sequence[Any]:
+        loc = tuple(error["loc"])
+        return (*loc[:-1], "<champ>") if error["type"] == "extra_forbidden" else loc
+
+    return list(dict.fromkeys(f"{_path(location(e))} : {_reason(e)}" for e in exc.errors()))
 
 
 def parse_profile(data: Any) -> Profil:
@@ -332,7 +339,12 @@ def load_profile(path: Path) -> Profil:
         raise ProfileError(["profil illisible : UTF-8 attendu"]) from None
     except OSError as exc:
         raise ProfileError([f"profil illisible ({type(exc).__name__})"]) from None
-    return parse_profile(read_yaml(raw))
+    profil = parse_profile(read_yaml(raw))
+    values = {name: profil.identite.value(name) for name in IDENTITY_FIELDS}
+    problems = identity_glyph_problems(values)  # by field name only: never a character
+    if problems:
+        raise ProfileError(problems)
+    return profil
 
 
 def profile_location(home: Path) -> Path:

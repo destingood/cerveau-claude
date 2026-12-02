@@ -19,12 +19,20 @@ le profil et le CV. Décisions de l'utilisateur du 02/12/2026 ; ADR-078 (le pack
     jamais ton nom, ton adresse, ton téléphone, ton e-mail ni ta date de naissance ;
   - `cv` (ECRITURE_INTERNE) écrit `cv_ats` (une colonne, lisible par les logiciels de tri),
     `cv_design` (deux colonnes, une couleur) ou `lettre` en PDF sous `var/emploi/sorties/<id>/`, et
-    rend le chemin relatif, le SHA-256 et le nombre de pages.
-- **Contrôle de véracité** (`core/emploi/truth.py`), avant toute écriture : identifiants existants
-  et uniques ; postes, employeurs, lieux, dates, écoles et diplômes non modifiables ; une
-  reformulation ne garde que les chiffres et les dates de son élément, et les compétences,
-  diplômes et langues du lexique (`knowledge/lexique.yaml`) présents dans l'élément ou le profil ;
-  une lettre ne cite que le profil. Un refus nomme l'élément et la catégorie, jamais une valeur.
+    rend le chemin relatif, une empreinte à clé locale (HMAC, jamais un SHA-256 qui
+    confirmerait un profil deviné) et le nombre de pages ; dossiers en 0700, fichiers en 0600,
+    aucun lien symbolique suivi.
+- **Contrôle de véracité** (`core/emploi/truth.py`, `core/emploi/claims.py`), avant toute
+  écriture : identifiants existants et uniques ; postes, employeurs, lieux, dates, écoles et
+  diplômes non modifiables. Un texte du modèle (reformulation ou lettre), lu après NFKC, est refusé
+  s'il contient, absent de sa source : un chiffre, une date, un nombre en lettres, un
+  multiplicateur ou un chiffre romain ; absent du profil : un nom propre ou un sigle, un poste
+  cité après « comme » ou « en tant que », un permis, une compétence, un diplôme ou une langue du
+  lexique (`knowledge/lexique.yaml`) ; un niveau de langue ou de compétence au-dessus du profil ;
+  un caractère hors de l'alphabet latin ou invisible. **Non contrôlé** : un mot en minuscules hors
+  du lexique (« kubernetes » s'il n'y était pas), le sens d'une phrase. Un refus nomme l'élément
+  et la catégorie, jamais une valeur ; un caractère d'identité que la police n'imprime pas est
+  signalé par le nom du champ seulement.
 - **Autonomie** : N1 dès l'entrée, par exception écrite à D3 (ADR-078), pour `ECRITURE_INTERNE`
   sous `var/emploi/` seulement. **Rien n'est envoyé** : `COMMUNICATION_EXTERNE` reste refusée ;
   l'envoi réel (PR5) attend un ADR qui amende l'ADR-036 D5, ta signature N3 et la chaîne

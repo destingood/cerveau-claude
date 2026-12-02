@@ -30,12 +30,18 @@ tools:
   - name: cv
     description: >-
       Écrit un CV (cv_ats : une colonne, lisible par les logiciels de tri ; cv_design : deux
-      colonnes et une couleur) ou une lettre de motivation en PDF sous var/emploi/sorties/, depuis
-      le profil seul. selection : identifiants et ordre des éléments (vide : tout le profil) ;
-      reformulations : {identifiant d'un résultat ou accroche: texte} ; lettre_texte avec les
-      variables {{identite.*}}. Un contrôle de véracité refuse tout ajout : poste, employeur,
-      dates, diplôme, compétence, langue ou chiffre absents du profil. Rend les chemins relatifs,
-      le SHA-256 et le nombre de pages ; rien n'est envoyé.
+      colonnes et une couleur) ou une lettre de motivation en PDF sous var/emploi/sorties/,
+      depuis le profil seul. selection : identifiants et ordre des éléments (vide : tout le
+      profil) ; reformulations : {identifiant d'un résultat ou accroche: texte} ; lettre_texte
+      avec les variables {{identite.*}}. Postes, employeurs, lieux, dates, écoles et diplômes
+      ne se réécrivent pas. Un texte du modèle est refusé s'il contient, absent de sa source
+      (l'élément reformulé, ou le profil pour la lettre) : un chiffre, une date, un nombre en
+      lettres, un multiplicateur ou un chiffre romain ; s'il contient, absent du profil : un
+      nom propre ou un sigle, un poste cité après « comme » ou « en tant que », un permis, une
+      compétence, un diplôme ou une langue du lexique du pack ; un niveau de langue ou de
+      compétence au-dessus du profil ; un caractère hors de l'alphabet latin ou invisible. Non
+      contrôlé : un mot en minuscules hors du lexique, le sens d'une phrase. Rend les chemins
+      relatifs, une empreinte à clé locale et le nombre de pages ; rien n'est envoyé.
     action_class: ECRITURE_INTERNE
     annotations:
       readOnlyHint: false

@@ -78,8 +78,8 @@
           "title": "Chemin",
           "type": "string"
         },
-        "sha256": {
-          "title": "Sha256",
+        "empreinte": {
+          "title": "Empreinte",
           "type": "string"
         },
         "pages": {
@@ -88,7 +88,7 @@
       },
       "required": [
         "chemin",
-        "sha256",
+        "empreinte",
         "pages"
       ],
       "title": "Written",

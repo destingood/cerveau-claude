@@ -12,20 +12,19 @@ Nothing leaves the machine.
   colour; later pages have one frame.
 - **Letter** (``lettre``): the sender's block, then the paragraphs of the letter.
 
-A PDF is deterministic (``invariant``): the same request on the same profile gives the same bytes,
-hence the same SHA-256. The font is embedded as a subset with its ToUnicode map, so that the text
-extracts as written, accents and narrow no-break spaces included. A character the font lacks is
-refused before anything is written: it would print as an empty box.
+A PDF is deterministic (``invariant``): the same request on the same profile gives the same bytes.
+It is rendered in memory; the plugin writes it (no file is opened here, so no link is followed).
+The font is embedded as a subset with its ToUnicode map, so that the text extracts as written,
+accents and narrow no-break spaces included. A character the font lacks is refused before
+anything is rendered: an identity field by its name only, never its characters
+(``core/emploi/glyphs.py``), any other text by its code points.
 """
 
 from __future__ import annotations
 
-import hashlib
-import re
+import io
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from functools import cache
-from pathlib import Path
 from typing import Literal
 from xml.sax.saxutils import escape
 
@@ -34,8 +33,6 @@ from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import (
     BaseDocTemplate,
@@ -48,15 +45,18 @@ from reportlab.platypus import (
     SimpleDocTemplate,
     Spacer,
 )
-from reportlab.platypus import paragraph as rl_paragraph
 
-from core.emploi.profile import PLACEHOLDER, Identite
+from core.emploi.glyphs import (
+    FONT_DIR,
+    RenderError,
+    fonts,
+    identity_glyph_problems,
+    missing_glyphs,
+)
+from core.emploi.profile import IDENTITY_FIELDS, PLACEHOLDER, Identite
 from core.emploi.truth import CvContent
-from core.emploi.typography import NNBSP, french, period
+from core.emploi.typography import french, period
 
-FONT_DIR = Path(__file__).resolve().parent / "fonts"
-REGULAR, BOLD = "NotoSans", "NotoSans-Bold"
-FONT_FILES = {REGULAR: "NotoSans-Regular.ttf", BOLD: "NotoSans-Bold.ttf"}
 LANGUAGE = "fr-FR"
 CREATOR = "CERVEAU — pack emploi"
 ACCENT = HexColor("#1F5C99")
@@ -93,64 +93,23 @@ SKILL_LEVELS = {
 Style = Literal["ats", "design"]
 
 
-# ReportLab breaks lines at a narrow no-break space (``_wsc`` in reportlab/platypus/paragraph.py
-# lists U+202F) and, without a no-break space in the text, at every Unicode space: the spaces of
-# French typography would vanish or break. Its word splitter is replaced, once, by one that keeps
-# both spaces inside a word (a test extracts them from the PDF).
-_KEPT = "\u00a0\u202f"
-_BREAKING = re.compile(
-    "[" + re.escape("".join(ch for ch in rl_paragraph._wsc if ch not in _KEPT)) + "]+"
-)
-
-
-def _split(text: str | bytes, delim: str | bytes | None = None) -> list[str]:
-    if isinstance(text, bytes):
-        text = text.decode("utf-8")
-    if delim is not None:
-        return text.split(delim.decode("utf-8") if isinstance(delim, bytes) else delim)
-    return _BREAKING.split(text)
-
-
-class RenderError(Exception):
-    """The document cannot be written; the message names no value of the profile."""
-
-
 @dataclass(frozen=True)
 class Rendered:
-    path: Path
-    sha256: str
+    """A rendered PDF, in memory: the caller writes it (plugins/emploi/server.py)."""
+
+    data: bytes
     pages: int
 
 
-@cache
-def fonts() -> tuple[str, str]:
-    """Register Noto Sans once; refuse a font file that cannot print a narrow no-break space."""
-    for name, file in FONT_FILES.items():
-        font = TTFont(name, str(FONT_DIR / file))
-        if ord(NNBSP) not in font.face.charToGlyph:
-            raise RenderError(f"police {file} sans espace fine insécable (U+202F)")
-        pdfmetrics.registerFont(font)
-    rl_paragraph.split = _split
-    pdfmetrics.registerFontFamily(
-        REGULAR, normal=REGULAR, bold=BOLD, italic=REGULAR, boldItalic=BOLD
-    )
-    return REGULAR, BOLD
+def identity_values(identite: Identite) -> dict[str, str | None]:
+    return {name: identite.value(name) for name in IDENTITY_FIELDS}
 
 
-def missing_glyphs(texts: Iterable[str]) -> list[str]:
-    """The code points of ``texts`` that the regular or the bold font cannot print."""
-    fonts()
-    known = [
-        pdfmetrics.getFont(name).face.charToGlyph  # type: ignore[attr-defined]
-        for name in FONT_FILES
-    ]
-    missing = {
-        ch
-        for text in texts
-        for ch in text
-        if ch not in "\n\r\t" and any(ord(ch) not in k for k in known)
-    }
-    return [f"U+{ord(ch):04X}" for ch in sorted(missing)]
+def check_identity(identite: Identite) -> None:
+    """Refuse an identity the font cannot print, naming its fields only, never a character."""
+    problems = identity_glyph_problems(identity_values(identite))
+    if problems:
+        raise RenderError(" ; ".join(problems))
 
 
 def fill(text: str, identite: Identite) -> str:
@@ -293,9 +252,10 @@ def interests(content: CvContent, styles: dict[str, ParagraphStyle]) -> list[Flo
     return [heading, *(_p(item, styles["base"], "•") for item in content.centres_interet)]
 
 
-def _texts(content: CvContent, identite: Identite) -> list[str]:
+def _texts(content: CvContent) -> list[str]:
+    """Every text of the CV but the identity, checked apart (``check_identity``)."""
     texts = [content.titre, content.accroche or "", content.mobilite or "", *content.permis]
-    texts += [*content.centres_interet, *contact_lines(identite), identite.prenom, identite.nom]
+    texts += [*content.centres_interet, *CONTACT_LABELS.values(), "Permis", "Mobilité"]
     for experience, results in content.experiences:
         texts += [experience.poste, experience.entreprise, experience.lieu or "", *results]
     for item in content.formations:
@@ -318,27 +278,29 @@ def _metadata(kind: str, identite: Identite, subject: str) -> dict[str, object]:
     }
 
 
-def _write(doc: BaseDocTemplate, flow: Sequence[Flowable], path: Path) -> Rendered:
+def _write(doc: BaseDocTemplate, flow: Sequence[Flowable], buffer: io.BytesIO) -> Rendered:
     doc.build(list(flow))
-    data = path.read_bytes()
-    return Rendered(path=path, sha256=hashlib.sha256(data).hexdigest(), pages=doc.page)
+    return Rendered(data=buffer.getvalue(), pages=doc.page)
 
 
 def _check_glyphs(texts: Iterable[str]) -> None:
+    """Code points of the public texts the font lacks; never called on the identity."""
     missing = missing_glyphs(texts)
     if missing:
         raise RenderError("caractère absent de la police : " + ", ".join(missing[:5]))
 
 
-def render_cv(content: CvContent, identite: Identite, style: Style, path: Path) -> Rendered:
-    """Write the CV at ``path`` (its folder must exist) and return its digest and page count."""
+def render_cv(content: CvContent, identite: Identite, style: Style) -> Rendered:
+    """The CV as PDF bytes, and its page count; nothing is written here."""
     styles = _styles()
-    _check_glyphs(_texts(content, identite))
+    check_identity(identite)
+    _check_glyphs(_texts(content))
+    buffer = io.BytesIO()
     name = f"{identite.prenom} {identite.nom}"
     meta = _metadata("CV", identite, content.titre)
     if style == "ats":
         doc = SimpleDocTemplate(
-            str(path),
+            buffer,
             leftMargin=MARGIN,
             rightMargin=MARGIN,
             topMargin=MARGIN,
@@ -351,8 +313,8 @@ def render_cv(content: CvContent, identite: Identite, style: Style, path: Path) 
         flow += main_sections(content, styles)
         flow += side_sections(content, styles, "heading", "base")
         flow += interests(content, styles)
-        return _write(doc, flow, path)
-    return _design(content, identite, name, meta, styles, path)
+        return _write(doc, flow, buffer)
+    return _design(content, identite, name, meta, styles, buffer)
 
 
 def _design(
@@ -361,7 +323,7 @@ def _design(
     name: str,
     meta: dict[str, object],
     styles: dict[str, ParagraphStyle],
-    path: Path,
+    buffer: io.BytesIO,
 ) -> Rendered:
     """The designed CV: a tinted side column on the first page, an accent colour throughout."""
     width, height = A4
@@ -393,7 +355,7 @@ def _design(
         canvas.rect(0, height - 3 * mm, width, 3 * mm, stroke=0, fill=1)
         canvas.restoreState()
 
-    doc = BaseDocTemplate(str(path), **meta)  # type: ignore[arg-type]
+    doc = BaseDocTemplate(buffer, **meta)  # type: ignore[arg-type]
     doc.addPageTemplates(
         [
             PageTemplate(id="premiere", frames=[side, main], onPage=first_page),
@@ -406,18 +368,20 @@ def _design(
     flow += side_sections(content, styles, "side_heading", "side")
     flow += [FrameBreak(), _p(name, styles["name"]), _p(content.titre, styles["title"])]
     flow += [*main_sections(content, styles), *interests(content, styles)]
-    return _write(doc, flow, path)
+    return _write(doc, flow, buffer)
 
 
-def render_letter(text: str, identite: Identite, titre: str, path: Path) -> Rendered:
-    """Write the letter at ``path``: the sender's block, then each paragraph of ``text``."""
+def render_letter(text: str, identite: Identite, titre: str) -> Rendered:
+    """The letter as PDF bytes: the sender's block, then each paragraph of ``text``."""
     styles = _styles()
+    check_identity(identite)
+    _check_glyphs([french(PLACEHOLDER.sub(" ", text)), *CONTACT_LABELS.values()])
     filled = fill(text, identite)
     paragraphs = [" ".join(block.split()) for block in filled.split("\n\n") if block.strip()]
     sender = [f"{identite.prenom} {identite.nom}", *contact_lines(identite)]
-    _check_glyphs([french(t) for t in (*sender, *paragraphs)])
+    buffer = io.BytesIO()
     doc = SimpleDocTemplate(
-        str(path),
+        buffer,
         leftMargin=25 * mm,
         rightMargin=25 * mm,
         topMargin=MARGIN,
@@ -428,13 +392,14 @@ def render_letter(text: str, identite: Identite, titre: str, path: Path) -> Rend
     flow.append(Spacer(1, 12 * mm))
     for paragraph in paragraphs:
         flow += [_p(paragraph, styles["base"]), Spacer(1, 4 * mm)]
-    return _write(doc, flow, path)
+    return _write(doc, flow, buffer)
 
 
 __all__ = [
     "FONT_DIR",
     "RenderError",
     "Rendered",
+    "check_identity",
     "contact_lines",
     "fill",
     "fonts",

@@ -113,7 +113,9 @@ def test_the_digest_follows_the_content() -> None:
         (lambda d: d["identite"].update(telephone=SECRET), "identite.telephone : format invalide"),
         (lambda d: d["identite"].update(lien="{{x}}"), "identite.lien : format invalide"),
         (lambda d: d["identite"].pop("nom"), "identite.nom : champ obligatoire absent"),
-        (lambda d: d.update(inconnu=SECRET), "inconnu : champ inconnu"),
+        (lambda d: d.update(inconnu=SECRET), "<champ> : champ inconnu"),
+        # a key may be a value written in the wrong place: never echoed (review of PR1)
+        (lambda d: d["identite"].update(dupont="x"), "identite.<champ> : champ inconnu"),
         (lambda d: d.update({SECRET: 1}), "<champ> : champ inconnu"),
         (lambda d: d.update(titre="x" * 161), "titre : texte trop long"),
         (lambda d: d.update(titre=""), "titre : texte vide"),

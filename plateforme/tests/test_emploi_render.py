@@ -4,15 +4,15 @@ the embedded font's coverage and ToUnicode map, determinism, ATS layout and meta
 from __future__ import annotations
 
 import hashlib
+import io
 import re
-from pathlib import Path
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from pypdf import PdfReader
 
-from core.emploi import render
+from core.emploi import glyphs
 from core.emploi.profile import Identite, parse_profile
 from core.emploi.render import (
     FONT_DIR,
@@ -34,9 +34,13 @@ FONT_SHA256 = {  # Noto Sans 2.004, Ubuntu fonts-noto-core 20201225-2 (ADR-079)
 }
 
 
-def _text(path: Path) -> str:
+def _reader(data: bytes) -> PdfReader:
+    return PdfReader(io.BytesIO(data))
+
+
+def _text(data: bytes) -> str:
     """The text of every page, spaces as a reader extracts them, then one line per line."""
-    reader = PdfReader(path)
+    reader = _reader(data)
     return "\n".join(page.extract_text() for page in reader.pages).replace(NBSP, " ")
 
 
@@ -53,11 +57,9 @@ def _in_order(text: str, parts: list[str]) -> None:
         position = found + len(_flat(part))
 
 
-def _cv(tmp_path: Path, style: str, request: CvRequest | None = None) -> Path:
+def _cv(style: str, request: CvRequest | None = None) -> bytes:
     content, _ = check_cv(example(), request or CvRequest(document="cv_ats"), lexicon())
-    path = tmp_path / f"cv_{style}.pdf"
-    render_cv(content, example().identite, style, path)  # type: ignore[arg-type]
-    return path
+    return render_cv(content, example().identite, style).data  # type: ignore[arg-type]
 
 
 # --- typography --------------------------------------------------------------------------------
@@ -110,23 +112,23 @@ def test_a_font_without_a_narrow_space_is_refused(monkeypatch: pytest.MonkeyPatc
         def __init__(self, *_args: object) -> None:
             self.face = Face()
 
-    monkeypatch.setattr(render, "TTFont", Font)
-    render.fonts.cache_clear()
+    monkeypatch.setattr(glyphs, "TTFont", Font)
+    glyphs.fonts.cache_clear()
     try:
         with pytest.raises(RenderError, match=r"U\+202F"):
-            render.fonts()
+            glyphs.fonts()
     finally:
         monkeypatch.undo()
-        render.fonts.cache_clear()
-        render.fonts()
+        glyphs.fonts.cache_clear()
+        glyphs.fonts()
 
 
 # --- the CV ------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("style", ["ats", "design"])
-def test_every_field_is_in_the_pdf_in_order_with_its_accents(tmp_path: Path, style: str) -> None:
-    text = _text(_cv(tmp_path, style))
+def test_every_field_is_in_the_pdf_in_order_with_its_accents(style: str) -> None:
+    text = _text(_cv(style))
     profil = example()
     contact = [french(line) for line in contact_lines(profil.identite)]
     main = [
@@ -161,8 +163,8 @@ def test_every_field_is_in_the_pdf_in_order_with_its_accents(tmp_path: Path, sty
     assert "\x7f" not in text and "•" in text  # the bullet is the font's own
 
 
-def test_the_ats_version_is_one_column_of_paragraphs_without_image(tmp_path: Path) -> None:
-    reader = PdfReader(_cv(tmp_path, "ats"))
+def test_the_ats_version_is_one_column_of_paragraphs_without_image() -> None:
+    reader = _reader(_cv("ats"))
     meta = reader.metadata
     assert meta is not None
     assert meta.title == "CV — Camille Exemple-Fictif"
@@ -193,9 +195,8 @@ def _drawn(page: object) -> tuple[list[float], set[str]]:
     return starts, fonts
 
 
-def test_the_design_version_has_two_columns_and_an_accent(tmp_path: Path) -> None:
-    path = _cv(tmp_path, "design")
-    page = PdfReader(path).pages[0]
+def test_the_design_version_has_two_columns_and_an_accent() -> None:
+    page = _reader(_cv("design")).pages[0]
     lefts = sorted({round(x) for x in _drawn(page)[0]})
     assert len(lefts) == 2 and lefts[0] < 60 < lefts[-1]  # the side column and the main one
     content = page.get_contents().get_data().decode("latin-1")  # type: ignore[union-attr]
@@ -204,13 +205,11 @@ def test_the_design_version_has_two_columns_and_an_accent(tmp_path: Path) -> Non
 
 
 @pytest.mark.parametrize("style", ["ats", "design"])
-def test_a_pdf_is_deterministic(tmp_path: Path, style: str) -> None:
-    first = _cv(tmp_path, style).read_bytes()
-    again = _cv(tmp_path / ".." / tmp_path.name, style).read_bytes()
-    assert first == again
+def test_a_pdf_is_deterministic(style: str) -> None:
+    assert _cv(style) == _cv(style)
 
 
-def test_a_long_profile_flows_onto_more_pages(tmp_path: Path) -> None:
+def test_a_long_profile_flows_onto_more_pages() -> None:
     data = example_data()
     results = [{"id": f"r-{n}", "texte": f"Résultat numéro {n} sur la page."} for n in range(12)]
     data["experiences"] = [
@@ -222,44 +221,43 @@ def test_a_long_profile_flows_onto_more_pages(tmp_path: Path) -> None:
     profil = parse_profile(data)
     content, _ = check_cv(profil, CvRequest(document="cv_design"), lexicon())
     for style in ("ats", "design"):
-        rendered = render_cv(content, profil.identite, style, tmp_path / f"{style}.pdf")  # type: ignore[arg-type]
+        rendered = render_cv(content, profil.identite, style)  # type: ignore[arg-type]
         assert rendered.pages >= 2
-        assert len(PdfReader(rendered.path).pages) == rendered.pages
+        assert len(_reader(rendered.data).pages) == rendered.pages
 
 
-def test_a_minimal_profile_renders(tmp_path: Path) -> None:
+def test_a_minimal_profile_renders() -> None:
     profil = parse_profile({"identite": {"prenom": "A", "nom": "B"}, "titre": "Titre"})
     content, _ = check_cv(profil, CvRequest(document="cv_ats"), lexicon())
     for style in ("ats", "design"):
-        rendered = render_cv(content, profil.identite, style, tmp_path / f"{style}.pdf")  # type: ignore[arg-type]
+        rendered = render_cv(content, profil.identite, style)  # type: ignore[arg-type]
         assert rendered.pages == 1
     assert contact_lines(profil.identite) == []
 
 
-def test_a_character_the_font_lacks_writes_nothing(tmp_path: Path) -> None:
+def test_a_character_the_font_lacks_renders_nothing() -> None:
     data = example_data()
     data["titre"] = "Vendeuse 🙂"
     profil = parse_profile(data)
     content, _ = check_cv(profil, CvRequest(document="cv_ats"), lexicon())
     with pytest.raises(RenderError, match=r"U\+1F642"):
-        render_cv(content, profil.identite, "ats", tmp_path / "cv.pdf")
-    assert not (tmp_path / "cv.pdf").exists()
+        render_cv(content, profil.identite, "ats")
 
 
 # --- the letter --------------------------------------------------------------------------------
 
 
-def test_the_letter_fills_the_identity_on_the_machine(tmp_path: Path) -> None:
+def test_the_letter_fills_the_identity_on_the_machine() -> None:
     body = "Madame, Monsieur,\n\nJe postule ; motivée !\n\n{{identite.prenom}} {{ identite.nom }}"
-    rendered = render_letter(body, example().identite, example().titre, tmp_path / "l.pdf")
-    text = _text(rendered.path)
+    rendered = render_letter(body, example().identite, example().titre)
+    text = _text(rendered.data)
     _in_order(
         text, ["Camille Exemple-Fictif", "Madame, Monsieur,", french("Je postule ; motivée !")]
     )
     assert text.rstrip().endswith("Camille Exemple-Fictif")
     for value in identity_values():
         assert value.replace(NBSP, " ") in text or value == "Hameau-Fictif"
-    meta = PdfReader(rendered.path).metadata
+    meta = _reader(rendered.data).metadata
     assert meta is not None and meta.title == "Lettre de motivation — Camille Exemple-Fictif"
 
 
@@ -273,21 +271,21 @@ def test_a_placeholder_without_a_value_is_an_error() -> None:
 
 
 def test_the_word_splitter_keeps_french_spaces_only() -> None:
-    assert render._split(f"a b{NNBSP}:{NBSP}c\td".encode()) == ["a", f"b{NNBSP}:{NBSP}c", "d"]
-    assert render._split("a,b", ",") == ["a", "b"]
-    assert render._split("a,b", b",") == ["a", "b"]
+    assert glyphs._split(f"a b{NNBSP}:{NBSP}c\td".encode()) == ["a", f"b{NNBSP}:{NBSP}c", "d"]
+    assert glyphs._split("a,b", ",") == ["a", "b"]
+    assert glyphs._split("a,b", b",") == ["a", "b"]
 
 
-def test_a_licence_without_mobility_and_a_mobility_without_licence(tmp_path: Path) -> None:
+def test_a_licence_without_mobility_and_a_mobility_without_licence() -> None:
     for change in ({"mobilite": None}, {"permis": []}):
         data = {**example_data(), **change}
         profil = parse_profile(data)
         content, _ = check_cv(profil, CvRequest(document="cv_ats"), lexicon())
-        text = _text(render_cv(content, profil.identite, "ats", tmp_path / "cv.pdf").path)
+        text = _text(render_cv(content, profil.identite, "ats").data)
         assert ("Permis B" in text) is bool(profil.permis)
         assert ("Mobilité" in text) is bool(profil.mobilite)
 
 
-def test_a_letter_with_a_character_the_font_lacks(tmp_path: Path) -> None:
+def test_a_letter_with_a_character_the_font_lacks() -> None:
     with pytest.raises(RenderError, match=r"U\+1F642"):
-        render_letter("Bonjour 🙂", example().identite, "t", tmp_path / "l.pdf")
+        render_letter("Bonjour 🙂", example().identite, "t")

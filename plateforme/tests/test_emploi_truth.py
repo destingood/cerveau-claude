@@ -221,7 +221,7 @@ def test_a_letter_draws_only_on_the_profile() -> None:
         "Madame, Monsieur,\n\nTitulaire d'un BTS, je parle anglais et j'ai atteint 112 % de mon "
         "objectif.\n\n{{identite.prenom}} {{identite.nom}} — {{ identite.email }}"
     )
-    report = check_letter(example(), letter(text), lexicon())
+    _letter, report = check_letter(example(), letter(text), lexicon())
     assert report.regles == LETTER_RULES
     assert report.variables.value == 3
     assert report.termes.value == 2

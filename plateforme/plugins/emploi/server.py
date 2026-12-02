@@ -4,7 +4,8 @@
   sees every item by its identifier and never a name, an address, a phone number or an e-mail.
 - ``cv`` (ECRITURE_INTERNE): the truthfulness check (``core/emploi/truth.py``), then a PDF under
   ``var/emploi/sorties/<id>/`` (``core/emploi/render.py``), where the identity is filled in on the
-  user's machine. It answers relative paths, SHA-256 digests, page counts and the check's report.
+  user's machine. It answers relative paths, digests keyed by a local key (never a plain SHA-256
+  of identity-bearing bytes), page counts and the check's report (plugins/emploi/storage.py).
 
 Before every call the server reads the profile and the configuration again and asks the policy
 engine, at the domain's effective level and under the kill switch, whether ``ECRITURE_INTERNE`` may
@@ -15,7 +16,6 @@ kinds of problem, never a value of the profile (the adapter journals error texts
 No ``from __future__ import annotations`` here: the MCP SDK reads the tool signatures at runtime.
 """
 
-import hashlib
 import json
 import os
 from collections.abc import Callable
@@ -52,6 +52,13 @@ from core.governance.signatures import effective_autonomy
 from core.policy.engine import decide, kill_switch_engaged
 from core.verification.figures import Figure, count
 from plugins.emploi import __version__
+from plugins.emploi.storage import (
+    StorageError,
+    keyed,
+    local_key,
+    private_folder,
+    write_private,
+)
 
 DOMAIN = "emploi"
 WRITE = "ECRITURE_INTERNE"
@@ -71,13 +78,20 @@ DESCRIPTIONS = {
         "des variables comme {{identite.nom}}, que le rendu PDF remplit sur la machine."
     ),
     "cv": (
-        "Écrit un CV (cv_ats : une colonne, lisible par les logiciels de tri ; cv_design : deux "
-        "colonnes et une couleur) ou une lettre de motivation en PDF sous var/emploi/sorties/, "
-        "depuis le profil seul. selection : identifiants et ordre des éléments (vide : tout le "
-        "profil) ; reformulations : {identifiant d'un résultat ou accroche: texte} ; lettre_texte "
-        "avec les variables {{identite.*}}. Un contrôle de véracité refuse tout ajout : poste, "
-        "employeur, dates, diplôme, compétence, langue ou chiffre absents du profil. Rend les "
-        "chemins relatifs, le SHA-256 et le nombre de pages ; rien n'est envoyé."
+        "Écrit un CV (cv_ats : une colonne, lisible par les logiciels de tri ; cv_design : deux"
+        " colonnes et une couleur) ou une lettre de motivation en PDF sous var/emploi/sorties/,"
+        " depuis le profil seul. selection : identifiants et ordre des éléments (vide : tout le"
+        " profil) ; reformulations : {identifiant d'un résultat ou accroche: texte} ; "
+        "lettre_texte avec les variables {{identite.*}}. Postes, employeurs, lieux, dates, "
+        "écoles et diplômes ne se réécrivent pas. Un texte du modèle est refusé s'il contient, "
+        "absent de sa source (l'élément reformulé, ou le profil pour la lettre) : un chiffre, "
+        "une date, un nombre en lettres, un multiplicateur ou un chiffre romain ; s'il "
+        "contient, absent du profil : un nom propre ou un sigle, un poste cité après « comme » "
+        "ou « en tant que », un permis, une compétence, un diplôme ou une langue du lexique du "
+        "pack ; un niveau de langue ou de compétence au-dessus du profil ; un caractère hors de"
+        " l'alphabet latin ou invisible. Non contrôlé : un mot en minuscules hors du lexique, "
+        "le sens d'une phrase. Rend les chemins relatifs, une empreinte à clé locale et le "
+        "nombre de pages ; rien n'est envoyé."
     ),
 }
 READS = ToolAnnotations(
@@ -109,7 +123,7 @@ class Written(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     chemin: str  # relative to the project
-    sha256: str
+    empreinte: str  # HMAC-SHA256 of the PDF with the local key: no oracle on the identity
     pages: Figure
 
 
@@ -143,47 +157,32 @@ def allowed(home: Path, config_dir: Path) -> None:
         raise ToolError("refus de la politique : " + " ; ".join(decision.reasons))
 
 
-def output_id(request: CvRequest, profil: Profil) -> str:
-    """The same request on the same profile writes to the same folder, with the same bytes."""
+def output_id(key: bytes, request: CvRequest, profil: Profil) -> str:
+    """The same request on the same profile writes to the same folder, keyed by the local key so
+    that the folder's name confirms no guess about the profile."""
     canonical = json.dumps(
         {"demande": request.model_dump(mode="json"), "profil": profil.digest()},
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),
     )
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
-
-
-def _folder(home: Path, identifier: str) -> Path:
-    """``var/emploi/sorties/<id>/``, created; a link on the way is refused (no write elsewhere)."""
-    outputs = home / OUTPUT_DIR
-    folder = outputs / identifier
-    for place in (outputs.parent, outputs, folder):
-        if place.is_symlink():
-            raise ToolError("dossier de sortie refusé : lien symbolique sous var/emploi/")
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder
+    return keyed(key, canonical.encode("utf-8")).removeprefix("hmac-sha256:")[:16]
 
 
 def write(home: Path, profil: Profil, request: CvRequest, lexicon: Lexicon) -> CvResult:
     if request.document == "lettre":
-        report = check_letter(profil, request, lexicon)
-        content = None
+        letter, report = check_letter(profil, request, lexicon)
+        rendered = render_letter(letter, profil.identite, profil.titre)
     else:
         content, report = check_cv(profil, request, lexicon)
-    identifier = output_id(request, profil)
-    folder = _folder(home, identifier)
+        rendered = render_cv(content, profil.identite, STYLES[request.document])
+    key = local_key(home)
+    folder = private_folder(home, home / OUTPUT_DIR / output_id(key, request, profil))
     target = folder / f"{request.document}.pdf"
-    partial = folder / f".{request.document}.pdf.partiel"
-    if content is None:
-        rendered = render_letter(request.lettre_texte or "", profil.identite, profil.titre, partial)
-    else:
-        rendered = render_cv(content, profil.identite, STYLES[request.document], partial)  # type: ignore[arg-type]
-    partial.replace(target)
-    relative = target.relative_to(home).as_posix()
+    write_private(home, target, rendered.data)
     written = Written(
-        chemin=relative,
-        sha256=rendered.sha256,
+        chemin=target.relative_to(home).as_posix(),
+        empreinte=keyed(key, rendered.data),
         pages=count(f"{request.document}.pages", rendered.pages, "pages"),
     )
     return CvResult(
@@ -258,7 +257,7 @@ def build_server(home: Path, config_dir: Path, lexicon: Loader = default_lexicon
             raise ToolError("demande invalide : " + " ; ".join(problems_of(exc))) from None
         try:
             return write(home, profile(), request, words())
-        except (TruthError, RenderError) as exc:
+        except (TruthError, RenderError, StorageError) as exc:
             raise ToolError(str(exc)) from None
 
     return server

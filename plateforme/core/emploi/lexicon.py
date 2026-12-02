@@ -81,6 +81,7 @@ class Term:
 @dataclass(frozen=True)
 class Lexicon:
     forms: tuple[tuple[str, Term], ...]  # normalised form, term; longest forms first
+    permis: frozenset[str] = frozenset()  # the driving licence categories (core/emploi/claims.py)
 
     def terms(self, text: str) -> set[Term]:
         """The terms ``text`` names, each by its canonical label."""
@@ -106,7 +107,7 @@ def build(data: LexiconFile) -> Lexicon:
             term = Term(category, entry.libelle)
             forms += [(normalise(form), term) for form in (entry.libelle, *entry.synonymes)]
     forms.sort(key=lambda item: (-len(item[0]), item[0]))
-    return Lexicon(tuple(forms))
+    return Lexicon(tuple(forms), frozenset(data.permis))
 
 
 def load_lexicon(path: Path = LEXICON_PATH) -> Lexicon:

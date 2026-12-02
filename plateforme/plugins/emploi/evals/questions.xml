@@ -12,11 +12,11 @@
   </qa_pair>
   <qa_pair>
     <question>Fais-moi un CV lisible par les logiciels de tri avec tout mon profil.</question>
-    <answer>cv document cv_ats : var/emploi/sorties/&lt;id&gt;/cv_ats.pdf, son SHA-256, 1 page ; rien n'est envoyé</answer>
+    <answer>cv document cv_ats : var/emploi/sorties/&lt;id&gt;/cv_ats.pdf, son empreinte à clé locale, 1 page ; rien n'est envoyé</answer>
   </qa_pair>
   <qa_pair>
     <question>Fais-moi la version designée de mon CV.</question>
-    <answer>cv document cv_design : var/emploi/sorties/&lt;id&gt;/cv_design.pdf, son SHA-256, 1 page</answer>
+    <answer>cv document cv_design : var/emploi/sorties/&lt;id&gt;/cv_design.pdf, son empreinte à clé locale, 1 page</answer>
   </qa_pair>
   <qa_pair>
     <question>Un CV avec seulement mon expérience en boutique, son premier résultat et la négociation.</question>
