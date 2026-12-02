@@ -157,11 +157,29 @@ def test_each_domain_lists_at_most_25_tools_and_never_an_action(tmp_path: Path) 
     for row in content(call(session, "domaines", {}))["domaines"]:
         tools = content(call(session, "outils", {"domaine": row["domaine"]}))["outils"]
         assert len(tools) <= 25, row["domaine"]
-        assert not {tool["classe"] for tool in tools} & ACTIONS, row["domaine"]
+        # ADR-078: the emploi pack alone writes (its CV and letter under var/emploi/); no domain
+        # ever sends, deletes or orders anything through the bridge
+        allowed = {"ECRITURE_INTERNE"} if row["domaine"] == "emploi" else set()
+        assert not {tool["classe"] for tool in tools} & (ACTIONS - allowed), row["domaine"]
         assert all(tool["classe"] != "EXECUTION_ISOLEE" for tool in tools)
         assert all(isinstance(tool["arguments"], dict) for tool in tools)
     finance = content(call(session, "outils", {"domaine": "finance"}))["outils"]
     assert "risk_report" in {tool["outil"] for tool in finance}
+
+
+def test_the_emploi_domain_reads_and_writes_but_never_sends(tmp_path: Path) -> None:
+    """ADR-078: emploi lists its two tools at N1; sending stays refused, never executed."""
+    session = bridge(tmp_path)
+    rows = {row["domaine"]: row for row in content(call(session, "domaines", {}))["domaines"]}
+    assert (rows["emploi"]["niveau"], rows["emploi"]["niveau_max"]) == ("N1", "N1")
+    tools = content(call(session, "outils", {"domaine": "emploi"}))["outils"]
+    assert {(tool["outil"], tool["classe"]) for tool in tools} == {
+        ("profil", "LECTURE"),
+        ("cv", "ECRITURE_INTERNE"),
+    }
+    arguments = {"domaine": "emploi", "classe": "COMMUNICATION_EXTERNE", "resume": "envoyer le CV"}
+    sent = content(call(session, "proposer_action", arguments))
+    assert (sent["decision"], sent["effet"], sent["execute"]) == ("refus", "refuser", False)
 
 
 def test_a_risk_question_is_answered_journaled_and_its_figures_traced(

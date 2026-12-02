@@ -830,13 +830,33 @@ def test_unclear_question_asks_for_details(rig: Rig) -> None:
     assert rig.payload()["status"] == "clarification"
 
 
-@pytest.mark.parametrize("action", ["ECRITURE_INTERNE", "FINANCIERE"])
-def test_only_reading_and_computing_reach_the_route(rig: Rig, action: str) -> None:
+@pytest.mark.parametrize("action", ["FINANCIERE", "COMMUNICATION_EXTERNE", "IRREVERSIBLE"])
+def test_only_reading_computing_and_writing_reach_the_route(rig: Rig, action: str) -> None:
     rig.brain.verdict = {"decision": "ok", "classe_action": action, "raison": "action demandée"}
     answer = rig.ask("Achète dix actions pour moi.").answer
     assert answer.statut == "refus"
     assert answer.message.startswith(f"action de classe {action}")
     assert rig.brain.roles() == ["classifier"]
+
+
+def test_writing_outside_emploi_is_refused_once_routed(rig: Rig) -> None:
+    """ADR-078: ECRITURE_INTERNE is granted to the emploi pack alone, so the guard lets it reach
+    the route, which refuses it in any other pack before the planner or a tool runs."""
+    verdict = {"decision": "ok", "classe_action": "ECRITURE_INTERNE", "raison": "écriture"}
+    rig.brain.verdict = verdict
+    answer = rig.ask("Ajoute un rendez-vous dans mon agenda.").answer
+    assert answer.statut == "refus"
+    assert answer.message == (
+        "action de classe ECRITURE_INTERNE : matrice ECRITURE_INTERNE × N1 : auto ; aucune "
+        "capacité ECRITURE_INTERNE pour le domaine « generaliste » dans cette phase : refus"
+    )
+    assert rig.brain.roles() == ["classifier", "classifier"]  # guard and route, no planner
+    assert (rig.world.opened, rig.world.calls) == (0, [])  # no tool opens
+    [entry] = rig.decisions()
+    payload = entry["payload"]
+    assert payload["status"] == "refus"
+    assert (payload["route"]["domain"], payload["route"]["tools"]) == ("generaliste", [])
+    assert entry["versions"]["plugin"] == "aucun"
 
 
 @pytest.mark.parametrize("web", [True, False])

@@ -10,7 +10,10 @@ The orchestrator and the plugins carry out ``auto`` for ``LECTURE`` in every dom
 ``CALCUL`` in the finance pack, whose computing tools are deterministic, tested and evaluated (R1,
 R8, ADR-022), and in the code pack, whose checks run in a networkless, read-only container
 (ADR-048, ADR-049), and in the business pack, whose calculator takes only the figures it is given
-(ADR-061, ADR-063): their effect is ``executer``. So is ``EXECUTION_ISOLEE`` in the code pack,
+(ADR-061, ADR-063), and in the emploi pack: their effect is ``executer``. So is
+``ECRITURE_INTERNE`` in the emploi pack alone, whose ``cv`` tool writes a CV or a letter as a PDF
+under ``var/emploi/`` after a deterministic truthfulness check, and sends nothing (ADR-078); and
+``EXECUTION_ISOLEE`` in the code pack,
 whose agent works on a disposable copy in a container without Internet and returns a patch that
 the user applies himself (ADR-051). The paper loop alone carries out an
 order intent of the finance pack (``decide_order``): ``proposition`` at N1 drafts it, ``paper`` at
@@ -48,6 +51,9 @@ PHASE_DOMAIN_ACTION_CLASSES: Mapping[str, frozenset[ActionClass]] = MappingProxy
         "finance": frozenset({"LECTURE", "CALCUL"}),
         "code": frozenset({"LECTURE", "CALCUL", "EXECUTION_ISOLEE"}),
         "business": frozenset({"LECTURE", "CALCUL"}),
+        # ADR-078: the emploi pack writes its CV and letter PDFs under var/emploi/ (cv), after a
+        # deterministic truthfulness check; it reads the profile and will compute a match (PR2).
+        "emploi": frozenset({"LECTURE", "CALCUL", "ECRITURE_INTERNE"}),
     }
 )
 # Granted in some domains only: decided once the request is routed to its domain.

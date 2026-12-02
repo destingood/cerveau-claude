@@ -49,6 +49,7 @@ def test_the_repository_memory_settings_are_prudent() -> None:
         "cyber": ["infra"],
         "juridique_fr": [],
         "business": ["business", "contenu"],
+        "emploi": [],  # ADR-078: the profile alone, through the plugin's tools
     }
     assert not any("perso" in domains for domains in memory.packs.values())
 

@@ -12,6 +12,9 @@
   la transitive certifi passe en 2026.10.19 (PYSEC-2026-4320), licence MPL-2.0 inchangée
 - Phases 1 et 2 : licences lues dans les métadonnées des paquets installés (`*.dist-info/METADATA`)
   et sur PyPI ; phase 2 : chaque version retenue a au moins 7 jours au 2026-10-18
+- Bloc C, étape 12 (2026-12-02) : reportlab 5.1.2 (BSD-3-Clause), pypdf 7.1.1 en dev
+  (BSD-3-Clause) et la police Noto Sans (OFL-1.1), relus sur PyPI et dans les paquets installés ;
+  aucune nouvelle dépendance transitive (ADR-079)
 - Sources : métadonnées PyPI et npm, fichiers `LICENSE` des dépôts, pages Docker Hub
 
 ## Dépendances Python directes (`pyproject.toml`)
@@ -42,6 +45,7 @@
 | fastapi | 0.156.8 | MIT | API interne locale (phase 5, ADR-037) ; le plan citait 0.156.7, 0.156.8 est la dernière publiée au 2026-10-21 ; aucune nouvelle transitive : annotated-doc 0.0.5 (MIT), starlette 1.8.0 (BSD-3-Clause), opentelemetry-api 1.45.1 (Apache-2.0) et typing-inspection 0.4.4 (MIT) étaient déjà au verrou |
 | defusedxml | 0.7.1 | PSF-2.0 (métadonnées `License: PSFL` du paquet installé) | lecture sûre des flux XML (Atom d'arXiv, RSS et Atom du plugin `feeds`), DTD refusées (phase 6, ADR-044) ; déjà au verrou en transitive (`py-serializable`), devenue directe et figée le 2026-10-22 |
 | uvicorn | 0.54.0 | BSD-3-Clause | serveur de l'API interne, lié à 127.0.0.1 (phase 5, ADR-037) ; déjà au verrou en transitive |
+| reportlab | 5.1.2 | BSD-3-Clause (classifieur « BSD License » et `LICENSE` du paquet installé, relus le 2026-12-02) | rendu local des CV et lettres en PDF (Bloc C, étape 12, ADR-079) ; 5.1.2 publiée le 2026-11-25, 5.1.3 (2026-12-01) a moins de 7 jours ; aucune nouvelle transitive : pillow 13.0.0 (MIT-CMU) et charset-normalizer 3.5.2 (MIT) étaient déjà au verrou |
 | jinja2 | 3.1.6 | BSD-3-Clause | gabarits du dashboard en lecture seule, échappement automatique (phase 5, ADR-041) ; déjà au verrou en transitive, comme MarkupSafe 3.0.4 (BSD-3-Clause, métadonnées du paquet) ; licence de Jinja2 vérifiée le 2026-10-21 (ADR-041 ; classifieur « BSD License » du paquet installé) |
 
 ## Recherche (groupe `research`, usage personnel uniquement)
@@ -58,6 +62,7 @@
 | ruff | 0.17.1 | MIT | lint et formatage |
 | pip-audit | 2.10.1 | Apache-2.0 | audit des vulnérabilités |
 | pre-commit | 4.7.0 | MIT | hooks git |
+| pypdf | 7.1.1 | BSD-3-Clause (`License-Expression` sur PyPI, relu le 2026-12-02) | tests du rendu PDF : texte extrait champ par champ, polices, métadonnées (ADR-079) ; 7.1.1 publiée le 2026-11-18, 7.2.0 (2026-11-26) a moins de 7 jours ; aucune dépendance obligatoire |
 | promptfoo (npx) | 0.124.1 | MIT | évals |
 | gitleaks | 8.30.1 | MIT | détection de secrets |
 | uv | 0.13.1 | Apache-2.0 ou MIT (au choix, selon son README) | Python et dépendances |
@@ -110,6 +115,11 @@ l'ADR-024 ; cet écart à une contrainte amont est soumis à l'utilisateur.
 `presidio-anonymizer` 2.2.364 n'est **pas** retenu : il impose `cryptography<49`, version touchée
 par PYSEC-2026-3554 et PYSEC-2026-3552 (correctifs en 49.0.0 et 50.0.0). La pseudonymisation est
 faite dans `core/guardrails/` à partir des résultats de `presidio-analyzer` (ADR-010).
+
+## Polices embarquées (pack `emploi`, ADR-079)
+| Composant | Version | Licence | Usage |
+|---|---|---|---|
+| Noto Sans (Regular, Bold) | 2.004, paquet Ubuntu 24.04 `fonts-noto-core` 20201225-2 ; SHA-256 dans `tests/test_emploi_render.py` | SIL Open Font License 1.1 (« Copyright 2015 Google LLC », table `name` de la police) ; texte de la licence dans `core/emploi/fonts/OFL.txt` ; « Noto » est une marque de Google LLC (nom réservé : la police n'est pas modifiée) | police des CV et lettres, sous-ensemble embarqué dans chaque PDF avec sa table ToUnicode ; couvre U+202F, guillemets, tirets et accents français |
 
 ## Services Docker (`infra/docker-compose.yml`)
 | Composant | Image | Licence | Usage |

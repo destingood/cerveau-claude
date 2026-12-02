@@ -1,0 +1,81 @@
+# Profil d'EXEMPLE, entièrement fictif (ADR-078) : il sert aux tests, aux évals et à montrer le
+# format. Aucune personne réelle : nom de démonstration, e-mail sur example.org (RFC 2606),
+# téléphone dans une tranche que l'ARCEP réserve à la fiction (06 39 98 xx xx, A_VERIFIER à
+# chaque relecture), code postal qui n'existe pas (99999), employeurs et écoles inventés.
+# Ton vrai profil va dans var/emploi/profil.yaml, hors du dépôt : `cerveau emploi profil init`.
+version: 1
+identite:
+  prenom: Camille
+  nom: Exemple-Fictif
+  adresse: 12 rue de la Démonstration
+  code_postal: "99999"
+  ville: Hameau-Fictif
+  telephone: 06 39 98 00 12
+  email: camille.exemple@example.org
+  date_naissance: 1994-05-17
+  lien: https://profil.example.org/camille-exemple
+titre: Conseillère de vente — informatique et téléphonie
+accroche: >-
+  Conseillère de vente depuis six ans, je dépasse mes objectifs en conseillant chaque client
+  sur le bon équipement. Je cherche un poste de commerciale sédentaire en B2B.
+experiences:
+  - id: exp-boutique
+    poste: Conseillère de vente
+    entreprise: Boutique Exemple SARL
+    lieu: Villefictive
+    debut: "2021-09"
+    resultats:
+      - id: exp-boutique-r1
+        texte: 112 % de l'objectif de ventes au premier trimestre 2026.
+      - id: exp-boutique-r2
+        texte: 40 clients conseillés par jour en période de soldes, avec un taux de retour de 2 %.
+      - id: exp-boutique-r3
+        texte: Formation de 3 nouveaux vendeurs aux techniques de vente et à l'encaissement.
+  - id: exp-maison
+    poste: Vendeuse polyvalente
+    entreprise: Maison Démo
+    lieu: Bourg-Exemple
+    debut: "2019-06"
+    fin: "2021-08"
+    resultats:
+      - id: exp-maison-r1
+        texte: Mise en place du merchandising du rayon téléphonie, ventes du rayon en hausse de 15 %.
+      - id: exp-maison-r2
+        texte: Suivi de 250 fiches clients dans le CRM du magasin.
+formations:
+  - id: form-bts
+    diplome: BTS Négociation et digitalisation de la relation client
+    niveau: Bac+2
+    ecole: Lycée Fictif de Villefictive
+    annee: 2019
+  - id: form-bac
+    diplome: Bac professionnel Commerce
+    niveau: Bac
+    ecole: Lycée Démo
+    annee: 2017
+competences:
+  - id: comp-vente
+    libelle: Techniques de vente
+    niveau: expert
+  - id: comp-nego
+    libelle: Négociation
+    niveau: avance
+  - id: comp-crm
+    libelle: CRM
+    niveau: intermediaire
+  - id: comp-excel
+    libelle: Excel
+    niveau: intermediaire
+  - id: comp-merch
+    libelle: Merchandising
+langues:
+  - id: lang-fr
+    langue: Français
+    cecrl: maternelle
+  - id: lang-en
+    langue: Anglais
+    cecrl: B2
+permis: [B]
+mobilite: Villefictive et 30 km autour
+centres_interet:
+  - Course à pied en club

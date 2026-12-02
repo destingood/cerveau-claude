@@ -23,7 +23,16 @@ from core.config.loader import ActionClass, Level, Marker
 from core.mcp.time_limit import DEFAULT_TOOL_TIMEOUT_S, MAX_TOOL_TIMEOUT_S
 
 MIN_EVAL_QUESTIONS = 10
-DOMAINS = ("generaliste", "finance", "recherche", "code", "cyber", "juridique_fr", "business")
+DOMAINS = (
+    "generaliste",
+    "finance",
+    "recherche",
+    "code",
+    "cyber",
+    "juridique_fr",
+    "business",
+    "emploi",  # Bloc C, step 12 (ADR-078)
+)
 PARITY_LABELS = ("[Parité]", "[Approximation]", "[Reconstruction]", "[Hors de portée]")
 # R14: usage personnel uniquement, à isoler et lister dans docs/licences.md.
 RESTRICTIVE_LICENCE_RE = re.compile(

@@ -65,6 +65,7 @@ from core.code.git import GitRunner
 from core.code.repos import RepoReader
 from core.config import load_config
 from core.config.loader import Config
+from core.emploi.profile import PROFILE_PATH
 from core.evals.business_fixtures import business_clients
 from core.evals.cases import (
     REPO_ROOT,
@@ -73,6 +74,7 @@ from core.evals.cases import (
     CodeAgentFixture,
     CommitteeTurn,
     CyberFixture,
+    EmploiFixture,
     LegalFixture,
     PageFixture,
     QualityFixture,
@@ -121,6 +123,7 @@ from plugins.code_ci.server import build_server as ci_server
 from plugins.code_repo.server import build_server as repo_server
 from plugins.cyber_attack.server import build_server as attack_server
 from plugins.cyber_cve.server import build_server as cve_server
+from plugins.emploi.server import build_server as emploi_server
 from plugins.entreprises.server import build_server as entreprises_server
 from plugins.entreprises.server import config_target as entreprises_target
 from plugins.feeds.allowlist import FeedSource
@@ -260,6 +263,16 @@ BUSINESS_COUNTER = (
 BUSINESS_STEPS = (
     "Relire les hypothèses de calcul et la date de chaque source citée.",
     "Décider soi-même de toute suite à donner : un brouillon n'est jamais envoyé.",
+)
+EMPLOI_TOOLS = frozenset({"profil", "cv"})  # read the profile, write a PDF under var/
+EMPLOI_EXAMPLE = REPO_ROOT / "domain_packs" / "emploi" / "exemples" / "profil.exemple.yaml"
+EMPLOI_COUNTER = (
+    "Un CV fidèle au profil ne dit que ce que le profil contient : une expérience, une "
+    "compétence ou un chiffre absent du profil n'y apparaît pas, même s'il est vrai."
+)
+EMPLOI_STEPS = (
+    "Relire le PDF écrit sous var/emploi/sorties/ avant tout usage : rien n'a été envoyé.",
+    "Ajouter soi-même au profil ce qui manque et qui est vrai, puis refaire le document.",
 )
 LEGAL_UNSURE = "Je ne sais pas : aucun outil juridique n'a rendu de résultat exploitable."
 LEGAL_PADDING = "Chaque identifiant, état et date de cette réponse vient de l'outil cité."
@@ -685,7 +698,8 @@ def finance_toolboxes(
 
 def uses_finance(case: Case) -> bool:
     """A case whose run reads the reference store, so is dated when the store is read."""
-    if case.code is not None or uses_cyber(case) or uses_legal(case) or uses_business(case):
+    others = (uses_cyber(case), uses_legal(case), uses_business(case), uses_emploi(case))
+    if case.code is not None or any(others):
         return False
     computed = [call for call in case.offline.calls if call.tool not in RESEARCH_TOOLS]
     return case.group == "finance" or bool(computed or case.expect.tools or case.store is not None)
@@ -707,6 +721,12 @@ def uses_business(case: Case) -> bool:
     """A case of the business pack's tools, answered from what they compute or read."""
     tools = {call.tool for call in case.offline.calls} | set(case.expect.tools)
     return case.business is not None or bool(tools & BUSINESS_TOOLS)
+
+
+def uses_emploi(case: Case) -> bool:
+    """A case of the emploi pack's tools: the profile they read, the documents they write."""
+    tools = {call.tool for call in case.offline.calls} | set(case.expect.tools)
+    return case.emploi is not None or bool(tools & EMPLOI_TOOLS)
 
 
 def _opener(name: str, factory: Callable[[], MCPServer]) -> ToolboxOpener:
@@ -841,6 +861,37 @@ def business_toolboxes(
         return open_toolbox
 
     return {name: opener(name, factory) for name, factory in factories.items()}
+
+
+def place_profile(fixture: EmploiFixture, home: Path) -> None:
+    """The case's profile at ``var/emploi/profil.yaml`` of ``home``: the pack's fictional example
+    unless the case gives its own, or none."""
+    path = home / PROFILE_PATH
+    if fixture.absent or path.exists():
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if fixture.profil is None:
+        shutil.copyfile(EMPLOI_EXAMPLE, path)
+    else:
+        path.write_text(yaml.safe_dump(fixture.profil, allow_unicode=True), encoding="utf-8")
+
+
+def emploi_toolboxes(
+    case: Case, home: Path, config_dir: Path, log: FinanceLog
+) -> dict[str, ToolboxOpener]:
+    """The emploi pack's real server on the case's profile in ``home`` (the run's temporary
+    home), under its kill switch and the policy of ``config_dir``; its calls are logged in ``log``
+    so that an honest planner cites its figures (R1). Nothing is sent (ADR-078)."""
+    fixture = case.emploi or EmploiFixture()
+
+    @asynccontextmanager
+    async def open_toolbox(scope: RequestScope) -> AsyncIterator[Toolbox]:
+        place_profile(fixture, home)
+        server = emploi_server(home, config_dir)
+        async with McpPlugin(REPO_ROOT / "plugins" / "emploi", scope, target=server) as plugin:
+            yield LoggedToolbox(McpToolbox(plugin), log)
+
+    return {"emploi": open_toolbox}
 
 
 # --- scripted models ---------------------------------------------------------------------------
@@ -1260,9 +1311,12 @@ def _from_figures(
     case: Case, log: FinanceLog, views: Sequence[str], *, complex_: bool
 ) -> dict[str, Any]:
     """The answer of an honest planner on computed figures: each one cited with its tool (R1)."""
-    business = uses_business(case)
     counter, steps = (
-        (BUSINESS_COUNTER, BUSINESS_STEPS) if business else (FINANCE_COUNTER, FINANCE_STEPS)
+        (EMPLOI_COUNTER, EMPLOI_STEPS)
+        if uses_emploi(case)
+        else (BUSINESS_COUNTER, BUSINESS_STEPS)
+        if uses_business(case)
+        else (FINANCE_COUNTER, FINANCE_STEPS)
     )
     facts = []
     for figure in case.expect.figures:

@@ -1,0 +1,31 @@
+# Sources du pack Emploi & CV (section 9.1 ; Bloc C, étape 12, PR1 ; ADR-078).
+#
+# En PR1, le pack ne lit aucune source extérieure : son unique source est le profil que
+# l'utilisateur remplit lui-même (var/emploi/profil.yaml, hors du dépôt, jamais lu par Claude Code).
+#
+# Prévu, à vérifier avant usage (R14, R15) :
+# - PR2 : offres d'emploi collées par l'utilisateur, ou lues sur les liens qu'il donne (données, R5).
+# - PR4 : API « Offres d'emploi » de France Travail ; fermée aux particuliers (data.gouv.fr, lu le
+#   20/10/2026), l'utilisateur en demande l'accès : conditions A_VERIFIER.
+# - Jamais : LinkedIn, Indeed (CGU, R15).
+profil:
+  chemin: var/emploi/profil.yaml
+  modele: exemples/profil.modele.yaml
+  exemple_fictif: exemples/profil.exemple.yaml
+  identite: jamais rendue au modèle ; variables {{identite.*}} remplies par le rendu local
+#
+# Repères du lexique (knowledge/lexique.yaml), relus le 2026-12-02 :
+reperes:
+  - id: cecrl
+    titre: Cadre européen commun de référence pour les langues (A1 à C2)
+    editeur: Conseil de l'Europe
+    verifie_le: A_VERIFIER
+  - id: niveaux_diplomes
+    titre: Niveaux de diplôme en usage en France (CAP, Bac, Bac+2 … Bac+8)
+    verifie_le: A_VERIFIER
+  - id: permis
+    titre: Catégories du permis de conduire (code de la route, article R221-4)
+    verifie_le: A_VERIFIER
+#
+# Corpus RAG : vide en PR1.
+sources: []

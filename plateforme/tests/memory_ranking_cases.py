@@ -582,6 +582,8 @@ CASES: tuple[Case, ...] = (
     Case("Combien coûte un billet de train pour Lyon ?", "business", "hors_domaine"),
     Case("Quel ETF acheter ce mois-ci ?", "code", "hors_domaine"),
     Case("Délai de prescription d'une dette entre particuliers", "juridique_fr", "hors_domaine"),
+    # ADR-078: the emploi pack reads no memory, only general preferences
+    Case("Comment rédiger l'accroche de mon CV ?", "emploi", "hors_domaine"),
 )
 
 

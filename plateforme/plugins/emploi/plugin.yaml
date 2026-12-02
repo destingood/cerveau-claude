@@ -1,0 +1,70 @@
+# Manifeste du plugin emploi (Annexe C.1, ADR-078, ADR-079). Deux outils : profil (LECTURE) rend le
+# profil d'emploi sans l'identité, remplacée par des variables {{identite.*}} ; cv (ECRITURE_INTERNE)
+# écrit un CV ou une lettre en PDF sous var/emploi/sorties/ après un contrôle de véracité
+# déterministe. Aucun réseau, aucun envoi : COMMUNICATION_EXTERNE n'existe pas ici (ADR-036 D5).
+id: emploi
+version: 0.1.0
+domain: emploi
+kind: tool
+transport: mcp-stdio
+# Contrôle et rendu propres au plugin, sans équivalent Aladdin.
+parity_label: "[Approximation]"
+environments: [dev]
+max_autonomy_level: N1
+tools:
+  - name: profil
+    description: >-
+      Lit le profil d'emploi de l'utilisateur (var/emploi/profil.yaml, qu'il remplit lui-même) :
+      titre, accroche, expériences et leurs résultats, formations, compétences, langues (CECRL),
+      permis, mobilité, chacun avec son identifiant. L'identité (nom, adresse, téléphone, e-mail,
+      date de naissance, lien) n'est jamais rendue : seulement des variables comme
+      {{identite.nom}}, que le rendu PDF remplit sur la machine.
+    action_class: LECTURE
+    annotations:
+      readOnlyHint: true
+      idempotentHint: true
+      destructiveHint: false
+      openWorldHint: false
+    input_schema: schemas/profil.in.json
+    output_schema: schemas/profil.out.json
+  - name: cv
+    description: >-
+      Écrit un CV (cv_ats : une colonne, lisible par les logiciels de tri ; cv_design : deux
+      colonnes et une couleur) ou une lettre de motivation en PDF sous var/emploi/sorties/,
+      depuis le profil seul. selection : identifiants et ordre des éléments (vide : tout le
+      profil) ; reformulations : {identifiant d'un résultat ou accroche: texte} ; lettre_texte
+      avec les variables {{identite.*}}. Postes, employeurs, lieux, dates, écoles et diplômes
+      ne se réécrivent pas. Un texte du modèle est refusé s'il contient, absent de sa source
+      (l'élément reformulé, ou le profil pour la lettre) : un chiffre, une date, un nombre en
+      lettres, un multiplicateur ou un chiffre romain ; s'il contient, absent du profil : un
+      nom propre ou un sigle, un poste cité après « comme » ou « en tant que », un permis, une
+      compétence, un diplôme ou une langue du lexique du pack ; un niveau de langue ou de
+      compétence au-dessus du profil ; un caractère hors de l'alphabet latin ou invisible. Non
+      contrôlé : un mot en minuscules hors du lexique, le sens d'une phrase. Rend les chemins
+      relatifs, une empreinte à clé locale et le nombre de pages ; rien n'est envoyé.
+    action_class: ECRITURE_INTERNE
+    annotations:
+      readOnlyHint: false
+      idempotentHint: true
+      destructiveHint: false
+      openWorldHint: false
+    input_schema: schemas/cv.in.json
+    output_schema: schemas/cv.out.json
+tests: tests/
+evals:
+  questions: evals/questions.xml
+  golden: evals/golden.jsonl
+slo:
+  # Provisoire, à confirmer par l'utilisateur après les premières mesures.
+  success_rate_min: 0.99
+  p95_latency_ms: A_DEFINIR
+# mcp (MIT), Pydantic (MIT), PyYAML (MIT), ReportLab (BSD-3-Clause), police Noto Sans (OFL-1.1) :
+# docs/licences.md (ADR-079).
+dependencies_licences: [MIT, BSD-3-Clause, OFL-1.1]
+# Démarrage (ADR-015). CERVEAU_HOME désigne le projet servi (profil, configuration, kill switch,
+# dossier de sortie). Aucun réseau ; un rendu tient en moins d'une seconde.
+runtime:
+  module: plugins.emploi
+  env: [CERVEAU_HOME]
+  priced_tools: {}
+  tool_timeout_s: 30

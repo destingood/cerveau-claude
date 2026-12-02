@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Figure": {
+      "additionalProperties": false,
+      "description": "A number for the planner. ``unit``: a currency code, ``%`` (``value`` is a fraction),\n``XXX/EUR`` (units of XXX for one euro), ``titres``, ``jours``, ``séances``, ``ans`` or\n``score`` (in [0, 1]).",
+      "properties": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        },
+        "display": {
+          "title": "Display",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "display",
+        "unit"
+      ],
+      "title": "Figure",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The profile as a model sees it: identity placeholders, every item with its identifier.",
+  "properties": {
+    "profil": {
+      "additionalProperties": true,
+      "title": "Profil",
+      "type": "object"
+    },
+    "elements": {
+      "$ref": "#/$defs/Figure"
+    }
+  },
+  "required": [
+    "profil",
+    "elements"
+  ],
+  "title": "PublicProfile",
+  "type": "object"
+}

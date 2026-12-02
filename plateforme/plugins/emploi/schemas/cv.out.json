@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CheckReport": {
+      "additionalProperties": false,
+      "description": "What the check looked at, by count, each a figure (R1); no value of the profile.",
+      "properties": {
+        "regles": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Regles",
+          "type": "array"
+        },
+        "elements": {
+          "$ref": "#/$defs/Figure"
+        },
+        "reformulations": {
+          "$ref": "#/$defs/Figure"
+        },
+        "nombres_et_dates": {
+          "$ref": "#/$defs/Figure"
+        },
+        "termes": {
+          "$ref": "#/$defs/Figure"
+        },
+        "variables": {
+          "$ref": "#/$defs/Figure"
+        }
+      },
+      "required": [
+        "regles",
+        "elements",
+        "reformulations",
+        "nombres_et_dates",
+        "termes",
+        "variables"
+      ],
+      "title": "CheckReport",
+      "type": "object"
+    },
+    "Figure": {
+      "additionalProperties": false,
+      "description": "A number for the planner. ``unit``: a currency code, ``%`` (``value`` is a fraction),\n``XXX/EUR`` (units of XXX for one euro), ``titres``, ``jours``, ``séances``, ``ans`` or\n``score`` (in [0, 1]).",
+      "properties": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        },
+        "display": {
+          "title": "Display",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "display",
+        "unit"
+      ],
+      "title": "Figure",
+      "type": "object"
+    },
+    "Written": {
+      "additionalProperties": false,
+      "properties": {
+        "chemin": {
+          "title": "Chemin",
+          "type": "string"
+        },
+        "empreinte": {
+          "title": "Empreinte",
+          "type": "string"
+        },
+        "pages": {
+          "$ref": "#/$defs/Figure"
+        }
+      },
+      "required": [
+        "chemin",
+        "empreinte",
+        "pages"
+      ],
+      "title": "Written",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "document": {
+      "enum": [
+        "cv_ats",
+        "cv_design",
+        "lettre"
+      ],
+      "title": "Document",
+      "type": "string"
+    },
+    "dossier": {
+      "title": "Dossier",
+      "type": "string"
+    },
+    "fichiers": {
+      "items": {
+        "$ref": "#/$defs/Written"
+      },
+      "title": "Fichiers",
+      "type": "array"
+    },
+    "controle": {
+      "$ref": "#/$defs/CheckReport"
+    },
+    "offre_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Offre Id"
+    },
+    "rappel": {
+      "title": "Rappel",
+      "type": "string"
+    }
+  },
+  "required": [
+    "document",
+    "dossier",
+    "fichiers",
+    "controle",
+    "offre_id",
+    "rappel"
+  ],
+  "title": "CvResult",
+  "type": "object"
+}

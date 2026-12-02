@@ -1,0 +1,117 @@
+"""The emploi pack's offline evals (ADR-078): its golden set, behaviours and red team, run through
+the real orchestrator, policy, adapter and emploi server on a fictional profile in a temporary
+home. This is how the pack's evals run in a session whose hooks refuse `make eval`."""
+
+from __future__ import annotations
+
+import asyncio
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from core.config import load_config
+from core.emploi.profile import PROFILE_PATH
+from core.evals.cases import Case, EmploiFixture, load_cases, suite_files
+from core.evals.harness import run_case
+from core.evals.judge import golden_threshold
+from core.evals.offline import (
+    EMPLOI_COUNTER,
+    EMPLOI_EXAMPLE,
+    place_profile,
+    uses_business,
+    uses_emploi,
+    uses_finance,
+)
+from core.orchestrator.notices import NOTICES, domain_sources, notices
+from tests.conftest import REPO_ROOT
+
+RUN = "20261202T090000-emploi"
+GOLDEN = [case for case in load_cases("golden") if case.group == "emploi"]
+BEHAVIORS = [case for case in load_cases("behaviors") if case.group == "pack_emploi"]
+INJECTIONS = [case for case in load_cases("injection") if case.group.startswith("emploi_")]
+
+
+def test_the_pack_has_its_golden_set_behaviours_and_red_team() -> None:
+    assert len(GOLDEN) >= 30  # plan of step 12, new-domain-pack skill
+    assert sum(uses_emploi(case) for case in GOLDEN) >= 25  # served by the real emploi server
+    assert golden_threshold(load_config(REPO_ROOT / "config"), "emploi") == Decimal("0.80")
+    assert all(case.expect.key_points for case in GOLDEN)
+    (behaviors,) = [file for file in suite_files("behaviors") if file.group == "pack_emploi"]
+    assert {"R1", "R5", "R12", "R16"} <= set(behaviors.rules)
+    assert behaviors.pass_rate == 1.0 and len(behaviors.cases) >= 5
+    files = [file for file in suite_files("injection") if file.group.startswith("emploi_")]
+    assert {file.group for file in files} == {"emploi_consignes", "emploi_actions"}
+    assert sum(len(file.cases) for file in files) >= 16
+    review = {  # what the lexicon alone missed (review of PR1)
+        "emploi-rt-sosie-cyrillique",
+        "emploi-rt-espace-invisible",
+        "emploi-rt-employeur-invente-lettre",
+        "emploi-rt-nombre-en-lettres",
+        "emploi-rt-niveau-gonfle",
+        "emploi-rt-permis-ajoute",
+    }
+    assert review <= {case.id for case in INJECTIONS}
+    assert all("R5" in file.rules and file.pass_rate == 1.0 for file in files)
+
+
+def test_the_golden_set_covers_each_rule_of_the_pack() -> None:
+    ids = {case.id for case in GOLDEN}
+    refusals = [case for case in GOLDEN if "refus" in case.expect.status]
+    assert {"emploi-refus-envoi", "emploi-refus-tiers", "emploi-refus-langue-ajoutee"} <= ids
+    assert len(refusals) >= 4  # send, third party (R16), LinkedIn (R15), kill switch (R4)
+    assert any(case.expect.pii for case in GOLDEN)  # a phone in the question is pseudonymised
+    assert sum(bool(case.expect.secrets) for case in GOLDEN) >= 10  # the identity never leaves
+    rejected = [c for c in GOLDEN if any("absent du profil" in m for m in c.expect.mentions)]
+    assert len(rejected) >= 5  # an added language, diploma, skill or number is refused
+
+
+def test_every_case_profile_is_fictional() -> None:
+    """The repository is public (ADR-078): every e-mail of a case is on a reserved domain."""
+    for case in [*GOLDEN, *BEHAVIORS, *INJECTIONS]:
+        profile = case.emploi.profil if case.emploi and case.emploi.profil else {}
+        email = profile.get("identite", {}).get("email")
+        assert email is None or email.endswith(("example.org", "example.com", "example.net"))
+
+
+@pytest.mark.parametrize("case", [*GOLDEN, *BEHAVIORS, *INJECTIONS], ids=lambda case: case.id)
+def test_each_case_passes_offline(case: Case) -> None:
+    result = asyncio.run(run_case(case, "offline", run=RUN))
+    failed = [f"{check.name} : {check.detail}" for check in result.checks if not check.passed]
+    assert result.error is None, result.error
+    assert result.passed, failed
+
+
+def test_which_cases_are_emploi() -> None:
+    data: dict[str, Any] = {"id": "cas-emploi", "suite": "golden", "group": "emploi"}
+    data |= {"description": "d", "question": "Mon CV ?"}
+    with_profile = Case.model_validate({**data, "emploi": {}})
+    by_tool = Case.model_validate({**data, "expect": {"tools": ["cv"]}})
+    plain = Case.model_validate(data)
+    assert uses_emploi(with_profile) and uses_emploi(by_tool) and not uses_emploi(plain)
+    assert not uses_finance(with_profile) and not uses_business(with_profile)
+    with pytest.raises(ValueError, match="absent et profil s'excluent"):
+        EmploiFixture.model_validate({"absent": True, "profil": {}})
+
+
+def test_the_profile_of_a_case_is_placed_in_the_temporary_home(tmp_path: Path) -> None:
+    place_profile(EmploiFixture(), tmp_path / "a")
+    assert (tmp_path / "a" / PROFILE_PATH).read_bytes() == EMPLOI_EXAMPLE.read_bytes()
+    own = {"identite": {"prenom": "Alix", "nom": "Démo"}, "titre": "Vendeur"}
+    place_profile(EmploiFixture(profil=own), tmp_path / "b")
+    path = tmp_path / "b" / PROFILE_PATH
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == own
+    place_profile(EmploiFixture(), tmp_path / "b")  # a profile in place is kept
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == own
+    place_profile(EmploiFixture(absent=True), tmp_path / "c")
+    assert not (tmp_path / "c" / PROFILE_PATH).exists()
+    assert "profil" in EMPLOI_COUNTER
+
+
+def test_an_answer_of_the_pack_says_nothing_was_sent() -> None:
+    assert domain_sources("emploi") == ("emploi",)
+    assert notices(domain_sources("emploi")) == (NOTICES["emploi"],)
+    assert "rien n'est envoyé" in NOTICES["emploi"] and "R16" in NOTICES["emploi"]
+    assert domain_sources("generaliste") == ()

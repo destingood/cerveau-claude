@@ -427,6 +427,7 @@ def test_a_pack_reads_its_domains_and_general_preferences(tmp_path: Path) -> Non
         "cyber": ["vps"],
         "juridique_fr": [],
         "business": ["article", "boutique"],
+        "emploi": [],  # ADR-078: the emploi pack reads no memory, only general preferences
     }
     selection = reader.search(question, "generaliste", TODAY)
     assert selection.domains == () and selection.out_of_scope == 7

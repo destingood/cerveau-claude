@@ -701,6 +701,24 @@ hook au-dessus de 150 ms, premier démarrage après un changement compris ; `bra
 Finance au niveau Aladdin ; contenu et vidéo (After Effects, rétention, réseaux) ; clients ; emploi et
 CV ; PC Windows et réseau ; code et automatisation. Le détail est au §7 du plan v2. Ordre : décision D5.
 
+- D5 tranchée le 02/12 : **Emploi & CV d'abord** (étape 12). Tes choix : profil dans un fichier hors du
+  dépôt (`var/emploi/profil.yaml`) ; offres collées ou par lien, plus France Travail si l'accès t'est
+  accordé (l'API est fermée aux particuliers depuis le 20/10/2026 : tu demandes l'accès) ; deux CV en
+  PDF faits sur ton PC ; un e-mail prêt que tu envoies (`.eml`), l'envoi réel par la plateforme en
+  PR5 seulement (ADR qui assouplit l'ADR-036 D5, N3 signé par toi, chaîne d'approbation finie) ;
+  « emploi » entre à N1 (ADR-078) ; le modèle ne voit jamais ton identité.
+  - ✅ PR1 faite le 02/12 : domaine `emploi` à N1 pour l'écriture sous `var/emploi/` seulement ;
+    contrôle de véracité avant toute écriture ; CV pour logiciels de tri, CV soigné et lettre en PDF
+    (ReportLab, Noto Sans, ADR-079) ; rien n'est envoyé ; 31 cas de golden set, comportements et red
+    team passés hors ligne ; Claude Code ne lit ni n'écrit `var/emploi/`. À toi : remplir ton profil
+    (`uv run cerveau emploi profil init`, puis `check`), valider les ADR-078 et 079.
+    Relecture indépendante, corrigée : aucun autre domaine ne gagne de droit (7 625 décisions
+    comparées) ; ton identité ne sort plus par un message d'erreur ; le contrôle de véracité refuse
+    aussi les lettres d'un autre alphabet, les nombres en lettres, les noms propres et postes absents
+    du profil, les niveaux gonflés et les permis ; ce qu'il ne vérifie pas est écrit dans l'ADR-078.
+  - Suite : PR2 (offres collées, score de correspondance, `.eml`), PR3 (candidatures et relances),
+    PR4 (France Travail, si accès), PR5 (envoi réel).
+
 ### Bloc D — Durer (plan v2, étape 15)
 
 Amélioration continue, puis N3 domaine par domaine. N4 reste hors du plan.

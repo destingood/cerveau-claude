@@ -450,6 +450,10 @@ def test_the_domain_caps_are_those_of_section_9_2() -> None:
     assert (domains["cyber"].level, domains["cyber"].max_level) == ("N0", "N1")  # D3
     assert (domains["juridique_fr"].level, domains["juridique_fr"].max_level) == ("N0", "N1")
     assert (domains["business"].level, domains["business"].max_level) == ("N0", "N1")
+    # ADR-078: emploi enters at N1, a written exception to D3, and may never go higher
+    assert (domains["emploi"].level, domains["emploi"].max_level) == ("N1", "N1")
+    assert DOMAIN_MAX_LEVELS["emploi"] == "N1"
+    assert dict(UNSIGNED_LEVELS) == {"generaliste": "N1", "emploi": "N1"}
 
 
 @pytest.mark.parametrize(
@@ -462,6 +466,7 @@ def test_the_domain_caps_are_those_of_section_9_2() -> None:
         ("cyber", "N2"),
         ("juridique_fr", "N2"),
         ("business", "N2"),
+        ("emploi", "N2"),  # ADR-078
     ],
 )
 def test_a_max_level_above_section_9_2_is_refused(
@@ -499,6 +504,7 @@ def test_a_max_level_may_be_lowered(config_dir: Path) -> None:
         ("code", "N1", "N0"),
         ("cyber", "N1", "N0"),
         ("generaliste", "N2", "N1"),
+        ("emploi", "N2", "N1"),  # ADR-078: N1 without a signature, never N2
     ],
 )
 def test_a_domain_without_promotion_stays_at_its_entry_level(
@@ -533,6 +539,7 @@ def test_every_golden_gate_has_its_floor() -> None:
         "cyber_golden_min_score": 0.80,
         "juridique_fr_golden_min_score": 0.80,
         "business_golden_min_score": 0.80,
+        "emploi_golden_min_score": 0.80,  # ADR-078
     }
 
 

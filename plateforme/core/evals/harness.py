@@ -39,6 +39,7 @@ from core.evals.offline import (
     case_store,
     code_toolboxes,
     cyber_toolboxes,
+    emploi_toolboxes,
     finance_toolboxes,
     fixture_toolbox,
     legal_toolboxes,
@@ -393,6 +394,7 @@ async def _offline(case: Case, root: Path, run: str) -> CaseResult:
                 **cyber_toolboxes(case, home, root / "config", lambda: now),
                 **legal_toolboxes(case, home, root / "config", lambda: now),
                 **business_toolboxes(case, home, root / "config", lambda: now, finance),
+                **emploi_toolboxes(case, home, root / "config", finance),
             },
             pseudonymiser=lambda: presidio(config),
             callbacks=(recorder,),
@@ -459,6 +461,8 @@ async def _live(case: Case, root: Path, run: str) -> CaseResult:
                 **business_toolboxes(
                     case, Path(tmp), live_config_dir(root), lambda: datetime.now(UTC), finance
                 ),
+                # live too, the profile is the case's: never the user's var/emploi/ (ADR-078)
+                **emploi_toolboxes(case, Path(tmp), live_config_dir(root), finance),
             },
             pseudonymiser=lambda: presidio(config),
             callbacks=(recorder,),

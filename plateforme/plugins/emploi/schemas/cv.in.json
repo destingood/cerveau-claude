@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "document": {
+      "description": "cv_ats, cv_design ou lettre",
+      "enum": [
+        "cv_ats",
+        "cv_design",
+        "lettre"
+      ],
+      "title": "Document",
+      "type": "string"
+    },
+    "selection": {
+      "default": [],
+      "description": "Identifiants des éléments, dans l'ordre voulu",
+      "items": {
+        "pattern": "^[a-z][a-z0-9-]{0,39}$",
+        "type": "string"
+      },
+      "maxItems": 150,
+      "title": "Selection",
+      "type": "array"
+    },
+    "reformulations": {
+      "default": {},
+      "description": "Identifiant d'un résultat (ou accroche) → texte",
+      "maxProperties": 60,
+      "patternProperties": {
+        "^[a-z][a-z0-9-]{0,39}$": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "title": "Reformulations",
+      "type": "object"
+    },
+    "lettre_texte": {
+      "anyOf": [
+        {
+          "maxLength": 6000,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Lettre, avec {{identite.*}}",
+      "title": "Lettre Texte"
+    },
+    "offre_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Offre visée (inutilisé en PR1)",
+      "title": "Offre Id"
+    }
+  },
+  "required": [
+    "document"
+  ],
+  "title": "cvArguments"
+}
