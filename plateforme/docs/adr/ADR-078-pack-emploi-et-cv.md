@@ -34,7 +34,10 @@ Faits vérifiés :
 - **Domaine `emploi`** dans `DOMAINS`, `DOMAIN_MAX_LEVELS` (N1), `UNSIGNED_LEVELS` (N1, l'exception
   écrite à D3), `config/autonomy.yaml` (`level: N1, max_level: N1`), seuil du golden set 0,80
   (`GOLDEN_FLOORS`, `config/evals.yaml`), aucune mémoire (`emploi: []`). Le moteur accorde
-  `{LECTURE, CALCUL, ECRITURE_INTERNE}` au seul domaine `emploi` ; COMMUNICATION_EXTERNE y reste
+  `{LECTURE, CALCUL, ECRITURE_INTERNE}` au seul domaine `emploi`. CALCUL est accordé dès la PR1,
+  sans outil qui l'emploie encore : la correspondance CV / offre de la PR2 (`cv_offre`) est un
+  calcul déterministe, et le câblage du domaine se fait une fois, testé en entier maintenant ;
+  tant qu'aucun outil de classe CALCUL n'existe dans le pack, cette capacité n'exécute rien ; COMMUNICATION_EXTERNE y reste
   `brouillon` à N1, non mis en œuvre, donc refusée, et l'est à tous les niveaux (test qui parcourt
   toute la matrice). Le kill switch, puis la règle live, priment toujours.
 - **Conséquence voulue** : ECRITURE_INTERNE devient une classe « routée » (décidée après le routage,
@@ -44,7 +47,8 @@ Faits vérifiés :
   autres classes.
 - **Profil** : un fichier, `var/emploi/profil.yaml`, que l'utilisateur remplit ; `var/` est ignoré
   par git, et Claude Code a `Read` et `Edit` de `var/emploi/**` refusés (`.claude/settings.json` du
-  projet et de la racine). Aucun outil n'écrit le profil : `cerveau emploi profil init|importer|check`
+  projet et de la racine, sous la forme ancrée et la forme `//**/…` qui couvre aussi une copie du
+  projet, un worktree par exemple). Aucun outil n'écrit le profil : `cerveau emploi profil init|importer|check`
   sont lancés par l'utilisateur, n'écrasent rien, n'affichent aucune valeur. Schéma Pydantic,
   sur-ensemble du `cv.json` de la skill `carriere-commerciale`, avec un identifiant stable par
   élément ; le dépôt n'a qu'un modèle et un exemple **fictif** (example.org, tranche de téléphone de
@@ -52,17 +56,38 @@ Faits vérifiés :
 - **Pseudonymisation de l'identité** : nom, adresse, téléphone, e-mail, date de naissance et lien ne
   quittent jamais le plugin ; le modèle voit `{{identite.nom}}`… et seul le rendu PDF local les
   remplit. Postes, employeurs, écoles et compétences restent visibles au modèle. Les erreurs
-  nomment un chemin et une catégorie, jamais une valeur.
-- **Contrôle de véracité** (`core/emploi/truth.py`), déterministe, avant toute écriture :
-  identifiants existants et uniques ; postes, employeurs, lieux, dates, écoles et diplômes non
-  modifiables ; une reformulation (d'un résultat ou de l'accroche) ne garde que les nombres et dates
-  de son élément (le lecteur de R1, `core/verification`) et les compétences, diplômes et langues du
-  lexique présents dans l'élément ou le profil ; une lettre ne cite que le profil et les variables
-  qu'il remplit. Un refus nomme la catégorie, jamais la valeur.
+  nomment un chemin et une catégorie, jamais une valeur, ni une clé inconnue (une valeur écrite à
+  la place d'une clé) ; un caractère d'identité que la police n'imprime pas est signalé par le nom
+  du champ seul, dès la lecture du profil et `profil check` (revue du 02/12 : avant, ses points de
+  code épelaient le nom). Le dossier de sortie et l'empreinte de chaque PDF sont des HMAC-SHA256 à
+  une clé locale de 32 octets (`var/emploi/.cle-locale`, 0600) : un SHA-256 simple d'octets qui
+  portent l'identité confirmerait un profil deviné.
+- **Contrôle de véracité** (`core/emploi/truth.py`, `core/emploi/claims.py`), déterministe, avant
+  toute écriture. Ce qu'il **contrôle** : identifiants existants et uniques ; postes, employeurs,
+  lieux, dates, écoles et diplômes non modifiables (seuls un résultat et l'accroche se
+  reformulent). Un texte du modèle (reformulation ou lettre), normalisé NFKC (c'est ce texte qui
+  est imprimé), est refusé s'il contient, absent de sa source (l'élément reformulé ; le profil pour
+  la lettre) : un nombre ou une date en chiffres (le lecteur de R1, `core/verification`), un nombre
+  en lettres (les articles « un », « une » exceptés), un multiplicateur (« x3 », « doublé »,
+  « multiplié par ») ou un chiffre romain ; s'il contient, absent du profil : un mot à majuscule
+  qui n'ouvre pas une phrase ou un sigle (hors d'une courte liste : « Madame », « CDI »…), un nom
+  de poste après « comme », « en tant que », « au poste de », un permis, une compétence, un diplôme
+  ou une langue du lexique ; un niveau CECRL, « bilingue », « courant », « natif », « expert »,
+  « avancé » ou « confirmé » au-dessus du profil ; une lettre hors de l'alphabet latin, un
+  caractère invisible ou de mise en forme, un chiffre d'une autre écriture. Ce qu'il **ne contrôle
+  pas** : un mot en minuscules hors du lexique (environ 230 formes), le sens d'une phrase (« j'ai
+  dirigé l'équipe » sans le mot « directrice »), un employeur écrit sans majuscule. Mesure sur le
+  profil fictif : 0 refus à tort sur le golden set ; 2 sur 20 textes honnêtes écrits pour la revue
+  (la lettre qui nomme l'entreprise visée, pas encore dans le profil avant la PR2 ; « France » et
+  l'adjectif « neuf », lu comme nombre). Un refus nomme la catégorie, jamais la valeur.
 - **Plugin `emploi`** : `profil` (LECTURE) et `cv` (ECRITURE_INTERNE ; `cv_ats`, `cv_design`,
   `lettre`) ; sortie sous `var/emploi/sorties/<empreinte de la demande>/`, chemins relatifs,
-  SHA-256, pages en Figure (R1). Le plugin relit la configuration et la politique, au niveau
-  effectif et sous le kill switch, avant chaque écriture. Rendu : ADR-079.
+  empreinte à clé locale, pages en Figure (R1). Dossiers en 0700, fichiers en 0600, posés
+  explicitement ; aucun composant de `var/` au fichier ne peut être un lien symbolique ; le PDF est
+  rendu en mémoire, écrit dans un fichier neuf (`O_CREAT | O_EXCL | O_NOFOLLOW`), synchronisé puis
+  renommé. Le plugin relit la configuration et la politique, au niveau effectif et sous le kill
+  switch, avant chaque écriture. Rendu : ADR-079. Le registre n'admet qu'un outil ECRITURE_INTERNE
+  dans tout le dépôt, `emploi:cv` (test).
 - **Décisions de l'utilisateur reprises** : D5 (Emploi & CV premier domaine du Bloc C) ; offres
   collées et liens donnés (PR2), France Travail en PR4 ; `.eml` prêt à envoyer en PR2-PR3 ; envoi
   réel en PR5 seulement, après un ADR qui amende l'ADR-036 D5, un changement du moteur, la
@@ -73,8 +98,9 @@ Faits vérifiés :
 ## Conséquences
 - Un CV ou une lettre s'écrit en local en une demande, et ne peut rien dire que le profil ne dise.
   Le lexique est court : un terme qu'il ignore n'est pas contrôlé (B373).
-- Le pack est expérimental ; golden set de 31 cas fictifs, comportements et red team
-  `evals/redteam/injection_emploi/`, joués hors ligne par `tests/test_evals_emploi.py`.
+- Le pack est expérimental ; golden set de 31 cas fictifs, 8 comportements et une red team de
+  16 cas (`evals/redteam/injection_emploi/`, dont sosies, espaces invisibles, employeur inventé,
+  nombres en lettres, niveaux gonflés, permis), joués hors ligne par `tests/test_evals_emploi.py`.
 - Révocable : retirer `emploi` de `UNSIGNED_LEVELS` (ou passer `level` à N0) refuse toute écriture ;
   retirer l'entrée du moteur rend `cv` invisible.
 - Menaces T49 à T52 (`docs/threat-model.md`). Chiffrement au repos et conservation des PDF : B375.
