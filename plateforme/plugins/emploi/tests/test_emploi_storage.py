@@ -151,3 +151,26 @@ def test_a_failed_write_leaves_no_partial_file(home: Path, monkeypatch: pytest.M
 
 def test_refuse_links_reads_every_component(home: Path) -> None:
     refuse_links(home, home / "var" / "emploi" / "sorties" / "absent" / "cv.pdf")  # nothing yet
+
+
+@pytest.mark.parametrize("place", ["var/emploi", "var/emploi/candidatures"])
+def test_a_windows_junction_on_any_component_is_refused(
+    home: Path, monkeypatch: pytest.MonkeyPatch, place: str
+) -> None:
+    """Review of PR3: a junction is no symbolic link for ``is_symlink`` but leads elsewhere all
+    the same; ``Path.is_junction`` (Python 3.12+) is read too. Simulated, as on Linux."""
+    junction = home / place
+    monkeypatch.setattr(Path, "is_junction", lambda path: path == junction, raising=False)
+    with pytest.raises(StorageError, match="lien symbolique refusé"):
+        refuse_links(home, home / "var" / "emploi" / "candidatures" / "cand-1" / "x.eml")
+    refuse_links(home, home / "var" / "audit" / "journal.jsonl")  # elsewhere, nothing is
+    assert storage.is_link(junction) and not storage.is_link(home / "var")
+
+
+def test_without_is_junction_only_symbolic_links_are_links(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Python before 3.12 has no ``Path.is_junction``: the check falls back on symbolic links."""
+    monkeypatch.delattr(Path, "is_junction", raising=False)
+    assert not storage.is_link(home / "var")
+    refuse_links(home, home / "var" / "emploi" / "sorties" / "cv.pdf")
