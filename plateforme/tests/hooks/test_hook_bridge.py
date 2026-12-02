@@ -100,7 +100,10 @@ def invoke(
 def hook_main(module: ModuleType) -> Callable[[], None]:
     if module is record_prompt:
         return module.main
-    return lambda: c.run_fail_closed(module.main)
+    runner = c.run_fail_closed
+    if module is guard_answer:  # its own runner: a crash blocks by JSON, exit 0 (review 2)
+        runner = getattr(module, "run", runner)
+    return lambda: runner(module.main)
 
 
 def prompt(
@@ -727,7 +730,10 @@ def test_a_refusal_the_journal_cannot_keep_is_said(
 def test_an_unreadable_stop_input_fails_closed(
     journal: AuditJournal, monkeypatch: pytest.MonkeyPatch, capsys: Any, stdin: str
 ) -> None:
-    assert invoke(hook_main(guard_answer), stdin, monkeypatch, capsys)[0] == 2
+    """Fail-closed: a block printed as JSON, exit 0 (second review, finding D)."""
+    code, output, _err = invoke(hook_main(guard_answer), stdin, monkeypatch, capsys)
+    assert code == 0 and output["decision"] == "block"
+    assert "contrôle impossible" in output["reason"]
 
 
 def test_the_whole_turn_through_the_hooks_and_the_bridge(

@@ -19,12 +19,17 @@ What it cannot do: the text has already been shown while it streamed. "Mandatory
 cannot end on unverified figures without a visible correction and an audit entry, not that the user
 never sees them. It does not run on an interrupt (Claude Code skips Stop hooks then).
 
-``onFailure`` has no effect on a Stop hook (Claude Code's documentation): a crash exits 2, which
-sends Claude back to work, like a block.
+``onFailure`` has no effect on a Stop hook (Claude Code's documentation). A crash is a block too,
+printed as JSON with exit 0 (``run``): Claude Code takes an exit 2 whose stdout is blank and whose
+stderr says « No such file » for a missing script, a non-blocking error (second review,
+02/12/2026). The journal's lock is waited for ``LOCK_TIMEOUT`` seconds at most, then the turn is
+blocked the same way.
 """
 
 from __future__ import annotations
 
+import sys
+from collections.abc import Callable
 from typing import Any
 
 import _bridge as b
@@ -129,9 +134,29 @@ def _block(
     return {"decision": "block", "reason": REASON.format(cause=cause), "systemMessage": notice}
 
 
+CRASH = "contrôle impossible ({kind})"
+
+
 def main() -> None:
     b.emit(respond(c.read_hook_input()))
 
 
+def run(entry: Callable[[], None] = main) -> None:
+    """Run ``entry``; whatever it raises blocks the end of the turn by JSON on stdout, exit 0."""
+    c.configure_stdio()
+    try:
+        entry()
+    except Exception as exc:
+        cause = CRASH.format(kind=type(exc).__name__)
+        b.emit(
+            {
+                "decision": "block",
+                "reason": REASON.format(cause=cause),
+                "systemMessage": f"{NOTICE} (refus non journalisé : {type(exc).__name__})",
+            }
+        )
+    sys.exit(0)
+
+
 if __name__ == "__main__":
-    c.run_fail_closed(main)
+    run()

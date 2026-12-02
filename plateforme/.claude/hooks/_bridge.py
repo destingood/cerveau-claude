@@ -27,7 +27,7 @@ def open_journal() -> Any:
     use_core()
     from core.audit.chain import AuditJournal, default_journal_path
 
-    return AuditJournal(default_journal_path(c.ROOT))
+    return AuditJournal(default_journal_path(c.ROOT), lock_timeout=c.LOCK_TIMEOUT)
 
 
 def load_digester(journal: Any) -> Any:

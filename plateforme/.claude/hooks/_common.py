@@ -89,6 +89,11 @@ _SECRET_LIKE = re.compile(
 MAX_LOGGED_CHARS = 500
 
 
+# Seconds a hook waits for the audit journal's lock, well under the shortest hook timeout (15 s):
+# past it, the hook fails closed instead of being cut off by Claude Code (B360 review 2).
+LOCK_TIMEOUT = 5.0
+
+
 def configure_stdio() -> None:
     for stream in (sys.stdout, sys.stderr):
         with contextlib.suppress(AttributeError, ValueError):
@@ -122,7 +127,7 @@ def audit_denial(hook_input: dict[str, Any], target: str, reason: str) -> str | 
         settings = ROOT / ".claude" / "settings.json"
         versions = {"config": sha256_ref(settings.read_bytes())} if settings.exists() else {}
         request_id = str(hook_input.get("tool_use_id") or "") or None
-        AuditJournal(default_journal_path(ROOT)).append(
+        AuditJournal(default_journal_path(ROOT), lock_timeout=LOCK_TIMEOUT).append(
             actor="policy",
             event="POLICY",
             request_id=request_id,

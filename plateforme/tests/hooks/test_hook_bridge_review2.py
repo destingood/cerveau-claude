@@ -7,24 +7,38 @@ before its fix. The helpers and fixtures are those of ``test_hook_bridge.py``.
 from __future__ import annotations
 
 import json
+import os
+import sys
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from core.audit import AuditJournal
+from core.audit.chain import AuditError
+from core.verification import user_said as us
 from core.verification.trace import tool_output
+from tests.hooks.hookutil import run_hook
 from tests.hooks.test_hook_bridge import (
+    ANSWER,
     BRIDGE_VERIFY,
     DIGESTER,
+    SESSION,
+    c,
     guard_answer,
     guard_bridge,
     hook_main,
     invoke,
     journal,
     keyed_journal,
+    prompt,
+    record_prompt,
     stop,
     tool_call,
+    verified,
 )
 
 pytestmark = pytest.mark.hooks
@@ -126,3 +140,92 @@ def test_review2_the_stop_gate_asks_a_check_for_numerals_and_quantity_words(
         hook_main(guard_answer), stop(tmp_path, shown), monkeypatch, capsys
     )
     assert output["decision"] == "block"
+
+
+# --- D: a Stop hook's failure, and the journal's lock ----------------------------------------
+
+
+def test_review2_a_stop_hook_crash_blocks_by_json_on_stdout(tmp_path: Path) -> None:
+    """Finding D: exit 2 with a blank stdout is non-blocking on Stop when stderr says « No such
+    file »; the hook now prints the block and exits 0, as Claude Code runs it."""
+    result = run_hook("guard_answer", "pas du json", tmp_path / "j.jsonl")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["decision"] == "block"
+
+
+def test_review2_a_missing_file_inside_the_stop_hook_still_blocks(
+    tmp_path: Path, keyed_journal: AuditJournal, monkeypatch: pytest.MonkeyPatch, capsys: Any
+) -> None:
+    def missing(_hook_input: Any) -> dict[str, Any]:
+        raise FileNotFoundError(2, "No such file or directory", "x")
+
+    monkeypatch.setattr(guard_answer, "respond", missing)
+    code, output, err = invoke(hook_main(guard_answer), stop(tmp_path), monkeypatch, capsys)
+    assert (code, output["decision"]) == (0, "block")
+    assert "No such file" not in err and "FileNotFoundError" in output["reason"]
+
+
+@contextmanager
+def held(lock: Path) -> Iterator[None]:
+    """Another process's hold on the journal's lock (flock locks one open file each)."""
+    import fcntl
+
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    try:
+        yield
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+
+
+def finishes(seconds: float, work: Callable[[], Any]) -> Any:
+    """``work``'s result, or a failure if it is still waiting after ``seconds``."""
+    done: list[Any] = []
+    thread = threading.Thread(target=lambda: done.append(work()), daemon=True)
+    thread.start()
+    thread.join(seconds)
+    assert not thread.is_alive(), "still waiting for the journal's lock"
+    return done[0]
+
+
+posix_only = pytest.mark.skipif(sys.platform == "win32", reason="flock: Linux and macOS")
+
+
+@posix_only
+def test_review2_the_journal_gives_up_a_lock_held_too_long(tmp_path: Path) -> None:
+    log = AuditJournal(tmp_path / "journal.jsonl", lock_timeout=0.1)
+    with held(log.lock_path):
+
+        def append() -> str:
+            with pytest.raises(AuditError, match="verrouillé"):
+                log.append(actor="interface", event="DECISION", payload={"x": 1})
+            return "refusé"
+
+        assert finishes(5, append) == "refusé"
+    log.append(actor="interface", event="DECISION", payload={"x": 1})  # free again
+
+
+@posix_only
+def test_review2_hooks_fail_closed_on_a_lock_held_too_long(
+    tmp_path: Path, keyed_journal: AuditJournal, monkeypatch: pytest.MonkeyPatch, capsys: Any
+) -> None:
+    """Finding D: ``flock`` waited forever; past the hook's timeout, Claude Code goes on."""
+    monkeypatch.setattr(c, "LOCK_TIMEOUT", 0.1, raising=False)
+    verified(keyed_journal)
+    with held(keyed_journal.lock_path):
+        code, output, _err = finishes(
+            5, lambda: invoke(hook_main(guard_answer), stop(tmp_path), monkeypatch, capsys)
+        )
+        assert (code, output["decision"]) == (0, "block")  # the permit cannot be journaled
+        call = tool_call(BRIDGE_VERIFY, {"brouillon": ANSWER})
+        code, _output, err = finishes(
+            5, lambda: invoke(hook_main(guard_bridge), call, monkeypatch, capsys)
+        )
+        assert code == 2 and "AuditError" in err
+        code, output, _err = finishes(
+            5, lambda: invoke(record_prompt.main, prompt(), monkeypatch, capsys)
+        )
+        assert code == 0 and "non enregistrés" in output["systemMessage"]
+    assert not us.session_evidence(keyed_journal, SESSION, DIGESTER).numbers
