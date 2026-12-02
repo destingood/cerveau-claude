@@ -96,6 +96,13 @@ Le détail de chaque décision est dans son fichier (`docs/adr/ADR-NNN-….md`).
 | 076 | Vérification obligatoire des chiffres par les hooks (01/12, B360) | Dans le dossier d'usage `plateforme/usage/` seulement, pièce fermée (pont et lecture seuls) : tes messages au journal par les empreintes à clé de leurs nombres et dates (jamais en clair), entrées scellées ; le pont y lit tes chiffres, session apprise par une entrée du hook avant chaque `verifier` ; fin du tour refusée si tout le texte du tour cite un chiffre non vérifié ; agents, tâches, surveillances et messages entre sessions refusés ; le message passe avec un avertissement si son enregistrement échoue ; plan validé le 01/12, amendé après revue (tes décisions A et B), l'ADR attend ta validation et sept points `A_VERIFIER` sur ton PC |
 | 077 | Clé d'empreinte du journal (HMAC) hors du dépôt (01/12, B362) | Arguments et résumé d'action du pont au journal en HMAC-SHA256 à ta clé, un nonce par empreinte (vérification d'un candidat entrée par entrée ; Gestionnaire d'identification `CERVEAU/audit-key`, ou `~/.config/cerveau/audit.key` en 0600), jamais affichée ; `cerveau audit enroll [--rotate]` dans ton terminal, identifiant journalisé ; le pont refuse de démarrer sans elle ; l'orchestrateur garde le SHA-256 ; plan validé le 01/12, l'ADR attend ta validation |
 
+### Pack Emploi & CV (Bloc C, étape 12, PR1)
+
+| ADR | Titre | Décision en une ligne |
+|---|---|---|
+| 078 | Pack Emploi & CV (02/12) | Domaine `emploi` à N1 dès l'entrée (exception à D3) pour ECRITURE_INTERNE sous `var/emploi/` seulement ; profil `var/emploi/profil.yaml` hors du dépôt, identité jamais montrée au modèle (variables `{{identite.*}}`) ; contrôle de véracité avant toute écriture ; rien n'est envoyé ; plan validé le 02/12, l'ADR attend ta validation |
+| 079 | ReportLab et la police Noto Sans (02/12) | CV et lettres en PDF locaux et déterministes avec ReportLab 5.1.2 (BSD-3-Clause) et Noto Sans 2.004 (OFL-1.1) embarquée ; pypdf 7.1.1 (BSD-3-Clause) pour les tests |
+
 ### Chaîne d'approbation (Bloc B)
 
 | ADR | Titre | Décision en une ligne |
