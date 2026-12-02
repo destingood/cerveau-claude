@@ -1,6 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "crossSessionInbound": "refuse",
+  "disableAllHooks": false,
   "env": {
     "CERVEAU_TOTP_SECRET": "",
     "CERVEAU_API_TOKEN": "",
@@ -9,12 +10,10 @@
   "permissions": {
     "defaultMode": "dontAsk",
     "disableBypassPermissionsMode": "disable",
+    "blockReadsOutsideWorkingDirectories": true,
     "allow": [
       "mcp__cerveau-plateforme__*",
-      "mcp__cerveau_plateforme__*",
-      "Read",
-      "Grep",
-      "Glob"
+      "mcp__cerveau_plateforme__*"
     ],
     "deny": [
       "Bash",
@@ -36,11 +35,21 @@
       "WebFetch",
       "WebSearch",
       "EnterWorktree",
+      "PushNotification",
+      "SendUserFile",
+      "TaskCreate",
+      "TaskUpdate",
+      "TodoWrite",
+      "EnterPlanMode",
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(**/.env)",
       "Read(**/.env.*)",
       "Read(//proc/**/environ)",
+      "Read(//**/.env)",
+      "Read(//**/.env.*)",
+      "Read(//**/secrets/**)",
+      "Read(~/.claude/.credentials.json)",
       "Read(~/.config/cerveau/**)",
       "Edit(~/.config/cerveau/**)"
     ]
@@ -104,6 +113,45 @@
             "command": "python",
             "args": ["${CLAUDE_PROJECT_DIR}/../.claude/hooks/guard_answer.py"],
             "timeout": 30
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/../.claude/hooks/guard_room.py"],
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/../.claude/hooks/guard_room.py"],
+            "timeout": 15,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "ConfigChange": [
+      {
+        "matcher": "user_settings|project_settings|local_settings",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/../.claude/hooks/guard_room.py"],
+            "timeout": 15,
+            "onFailure": "block"
           }
         ]
       }

@@ -330,7 +330,7 @@ def test_an_unreadable_journal_after_recording_is_said(
     def unreadable(*_args: Any) -> None:
         raise AuditError("journal illisible")
 
-    monkeypatch.setattr(us, "last_answer", unreadable)
+    monkeypatch.setattr(us, "unanswered", unreadable)
     _code, output, _err = invoke(record_prompt.main, prompt(), monkeypatch, capsys)
     assert "journal illisible" in output["systemMessage"]
 
@@ -837,8 +837,8 @@ def test_the_usage_folder_is_a_closed_room() -> None:
     assert permissions["defaultMode"] == "dontAsk"
     assert permissions["disableBypassPermissionsMode"] == "disable"
     assert sorted(permissions["allow"]) == sorted(
-        ["mcp__cerveau-plateforme__*", "mcp__cerveau_plateforme__*", "Read", "Grep", "Glob"]
-    )
+        ["mcp__cerveau-plateforme__*", "mcp__cerveau_plateforme__*"]
+    )  # second review, finding A: no bare Read, Grep or Glob (they reach the whole disk)
     denied = set(permissions["deny"])
     assert {
         "Bash", "PowerShell", "Edit", "Write", "NotebookEdit", "Agent", "Task", "SendMessage",

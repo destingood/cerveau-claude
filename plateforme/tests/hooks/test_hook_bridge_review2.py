@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import threading
 from collections.abc import Callable, Iterator
@@ -21,12 +22,14 @@ from core.audit import AuditJournal
 from core.audit.chain import AuditError
 from core.verification import user_said as us
 from core.verification.trace import tool_output
-from tests.hooks.hookutil import run_hook
+from tests.conftest import REPO_ROOT
+from tests.hooks.hookutil import load_hook, run_hook
 from tests.hooks.test_hook_bridge import (
     ANSWER,
     BRIDGE_VERIFY,
     DIGESTER,
     SESSION,
+    USAGE,
     c,
     guard_answer,
     guard_bridge,
@@ -34,14 +37,17 @@ from tests.hooks.test_hook_bridge import (
     invoke,
     journal,
     keyed_journal,
+    payloads,
     prompt,
     record_prompt,
     stop,
     tool_call,
     verified,
+    written,
 )
 
 pytestmark = pytest.mark.hooks
+guard_room = load_hook("guard_room")
 __all__ = ["journal", "keyed_journal"]  # fixtures
 
 
@@ -229,3 +235,171 @@ def test_review2_hooks_fail_closed_on_a_lock_held_too_long(
         )
         assert code == 0 and "non enregistrés" in output["systemMessage"]
     assert not us.session_evidence(keyed_journal, SESSION, DIGESTER).numbers
+
+
+# --- A, F, G and the room's own hooks: usage/.claude/settings.json ---------------------------
+
+USAGE_SETTINGS = USAGE / ".claude" / "settings.json"
+
+
+def usage_settings() -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(USAGE_SETTINGS.read_text(encoding="utf-8"))
+    return data
+
+
+def test_review2_the_room_reads_inside_its_folder_only() -> None:
+    """Finding A: a bare ``Read``, ``Grep`` or ``Glob`` allow « Matches all file reads »
+    (permissions reference), ``../infra/.env`` included, while the ``.env`` deny rules were
+    anchored under ``usage/``."""
+    permissions = usage_settings()["permissions"]
+    for rule in permissions["allow"]:
+        assert rule.split("(")[0] not in {"Read", "Grep", "Glob", "LSP"}, rule
+    assert permissions["blockReadsOutsideWorkingDirectories"] is True
+    assert {
+        "Read(//**/.env)",
+        "Read(//**/.env.*)",
+        "Read(//**/secrets/**)",
+        "Read(~/.claude/.credentials.json)",
+        "Read(~/.config/cerveau/**)",
+    } <= set(permissions["deny"])
+
+
+def test_review2_the_room_denies_the_tools_that_show_text_without_approval() -> None:
+    """Finding G: tools that need no permission and display text to the user."""
+    denied = set(usage_settings()["permissions"]["deny"])
+    shown = {"PushNotification", "SendUserFile", "TaskCreate", "TaskUpdate", "TodoWrite"}
+    assert shown | {"EnterPlanMode"} <= denied
+
+
+def test_review2_the_room_s_hooks_cannot_be_switched_off_from_the_room() -> None:
+    """Finding F: hooks reload live; a « disableAllHooks: true » of the user's settings yields to
+    the project's false, and a settings change during the session is refused."""
+    settings = usage_settings()
+    assert settings["disableAllHooks"] is False
+    [entry] = settings["hooks"]["ConfigChange"]
+    assert set(entry["matcher"].split("|")) == {
+        "user_settings",
+        "project_settings",
+        "local_settings",
+    }
+
+
+@pytest.mark.parametrize(("event", "block"), [("PreCompact", True), ("ConfigChange", True)])
+def test_review2_the_room_s_new_hooks_run_the_platform_s_script(event: str, block: bool) -> None:
+    [entry] = usage_settings()["hooks"][event]
+    [command] = entry["hooks"]
+    assert command["command"] == "python" and command.get("onFailure") == "block"
+    [arg] = command["args"]
+    assert arg == "${CLAUDE_PROJECT_DIR}/../.claude/hooks/guard_room.py"
+    assert (USAGE / arg.removeprefix("${CLAUDE_PROJECT_DIR}/")).resolve().is_file()
+
+
+def test_review2_api_errors_are_journaled_by_the_room() -> None:
+    """Finding E: an API error fires ``StopFailure``, not ``Stop``."""
+    [entry] = usage_settings()["hooks"]["StopFailure"]
+    [command] = entry["hooks"]
+    assert command["args"] == ["${CLAUDE_PROJECT_DIR}/../.claude/hooks/guard_room.py"]
+
+
+def room(hook_input: dict[str, Any]) -> dict[str, Any]:
+    return {"session_id": SESSION, "cwd": str(USAGE), **hook_input}
+
+
+@pytest.mark.parametrize("trigger", ["auto", "manual"])
+def test_review2_the_room_refuses_any_compaction(
+    journal: AuditJournal, monkeypatch: pytest.MonkeyPatch, capsys: Any, trigger: str
+) -> None:
+    """Finding B: a compaction's summary takes the place of the turn the Stop hook reads."""
+    payload = room({"hook_event_name": "PreCompact", "trigger": trigger})
+    code, _output, err = invoke(hook_main(guard_room), payload, monkeypatch, capsys)
+    assert code == 2 and "compaction est refusée" in err
+    [refusal] = [e for e in payloads(journal) if e["event"] == "POLICY"]
+    assert refusal["payload"]["target"] == f"PreCompact:{trigger}"
+
+
+@pytest.mark.parametrize(
+    ("source", "code"),
+    [
+        ("user_settings", 2),
+        ("project_settings", 2),
+        ("local_settings", 2),
+        (None, 2),
+        ("policy_settings", 0),  # cannot be blocked (hooks reference)
+        ("skills", 0),
+    ],
+)
+def test_review2_the_room_refuses_a_settings_change(
+    journal: AuditJournal,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: Any,
+    source: str | None,
+    code: int,
+) -> None:
+    payload = room({"hook_event_name": "ConfigChange", "source": source})
+    assert invoke(hook_main(guard_room), payload, monkeypatch, capsys)[0] == code
+
+
+def test_review2_an_api_error_is_journaled_and_said_at_the_next_prompt(
+    keyed_journal: AuditJournal, monkeypatch: pytest.MonkeyPatch, capsys: Any
+) -> None:
+    invoke(record_prompt.main, prompt(prompt_id="p1"), monkeypatch, capsys)
+    failure = room(
+        {
+            "hook_event_name": "StopFailure",
+            "prompt_id": "p1",
+            "error": "rate_limit",
+            "error_details": "429 Too Many Requests",
+            "last_assistant_message": "API Error: Rate limit reached",
+        }
+    )
+    assert invoke(hook_main(guard_room), failure, monkeypatch, capsys) == (0, {}, "")
+    last = us.last_answer(keyed_journal, SESSION, DIGESTER) or {}
+    assert (last["decision"], last["raison"], last["prompt_id"]) == (
+        "refus",
+        "erreur_api:rate_limit",
+        "p1",
+    )
+    assert "Rate limit" not in written(keyed_journal) and "429" not in written(keyed_journal)
+    _code, output, _err = invoke(record_prompt.main, prompt(prompt_id="p2"), monkeypatch, capsys)
+    assert "sans que ses chiffres soient vérifiés" in output["systemMessage"]
+
+
+def test_review2_an_interrupted_turn_is_said_at_the_next_prompt(
+    tmp_path: Path, keyed_journal: AuditJournal, monkeypatch: pytest.MonkeyPatch, capsys: Any
+) -> None:
+    """Finding E: the warning goes on when the previous prompt has no ``permis`` decision, as the
+    docstring said for an interrupt (no Stop hook runs then)."""
+    invoke(record_prompt.main, prompt(prompt_id="p1"), monkeypatch, capsys)
+    _code, output, _err = invoke(record_prompt.main, prompt(prompt_id="p2"), monkeypatch, capsys)
+    assert "sans vérification" in output["hookSpecificOutput"]["additionalContext"]
+    assert "interrompue" in output["systemMessage"]
+    payload = stop(tmp_path, "Voilà, c'est fait.", prompt_id="p2")
+    assert invoke(hook_main(guard_answer), payload, monkeypatch, capsys) == (0, {}, "")
+    _code, output, _err = invoke(record_prompt.main, prompt(prompt_id="p3"), monkeypatch, capsys)
+    assert "systemMessage" not in output  # p2 ended with a permit
+
+
+@pytest.mark.parametrize(
+    "payload",
+    ["pas du json", json.dumps({"hook_event_name": "Autre"}), json.dumps({"session_id": "a b"})],
+)
+def test_review2_an_unreadable_room_event_fails_closed(
+    journal: AuditJournal, monkeypatch: pytest.MonkeyPatch, capsys: Any, payload: str
+) -> None:
+    assert invoke(hook_main(guard_room), payload, monkeypatch, capsys)[0] == 2
+
+
+def test_review2_the_room_hook_runs_as_claude_code_runs_it(tmp_path: Path) -> None:
+    payload = room({"hook_event_name": "PreCompact", "trigger": "auto"})
+    result = run_hook("guard_room", payload, tmp_path / "journal.jsonl")
+    assert result.returncode == 2 and "compaction" in result.stderr
+    code = "import sys; sys.path[:0] = [sys.argv[1], sys.argv[2]]; import guard_room, record_prompt"
+    hooks = str(REPO_ROOT / ".claude" / "hooks")
+    isolated = subprocess.run(
+        [sys.executable, "-I", "-S", "-c", code, hooks, str(REPO_ROOT)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert isolated.returncode == 0, isolated.stderr

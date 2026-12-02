@@ -16,8 +16,10 @@ A missing record only makes the bridge refuse the user's figures, never accept a
 settings give it no ``onFailure: block`` for the same reason.
 
 Each prompt reminds Claude (``additionalContext``) that the whole text of a turn with figures goes
-to ``verifier`` first, and says when the previous turn ended unverified (the Stop hook's
-8-continuation cap, or an interrupt).
+to ``verifier`` first. It also warns Claude and the user when the previous ``prompt_id`` of the
+session (its latest journaled message) has no ``permis`` decision of the Stop hook: that turn
+ended unverified at the 8-continuation cap, was interrupted (no Stop hook runs then), or failed on
+an API error (``StopFailure``, journaled by ``guard_room``).
 """
 
 from __future__ import annotations
@@ -40,11 +42,13 @@ REMINDER = (
 )
 UNVERIFIED = (
     "Hook CERVEAU (B360) : ton tour précédent dans cette session s'est terminé sans "
-    "vérification de ses chiffres. Dis-le à l'utilisateur et ne t'en sers pas avant de l'avoir "
-    "vérifié."
+    "vérification acceptée par le hook Stop (chiffres non vérifiés, interruption ou erreur "
+    "d'API). S'il citait des chiffres, dis-le à l'utilisateur et ne t'en sers pas avant de les "
+    "avoir vérifiés."
 )
 UNVERIFIED_NOTICE = (
-    "CERVEAU (B360) : la réponse précédente s'est terminée sans que ses chiffres soient vérifiés."
+    "CERVEAU (B360) : la réponse précédente s'est terminée sans que ses chiffres soient vérifiés "
+    "(ou a été interrompue)."
 )
 
 
@@ -69,6 +73,11 @@ def respond(hook_input: Any) -> dict[str, Any]:
         journal = b.open_journal()
     except Exception as exc:
         return {"systemMessage": WARNING.format(cause=_cause(exc))}
+    try:
+        previous = us.unanswered(journal, session)  # before this message is journaled
+    except Exception as exc:
+        previous = False
+        notices.append(WARNING.format(cause=f"journal illisible, {_cause(exc)}"))
     origin = hook_input.get("source")
     try:
         if origin is not None:  # not a user prompt: never the user's figures
@@ -81,14 +90,9 @@ def respond(hook_input: Any) -> dict[str, Any]:
         us.record_prompt(journal, digester, session, hook_input.get("prompt_id"), prompt)
     except Exception as exc:
         notices.append(WARNING.format(cause=_cause(exc)))
-        digester = None
-    try:
-        last = us.last_answer(journal, session, digester)
-        if last is not None and last.get("decision") == "refus":
-            context.append(UNVERIFIED)
-            notices.append(UNVERIFIED_NOTICE)
-    except Exception as exc:
-        notices.append(WARNING.format(cause=f"journal illisible, {_cause(exc)}"))
+    if previous:
+        context.append(UNVERIFIED)
+        notices.append(UNVERIFIED_NOTICE)
     output: dict[str, Any] = {
         "hookSpecificOutput": {
             "hookEventName": "UserPromptSubmit",

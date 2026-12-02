@@ -484,6 +484,21 @@ def last_answer(
     return None
 
 
+def unanswered(journal: AuditJournal, session_id: str) -> bool:
+    """Whether the latest user message journaled in this session has no ``permis`` decision of
+    the Stop hook: that turn ended without an accepted end (unverified figures at the
+    8-continuation cap, an interrupt, an API error). A decision counts sealed or not: this only
+    warns."""
+    messages = _session_payloads(journal, MESSAGE_PREFIX, session_id, "message_utilisateur")
+    if not messages:
+        return False
+    wanted = messages[-1].get("prompt_id")
+    answers = _session_payloads(
+        journal, ANSWER_PREFIX, session_id, "reponse_finale", actor="policy"
+    )
+    return not any(a.get("decision") == "permis" and a.get("prompt_id") == wanted for a in answers)
+
+
 def verifications(
     journal: AuditJournal, session_id: str, digester: Digester
 ) -> list[dict[str, Any]]:
@@ -631,6 +646,7 @@ __all__ = [
     "sealed",
     "session_evidence",
     "session_id_of",
+    "unanswered",
     "verifications",
     "verified",
 ]
