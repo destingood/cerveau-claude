@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -561,7 +562,8 @@ def test_each_check_is_journaled_without_numbers_or_text(tmp_path: Path) -> None
             "illisibles": 0,
         },
     ]
-    written = json.dumps(payloads, ensure_ascii=False)
+    # Keyed digests and nonces are random hex: "2026" turns up in them by chance (it failed once).
+    written = re.sub(r"[0-9a-f]{16,}", "", json.dumps(payloads, ensure_ascii=False))
     for secret in ("25 000", "25 000", "Livret", "10'000'000", "2026"):
         assert secret not in written  # neither numbers nor text (R6, R11)
 
