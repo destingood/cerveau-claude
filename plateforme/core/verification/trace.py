@@ -18,12 +18,16 @@ Two options of ``trace`` (B1.1), used by the MCP bridge:
 
 - ``metrics``: a number given as a computed metric (VaR, volatilité, Sharpe…, ``metrics.py``) is
   supported by a tool figure of that metric only, never by a text, a page or a search result;
-- ``user``: the user's own words, as the caller quotes them. A number or a date that no evidence
-  supports is traced to them (origin ``utilisateur``) when they write it in the same form: the
-  same digits, scale, percent and currency, no rounding (``25 000 €`` for ``25 000 €``, not
-  ``25 k€``), with a sign that agrees. They never support a metric, nor a number that a source
-  contradicts. The caller writes these quotes itself: they say what the user said only as far
-  as the caller is honest, which is why their rows stay apart (``Traced.user``).
+- ``said``: the user's own figures, as their messages gave them (``user_said.py``, B360): the
+  journaled keyed digests of a session's messages for the bridge, never words the caller copies.
+  A number or a date that no evidence supports is traced to them (origin ``utilisateur``) when it
+  is one of their numbers (the same value, rounding, percent and currency: ``25 000 €`` for
+  ``vingt-cinq mille euros``, not ``25 k€``) with a sign that agrees, or one of their dates. They
+  never support a metric, nor a number that a source contradicts, and their rows stay apart
+  (``Traced.user``): the user may be wrong, and the answer says whose figure it is.
+
+A number of a group of digits split by a line break or a tab (``12\n500``, B360) is refused,
+whatever the evidence: read either way, it could show another value than the one checked.
 """
 
 from __future__ import annotations
@@ -40,15 +44,15 @@ from core.verification.dates import DateKey, DateMention, derived, duration_keys
 from core.verification.figures import FIGURE_KEYS, Figure
 from core.verification.metrics import figure_metric
 from core.verification.numbers import (
-    NumberMention,
     Sign,
     Support,
     extract_numbers,
     masked,
-    sign_agrees,
+    split_groups,
     supporting,
     text_supports,
 )
+from core.verification.user_said import USER_ORIGIN, UserSaid
 
 TraceKind = Literal["nombre", "date", "mois", "jour", "heure", "duree"]
 FIGURE_ORIGIN = " › "  # call › figure id
@@ -57,7 +61,6 @@ _COST_ID = re.compile(  # a figure id that names a loss or a cost (B92)
     r"(?<![a-z])(?:frais|fees?|co[uû]ts?|costs?|commissions?|charges?|pertes?|loss(?:es)?"
     r"|d[ée]penses?|imp[oô]ts?|tax(?:es)?)(?![a-z])"
 )
-USER_ORIGIN = "utilisateur"  # the user's own words, as the caller quotes them
 CallId = Annotated[str, Field(min_length=1, max_length=120)]
 
 
@@ -189,22 +192,6 @@ class Evidence:
                 self.dates.setdefault(key, (rank, origin))
 
 
-def _spaced(text: str) -> str:
-    return " ".join(text.split())  # 25 000 € with any space is 25 000 €
-
-
-def _said(mention: NumberMention, said: list[NumberMention]) -> bool:
-    """The user wrote ``mention`` in the same form, with a sign that agrees."""
-    if mention.metric is not None:
-        return False
-    written = _spaced(mention.text)
-    return any(
-        _spaced(other.text) == written
-        and sign_agrees(mention, Support(frozenset(), USER_ORIGIN, sign=other.sign))
-        for other in said
-    )
-
-
 def _readings(found: DateMention) -> list[tuple[TraceKind, frozenset[DateKey]]]:
     """A draft date or time, then its other readings (B93: in Paris, a clock time)."""
     return [(found.kind, found.keys), *found.alternatives]
@@ -220,24 +207,20 @@ def _date_origin(found: DateMention, evidence: Evidence) -> tuple[TraceKind, str
 
 
 def trace(
-    draft: str, evidence: Evidence, *, metrics: bool = False, user: Iterable[str] = ()
+    draft: str, evidence: Evidence, *, metrics: bool = False, said: UserSaid | None = None
 ) -> list[Traced]:
     """The numbers and dates of ``draft``, in order, each with its origin or none; ``metrics``
-    and ``user``: see the module docstring."""
-    quotes = list(user)
-    said = [m for quote in quotes for m in extract_numbers(quote)]
-    said_dates = {
-        key
-        for quote in quotes
-        for d in extract_dates(masked(quote))
-        for _, keys in _readings(d)
-        for key in keys
-    }
+    and ``said``: see the module docstring."""
     rows: list[Traced] = []
+    splits = split_groups(draft)
     for mention in extract_numbers(draft):
+        if any(start < mention.end and mention.start < end for start, end in splits):
+            # B360: « 12\n500 » is neither 12 500 nor 12 and 500: refused
+            rows.append(Traced("nombre", mention.text, mention.start, mention.end, None))
+            continue
         support, contrary = supporting(mention, evidence.supports, metrics=metrics)
         origin = support.origin if support is not None else None
-        if origin is None and _said(mention, said):
+        if origin is None and said is not None and said.number(mention):
             rows.append(
                 Traced("nombre", mention.text, mention.start, mention.end, USER_ORIGIN, user=True)
             )
@@ -245,10 +228,13 @@ def trace(
         rows.append(Traced("nombre", mention.text, mention.start, mention.end, origin, contrary))
     for found in extract_dates(masked(draft)):
         kind, origin = _date_origin(found, evidence)
-        said = [k for k, keys in _readings(found) if keys and keys <= said_dates]
-        if origin is None and said:
-            rows.append(Traced(said[0], found.text, found.start, found.end, USER_ORIGIN, user=True))
-            continue
+        if origin is None and said is not None:
+            readings = [k for k, keys in _readings(found) if keys and said.date(keys)]
+            if readings:
+                rows.append(
+                    Traced(readings[0], found.text, found.start, found.end, USER_ORIGIN, user=True)
+                )
+                continue
         rows.append(Traced(kind, found.text, found.start, found.end, origin))
     return sorted(rows, key=lambda row: row.start)
 

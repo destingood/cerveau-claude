@@ -10,6 +10,7 @@ from hypothesis import strategies as st
 
 from core.verification.figures import amount, count, fx_rate, percent, plain
 from core.verification.trace import Evidence, ToolOutput, Traced, tool_output, trace
+from core.verification.user_said import UserSaid
 
 NOW = "2026-10-18T15:00+02:00"
 REPORT = ToolOutput(
@@ -257,11 +258,13 @@ def test_a_metric_from_a_text_or_another_metric_is_not_traced(draft: str) -> Non
 
 
 def test_the_user_words_support_a_number_written_the_same_way() -> None:
-    said = ["J'ai 25 000 € sur mon livret depuis le 3 décembre 2024, je perds 2 %."]
+    said = UserSaid.of_texts(
+        ["J'ai 25 000 € sur mon livret depuis le 3 décembre 2024, je perds 2 %."]
+    )
     found = trace(
         "Tes 25 000 € depuis le 3 décembre 2024 ; une perte de 2 % ; TWR de 8,80 %.",
         EVIDENCE,
-        user=said,
+        said=said,
     )
     assert [(row.text, row.origin, row.user) for row in found] == [
         ("25 000 €", "utilisateur", True),
@@ -284,9 +287,29 @@ def test_the_user_words_support_a_number_written_the_same_way() -> None:
     ],
 )
 def test_the_user_words_support_nothing_else(draft: str) -> None:
-    said = ["J'ai 25 000 € sur mon livret depuis le 3 décembre 2024, je perds 2 %, -8,80 %."]
-    rows = trace(draft, EVIDENCE, metrics=True, user=said)
+    said = UserSaid.of_texts(
+        ["J'ai 25 000 € sur mon livret depuis le 3 décembre 2024, je perds 2 %, -8,80 %."]
+    )
+    rows = trace(draft, EVIDENCE, metrics=True, said=said)
     assert not any(row.traced for row in rows)
+
+
+@pytest.mark.parametrize(
+    ("message", "draft"),
+    [
+        ("J'ai vingt-cinq mille euros sur mon livret.", "Tes 25 000 €"),  # B360: in words
+        ("J'ai 25000 euros sur mon livret.", "Tes 25 000 €"),  # the same value and rounding
+        ("Mon budget est de 3 millions €.", "Ton budget de trois millions d'euros"),
+    ],
+)
+def test_the_user_figure_is_the_same_claim_however_written(message: str, draft: str) -> None:
+    (row,) = trace(draft, EVIDENCE, said=UserSaid.of_texts([message]))
+    assert (row.origin, row.user) == ("utilisateur", True)
+
+
+def test_without_the_user_figures_nothing_is_theirs() -> None:
+    draft = "Tes 25 000 € depuis le 3 décembre 2024"
+    assert [row.origin for row in trace(draft, EVIDENCE)] == [None, None]
 
 
 @given(st.integers(-(10**11), 10**11))
@@ -341,3 +364,12 @@ def test_a_duration_traces_to_a_duration() -> None:
     assert origins("pendant 2 h", clock) == [None]  # a clock time is no duration
     assert origins("le train de 2 h", clock) == ["source [1]"]  # « de 2 h » may be either
     assert [r.kind for r in rows("à 2 h", Evidence())] == ["heure"]
+
+
+@pytest.mark.parametrize("split", ["\n", "\t", "\r\n"])
+def test_a_number_split_by_a_line_break_is_refused(split: str) -> None:
+    """Review of B360, finding 1: never two numbers, whatever the sources hold."""
+    known = Evidence([("source [1]", "12 positions ; frais : 500 €")])
+    rows = trace(f"Ton PEA vaut 12{split}500 €.", known)
+    assert [row.origin for row in rows] == [None, None]
+    assert [row.origin for row in trace("12 positions, 500 €", known)] == ["source [1]"] * 2

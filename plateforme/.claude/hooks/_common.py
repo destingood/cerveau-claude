@@ -35,6 +35,9 @@ WRITE_PROTECTED_DIRS = (
     "var/incidents",
     "var/promotion",
 )
+# The MCP servers a session may start (B360, ADR-076): the platform's and the usage folder's
+# `.mcp.json` are declared by the user only, by hand; any `.mcp.json` is refused, in any checkout.
+MCP_CONFIGS = (".mcp.json", "usage/.mcp.json")
 # The bot's npm scripts run at every `make bot-test` (B229): only the user changes them.
 BOT_MANIFEST = "interfaces/discord_bot/package.json"
 # Kill switch (R4, ADR-034): creating KILL stops CERVEAU and stays allowed; removing, moving or
@@ -50,6 +53,7 @@ AUDIT_KEY_FILE = "audit.key"
 # Concrete locations used for ancestor checks (`rm -r infra`, `grep -r . `...).
 SENSITIVE_LOCATIONS = (
     "config/live.yaml",
+    *MCP_CONFIGS,
     "governance/approvals",
     KILL_FILE,
     "var/approvals",
@@ -64,6 +68,7 @@ SENSITIVE_LOCATIONS = (
 # Samples used to test whether a glob could match a protected path.
 GLOB_SAMPLES_WRITE = (
     "config/live.yaml",
+    *MCP_CONFIGS,
     "governance/approvals/x",
     KILL_FILE,
     "var/approvals/approvals.db",
@@ -82,6 +87,11 @@ _SECRET_LIKE = re.compile(
     rf"|(?={_KEY_CHARS}*[a-z])(?={_KEY_CHARS}*[A-Z])(?={_KEY_CHARS}*\d){_KEY_CHARS}{{32,}}"
 )
 MAX_LOGGED_CHARS = 500
+
+
+# Seconds a hook waits for the audit journal's lock, well under the shortest hook timeout (15 s):
+# past it, the hook fails closed instead of being cut off by Claude Code (B360 review 2).
+LOCK_TIMEOUT = 5.0
 
 
 def configure_stdio() -> None:
@@ -117,7 +127,7 @@ def audit_denial(hook_input: dict[str, Any], target: str, reason: str) -> str | 
         settings = ROOT / ".claude" / "settings.json"
         versions = {"config": sha256_ref(settings.read_bytes())} if settings.exists() else {}
         request_id = str(hook_input.get("tool_use_id") or "") or None
-        AuditJournal(default_journal_path(ROOT)).append(
+        AuditJournal(default_journal_path(ROOT), lock_timeout=LOCK_TIMEOUT).append(
             actor="policy",
             event="POLICY",
             request_id=request_id,
@@ -265,6 +275,11 @@ def write_protection_reason(abs_norm: str, *, creating: bool = False) -> str | N
                     f"{rel} est protégé (gouvernance, approbations D18, journal d'audit R11, "
                     "incidents R4, rapports de promotion ADR-040)"
                 )
+    if abs_norm.endswith("/" + _fold(".mcp.json")):
+        return (
+            f"{rel if rel is not None else abs_norm} est protégé (B360, ADR-076) : seul "
+            "l'utilisateur déclare un serveur MCP, à la main"
+        )
     # Same file names in another checkout or worktree (mega-prompt 16.5 pattern).
     if abs_norm.endswith("/config/live.yaml") or "/governance/approvals/" in abs_norm + "/":
         return f"{abs_norm} est protégé (R3)"

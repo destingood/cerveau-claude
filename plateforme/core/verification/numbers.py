@@ -39,6 +39,14 @@ from the tool outputs, the question and the pages.
     ``to`` or ``at`` (``FICT-A a reculé à 182,40 €``): the word says where it went, not its sign.
     A text source keeps the rule of a sign: a down word never matches its up word.
 
+- B360: a group of digits split from the next one by a line break, a tab or another vertical
+  space (``12\n500``) is no reading at all: ``split_groups`` gives the spans, which ``trace``
+  refuses, so it is never two separate numbers. ``unread_figures`` lists what a draft shows as a
+  figure but the reader does not read (``Loyer:850€``, ``2500/mois``, ``EUR25000``, ``③``, a lone
+  ``€``): the bridge refuses a draft that has one. So are two groups of digits that the reader
+  reads apart while nothing visible stands between them (second review, 02/12/2026): Markdown or
+  HTML that renders as nothing (``12[](a)500``, ``<b></b>``, ``<!-- -->``, ``&zwnj;``, ``<br>``,
+  ``\\``), a combining mark, a control or format character, a modifier symbol (``^``, ``´``).
 - Every number is checked, small bare counts included (B33): the system prompt asks the model to
   write the counts that structure an answer in letters ("trois options").
 - Numbers written in words (B34, ``words.py``) are read when they carry a percent (``douze pour
@@ -67,6 +75,7 @@ import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal
+from itertools import pairwise
 from typing import Literal
 
 from core.verification.citations import CITATION
@@ -77,8 +86,11 @@ from core.verification.words import WordNumber, word_numbers
 Sign = Literal["-", "+"]
 Form = Literal["pourcent", "fraction", "decimal", "entier"]  # how a text writes a number
 
-# space, no-break, narrow no-break, thin, figure, punctuation, hair, medium mathematical
-_SPACE = " \u00a0\u202f\u2009\u2007\u2008\u200a\u205f"
+# space, no-break, narrow no-break, thin, figure, punctuation, hair, medium mathematical; B360:
+# every other horizontal space (en quad to six-per-em, ideographic) groups digits too
+_SPACE = (
+    " \u00a0\u202f\u2009\u2007\u2008\u200a\u205f\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u3000"
+)
 _APOSTROPHE = "'\u2019\u02bc"  # Swiss grouping: 10'000'000, 10’000’000
 _NUMBER = re.compile(
     r"(?<![\w.,/:])"
@@ -563,6 +575,124 @@ def unmatched_numbers(draft: str, sources: Iterable[str]) -> list[NumberMention]
     return unmatched
 
 
+_HIDDEN_CATEGORIES = frozenset({"Mn", "Mc", "Me", "Cc", "Cf", "Co", "Cn", "Sk"})
+_RENDERS_AS_NOTHING = re.compile(
+    "|".join(
+        [
+            r"<!--.*?-->",  # HTML comment
+            r"</?[A-Za-z][^<>]*>",  # HTML tag: <b>, </span>, <br>, <br/>
+            r"&(?:#\d+|#[xX][0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]*);",  # HTML entity: &zwnj;
+            r"!?\[\]\([^()\s]*\)",  # empty Markdown link or image: [](a), ![](a)
+            r"\]\([^()\s]*\)",  # a Markdown link's target
+            r"!?\[(?=[^\[\]]*\]\()",  # a Markdown link's opening bracket
+            r"[\\*_~`]",  # Markdown escape, emphasis and code marks
+        ]
+    ),
+    re.DOTALL,
+)
+_SPLIT_GROUP = re.compile(r"(?<![\d.,])\d{1,3}(?:[\t\n\r\v\f\x85\u2028\u2029]+\d{3})+(?!\d)")
+_CURRENCY_GLUE = re.compile(r"(?i)(?:eur|usd|gbp|chf|jpy|cad|aud|cny)$")
+_PERCENT_SIGNS = frozenset("%\u2030\u2031")
+
+
+def split_groups(text: str) -> list[tuple[int, int]]:
+    """B360: digit groups split by a line break or a tab (``12\n500``): neither one number nor
+    two; a draft number there is refused (``trace``)."""
+    return [m.span() for m in _SPLIT_GROUP.finditer(text)]
+
+
+def figure_char(ch: str) -> bool:
+    """A character that shows a figure: a digit of any script, a numeral (``③``, ``Ⅻ``), a
+    currency sign or a percent sign."""
+    return (
+        unicodedata.numeric(ch, None) is not None
+        or unicodedata.category(ch) == "Sc"
+        or ch in _PERCENT_SIGNS
+    )
+
+
+def _shows_nothing(text: str, start: int, end: int) -> bool:
+    """Whether ``text[start:end]`` renders as nothing: markup without text, hidden characters,
+    or both (a link's bracket is told by what follows it, past ``end``)."""
+    at = start
+    while at < end:
+        markup = _RENDERS_AS_NOTHING.match(text, at)
+        if markup is not None and markup.end() <= end:
+            at = markup.end()
+        elif unicodedata.category(text[at]) in _HIDDEN_CATEGORIES:
+            at += 1
+        else:
+            return False
+    return True
+
+
+def _hidden_splits(text: str, spans: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Second review (02/12/2026): two runs of digits that nothing visible separates, while no
+    single reading (``spans``) covers both: the reader sees two numbers where one is shown."""
+    hidden = [False] * len(text)
+    for markup in _RENDERS_AS_NOTHING.finditer(text):  # a comment, tag or entity is not shown
+        hidden[markup.start() : markup.end()] = [True] * (markup.end() - markup.start())
+    runs: list[tuple[int, int]] = []
+    for n, ch in enumerate(text):
+        if hidden[n] or unicodedata.numeric(ch, None) is None:
+            continue
+        if runs and runs[-1][1] == n:
+            runs[-1] = (runs[-1][0], n + 1)
+        else:
+            runs.append((n, n + 1))
+    covered = list(spans)
+    found = []
+    for (start, gap_start), (gap_end, end) in pairwise(runs):
+        if not _shows_nothing(text, gap_start, gap_end):
+            continue
+        if not any(a <= start and end <= b for a, b in covered):
+            found.append((start, end))
+    return found
+
+
+def unread_figures(text: str) -> list[str]:
+    """B360: the runs of figure characters of ``text`` that the reader neither reads (numbers,
+    dates) nor leaves out on purpose (citation markers, pseudonyms, URLs, labels, ordinals, list
+    markers, digits glued to a word but for a currency code: ``EUR25000`` stays unread); and
+    each span of two runs of digits read apart though nothing visible separates them
+    (``12<b></b>500``), whole."""
+    read = [False] * len(text)
+    spans: list[tuple[int, int]] = []
+
+    def mark(start: int, end: int) -> None:
+        for n in range(max(0, start), min(len(text), end)):
+            read[n] = True
+
+    for mention in extract_numbers(text):
+        mark(mention.start, mention.end)
+        spans.append((mention.start, mention.end))
+        if mention.start and unicodedata.category(text[mention.start - 1]) == "Sc":
+            mark(mention.start - 1, mention.start)  # $3
+    for start, end in date_spans(masked(text)):
+        mark(start, end)
+        spans.append((start, end))
+    for found in _MASKED.finditer(text):
+        mark(*found.span())
+    joined, index = _joined(masked(text))
+    plain = _without_dates(joined)
+    for found in _NOT_NUMBERS.finditer(plain):
+        if not _CURRENCY_GLUE.search(plain[: found.start()]):
+            mark(index[found.start()], index[found.end() - 1] + 1)
+    cleaned = _NOT_NUMBERS.sub(_blank, plain)
+    for found in _NUMBER.finditer(cleaned):
+        if _label(cleaned, found.start(), found):
+            mark(index[found.start()], index[found.end() - 1] + 1)
+    found = [(start, text[start:end]) for start, end in _hidden_splits(text, spans)]
+    begin = 0
+    for n, ch in enumerate([*text, ""]):
+        if ch and figure_char(ch) and not read[n]:
+            continue
+        if n > begin:
+            found.append((begin, text[begin:n]))
+        begin = n + 1
+    return [run for _start, run in sorted(found)]
+
+
 __all__ = [
     "WORDS_BEFORE",
     "Form",
@@ -571,9 +701,12 @@ __all__ = [
     "Sign",
     "Support",
     "extract_numbers",
+    "figure_char",
     "masked",
     "sign_agrees",
+    "split_groups",
     "supporting",
     "text_supports",
     "unmatched_numbers",
+    "unread_figures",
 ]

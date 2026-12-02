@@ -90,6 +90,8 @@ interfaces/cli/        CLI Typer `cerveau`
 infra/                 docker-compose.yml (profils core, observability), .env.example, scripts
 docs/                  méga-prompt, adr/, rapports/, threat-model.md, licences.md, backlog.md
 tests/                 pytest ; tests/hooks/ pour les garde-fous Claude Code
+usage/                 dossier d'usage du pont (ADR-076) : pièce fermée où l'utilisateur interroge
+                       la plateforme ; ses hooks vérifient chaque chiffre ; on n'y développe pas
 var/                   données locales ignorées par git (audit, cache)
 ```
 

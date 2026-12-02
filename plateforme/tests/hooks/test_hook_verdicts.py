@@ -595,7 +595,13 @@ def test_settings_route_every_tool_to_the_guard() -> None:
         assert command["command"] == "python" and command["onFailure"] == "block"
         assert command["args"] == ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard_verdicts.py"]
     others = [e for e in settings["hooks"]["PreToolUse"] if e is not pre]
-    assert len(others) == 3  # protect_paths, guard_shell and guard_mcp stay as they were
+    # protect_paths, guard_shell and guard_mcp stay as they were (B360's hooks live in usage/)
+    assert [Path(e["hooks"][0]["args"][0]).name for e in others] == [
+        "protect_paths.py",
+        "guard_shell.py",
+        "guard_mcp.py",
+    ]
+    assert all(len(e["hooks"]) == 1 and e["hooks"][0]["onFailure"] == "block" for e in others)
 
 
 def test_the_hook_and_the_bench_name_the_same_things() -> None:

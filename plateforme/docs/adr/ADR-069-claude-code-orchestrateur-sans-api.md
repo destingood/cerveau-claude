@@ -69,3 +69,18 @@ l'activer :
    commande `uv`, arguments `run --project <dossier de la plateforme> python -m interfaces.mcp_server`.
 2. Ajouter ses cinq outils à la liste d'autorisation de `.claude/hooks/guard_mcp.py`
    (`PROJECT_TOOLS`) ; sans cela, le garde-fou les refuse.
+
+## Amendement du 01/12/2026 : le pont se déclare dans le dossier d'usage (ADR-076)
+Décision de l'utilisateur après la revue de B360 : le pont ne sert que dans `plateforme/usage/`,
+une pièce fermée avec ses propres `CLAUDE.md`, `.claude/settings.json` et `.mcp.json` (vide). Les
+hooks `record_prompt`, `guard_bridge` et `guard_answer` n'y sont enregistrés que là ; ils
+journalisent les chiffres des messages, la poignée de main de chaque `verifier` et refusent la fin
+d'un tour dont les chiffres ne sont pas vérifiés. Sans eux, `verifier` répond par une erreur. Les
+étapes 1 et 2 ci-dessus sont remplacées par la « Mise en service » de l'ADR-076 :
+- la clé d'empreinte enrôlée (ADR-077) ;
+- Claude Code en version 2.1.328 au moins ;
+- le serveur déclaré à la main dans `plateforme/usage/.mcp.json` seulement (`guard_bridge` refuse un
+  outil du pont dont `mcp_server.source` n'est pas `project`) ; `PROJECT_TOOLS` de `guard_mcp` n'est
+  pas à modifier, `guard_mcp` n'étant pas branché dans ce dossier ;
+- Claude Code ouvert dans `plateforme/usage/`, puis les essais et les points `A_VERIFIER` de
+  l'ADR-076.

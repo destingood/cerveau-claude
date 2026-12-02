@@ -7,8 +7,10 @@ enregistrés, sous la gouvernance de CERVEAU :
 - chaque appel écrit au journal d'audit chaîné (R11), ses arguments en empreintes à clé
   (HMAC-SHA256) : sans la clé de l'utilisateur, une valeur devinée ne se confirme pas (ADR-077) ;
 - aucune action réelle : une classe d'action ne reçoit qu'une décision de politique (R2) ;
-- chaque chiffre d'un brouillon vérifié contre les sorties d'outils de la session (R1), et chaque
-  vérification écrite au journal, par ses seuls comptes (ADR-070).
+- chaque chiffre d'un brouillon vérifié contre les sorties d'outils de la session et les chiffres
+  des messages de l'utilisateur, tels que le hook `record_prompt` les a journalisés (R1, B360) ; la
+  session vient de l'entrée que le hook `guard_bridge` écrit avant l'appel (ADR-076), et chaque
+  vérification va au journal par ses seuls comptes et l'empreinte du brouillon (ADR-070).
 
 Il n'est activé nulle part : l'utilisateur le déclare lui-même (`.mcp.json`, `guard_mcp`). Sans
 la clé d'empreinte enrôlée par l'utilisateur (`cerveau audit enroll`), il refuse de démarrer.
@@ -18,11 +20,12 @@ import json
 import sys
 import uuid
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from langchain_core.tools import ToolException
 from mcp.server import MCPServer
@@ -50,15 +53,37 @@ from core.models.meter import Meter
 from core.orchestrator.packs import Pack, load_packs
 from core.policy.engine import decide, kill_switch_engaged
 from core.registry.manifest import ToolSpec, validate_plugin
-from core.verification.trace import Evidence, ToolOutput, Traced, tool_output, trace
+from core.verification.dates import TIMEZONE
+from core.verification.numbers import unread_figures
+from core.verification.trace import Evidence, ToolOutput, tool_output, trace
+from core.verification.user_said import (
+    AmbiguousHandshake,
+    consumed_handshakes,
+    find_handshake,
+    normalise_answer,
+    record_verification,
+    session_evidence,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "cerveau-plateforme"
 VERSION = "0.1.0"
 ISOLATED = "EXECUTION_ISOLEE"  # l'agent de code, dans son conteneur : jamais par ce serveur
 ActionClass = Literal["ECRITURE_INTERNE", "COMMUNICATION_EXTERNE", "IRREVERSIBLE", "FINANCIERE"]
-MAX_CITATIONS = 10  # citations de l'utilisateur par vérification
-MAX_CITATION_CHARS = 1000
+MAX_DRAFT_CHARS = 20000
+# A `verifier` call without the handshake of guard_bridge (B360): journaled under this prefix,
+# which no session's verifications share.
+UNPAIRED_PREFIX = "mcp-verification-sans-poignee-"
+NO_HANDSHAKE = (
+    "vérification refusée : aucune entrée du hook guard_bridge pour ce brouillon dans le journal "
+    "(B360, ADR-076). Les hooks de .claude/settings.json doivent tourner ; repasse ta réponse "
+    "finale exacte à `verifier`."
+)
+AMBIGUOUS = (
+    "vérification refusée : ce brouillon a une entrée du hook guard_bridge dans deux sessions, et "
+    "le pont ne sait pas encore la sienne (B360, ADR-076). Récris-le autrement, d'un mot, puis "
+    "repasse-le à `verifier`."
+)
 # The request_id of an `appeler` request (ADR-071): the day's calls are the distinct ones in the
 # audit journal. A request refused at the cap gets another prefix, so that it counts no further.
 CALL_PREFIX = "mcp-appel-"
@@ -71,8 +96,12 @@ EXTERNAL_NOTICE = (
 INSTRUCTIONS = (
     "Outils de la plateforme CERVEAU. `domaines` liste les domaines et leur niveau d'autonomie ; "
     "`outils` donne les outils permis d'un domaine et leurs arguments ; `appeler` lance un outil. "
-    "Chaque chiffre de ta réponse doit venir d'une sortie d'outil : passe ton brouillon à "
-    "`verifier` avant de répondre. Une action réelle (e-mail, publication, ordre, suppression) ne "
+    "Vérification obligatoire (R1) : chaque chiffre et chaque date de ta réponse vient d'une "
+    "sortie d'outil, de la date du jour ou d'un message de l'utilisateur. Passe à `verifier` le "
+    "texte exact de tout le tour : ce que tu as déjà écrit depuis le message de l'utilisateur, "
+    "suivi de ta réponse finale ; puis écris cette réponse telle quelle, sans rien ajouter. Pas de "
+    "liste numérotée ni de chiffre collé à un mot. Un hook refuse de finir le tour sinon. Une "
+    "action réelle (e-mail, publication, ordre, suppression) ne "
     "s'exécute jamais ici : `proposer_action` rend la décision de la politique."
 )
 READ_ONLY = ToolAnnotations(
@@ -86,12 +115,21 @@ DECIDES = ToolAnnotations(
 )
 
 
+def paris_now() -> datetime:
+    """L'heure de Paris (décision du 01/12/2026, B360) : la date du jour, preuve de `verifier`,
+    ne change pas avec le fuseau de la machine ; sans base des fuseaux, l'heure locale."""
+    try:
+        return datetime.now(ZoneInfo(TIMEZONE))
+    except ZoneInfoNotFoundError:
+        return datetime.now().astimezone()
+
+
 @dataclass
 class Bridge:
     """L'état d'une session : la configuration, le journal et les sorties d'outils déjà rendues.
 
     ``targets`` remplace, pour un plugin, son serveur stdio par un serveur en mémoire (tests) ;
-    ``clock`` donne la date du jour, une preuve de `verifier` (tests : une date fixe) ;
+    ``clock`` donne la date du jour à Paris, une preuve de `verifier` (tests : une date fixe) ;
     ``digester`` prend les empreintes du journal : par défaut la clé de l'utilisateur, si c'est la
     dernière enrôlée au journal (ADR-077) ; sans elle, ``AuditKeyError``, jamais de repli sur un
     SHA-256 simple.
@@ -104,11 +142,13 @@ class Bridge:
     environ: Mapping[str, str] | None = None
     outputs: list[ToolOutput] = field(default_factory=list)
     counts: Counter[str] = field(default_factory=Counter)
-    clock: Callable[[], datetime] = field(default=lambda: datetime.now().astimezone())
+    clock: Callable[[], datetime] = field(default=lambda: paris_now())
     # G-7: this session's `appeler` requests, refusals included; the day's are in the journal
     calls_made: int = 0
     day_calls: DailyCalls | None = None
     digester: Digester | None = None
+    # B360: the Claude Code session of the first handshake; later ones must be of the same
+    session_id: str | None = None
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -362,24 +402,54 @@ class Bridge:
         answer["resultat"] = structured
         return answer
 
-    def verify(self, draft: str, citations: Sequence[str] = ()) -> dict[str, Any]:
-        """Chaque nombre et chaque date de ``draft`` contre les sorties d'outils de la session et
-        la date du jour (R1, ADR-070). Une mesure calculée (VaR, volatilité, Sharpe…) ne vient que
-        d'une figure de cette mesure. ``citations`` : les mots de l'utilisateur, tels que Claude
-        les recopie ; un nombre qu'eux seuls portent doit y être écrit de la même façon, ne porte
-        jamais une mesure et reste à part (« utilisateur »), car Claude écrit lui-même ces
-        citations. La vérification va au journal par ses seuls comptes (R6, R11)."""
-        quotes = list(citations)
-        if len(quotes) > MAX_CITATIONS or any(len(q) > MAX_CITATION_CHARS for q in quotes):
-            raise ToolError(
-                f"citations de l'utilisateur : {MAX_CITATIONS} au plus, "
-                f"de {MAX_CITATION_CHARS} caractères au plus"
-            )
+    def verify(self, draft: str) -> dict[str, Any]:
+        """Chaque nombre et chaque date de ``draft`` contre les sorties d'outils de la session, la
+        date du jour et les chiffres des messages de l'utilisateur (R1, ADR-070, B360). Une mesure
+        calculée (VaR, volatilité, Sharpe…) ne vient que d'une figure de cette mesure, jamais d'un
+        chiffre de l'utilisateur ; ceux-ci restent à part (« utilisateur »).
+
+        Le texte vérifié est le brouillon normalisé (NFC, blancs réduits à une espace), celui que
+        le hook Stop compare : « 12\\n500 € » se lit 12 500 €, comme il s'affiche. Un chiffre que le
+        lecteur ne lit pas (« Loyer:850€ », « 2500/mois », « EUR25000 », « ③ », un « € » seul) est
+        « illisible » et fait échouer la vérification ; deux groupes de chiffres que rien de visible
+        ne sépare (« 12<b></b>500 », « 12[](a)500 », un accent combinant) aussi.
+
+        La session et le message en cours viennent de la poignée de main que le hook
+        ``guard_bridge`` journalise avant l'appel (ADR-076) : la dernière entrée scellée de ce
+        brouillon qu'aucune vérification n'a encore servie, de la session de la première poignée
+        de main du pont, à laquelle il se lie. Sans elle, ``ToolError``. La vérification va au
+        journal, scellée, par ses comptes et l'empreinte à clé du brouillon (R6, R11). Avant de
+        se lier, le pont refuse un brouillon dont deux sessions ont une poignée de main inutilisée
+        (``ToolError``) : il ne peut pas savoir laquelle est la sienne."""
+        text = normalise_answer(draft)
+        bound = self.session_id
+        consumed = consumed_handshakes(self.log, bound)
+        try:
+            handshake = find_handshake(self.log, self.keyed, text, consumed, session=bound)
+        except AmbiguousHandshake:
+            self._refuse("verification_ambigue")
+            raise ToolError(AMBIGUOUS) from None
+        if handshake is None:
+            self._refuse("verification_sans_poignee")
+            raise ToolError(NO_HANDSHAKE)
+        self.session_id = handshake.session_id
+        said = session_evidence(self.log, handshake.session_id, self.keyed)
         today = ("date du jour", self.clock().date().isoformat())
-        rows = trace(draft, Evidence([today], self.outputs), metrics=True, user=quotes)
-        self._journal_check(rows, len(quotes))
+        rows = trace(text, Evidence([today], self.outputs), metrics=True, said=said)
+        unread = unread_figures(text)
+        ok = all(row.traced for row in rows) and not unread
+        counts = {
+            "nombres": sum(row.kind == "nombre" for row in rows),
+            "dates": sum(row.kind != "nombre" for row in rows),
+            "traces": sum(row.traced and not row.user for row in rows),
+            "utilisateur": sum(row.user for row in rows),
+            "sans_source": sum(row.origin is None for row in rows),
+            "signe_contraire": sum(row.contrary for row in rows),
+            "illisibles": len(unread),
+        }
+        record_verification(self.log, self.keyed, handshake, counts, ok=ok, source=NAME)
         return {
-            "ok": all(row.traced for row in rows),
+            "ok": ok,
             "verifies": [
                 {"valeur": row.text, "source": row.origin}
                 for row in rows
@@ -388,27 +458,16 @@ class Bridge:
             "utilisateur": [{"valeur": row.text, "source": row.origin} for row in rows if row.user],
             "sans_source": [row.text for row in rows if row.origin is None],
             "signe_contraire": [row.text for row in rows if row.contrary],
+            "illisibles": unread,
         }
 
-    def _journal_check(self, rows: list[Traced], citations: int) -> None:
-        """Les comptes d'une vérification, sans un nombre ni un mot du brouillon (R6, R11)."""
+    def _refuse(self, kind: str) -> None:
+        """A `verifier` call the bridge cannot tie to one session's handshake, by its type only."""
         self.log.append(
             actor="interface",
             event="DECISION",
-            request_id=f"mcp-{uuid.uuid4().hex[:16]}",
-            payload={
-                "source": NAME,
-                "verification": {
-                    "ok": all(row.traced for row in rows),
-                    "nombres": sum(row.kind == "nombre" for row in rows),
-                    "dates": sum(row.kind != "nombre" for row in rows),
-                    "traces": sum(row.traced and not row.user for row in rows),
-                    "utilisateur": sum(row.user for row in rows),
-                    "sans_source": sum(row.origin is None for row in rows),
-                    "signe_contraire": sum(row.contrary for row in rows),
-                    "citations_utilisateur": citations,
-                },
-            },
+            request_id=f"{UNPAIRED_PREFIX}{uuid.uuid4().hex[:16]}",
+            payload={"source": NAME, "type": kind, "ok": False},
         )
 
     def propose(self, domain: str, action_class: ActionClass, summary: str) -> dict[str, Any]:
@@ -504,29 +563,28 @@ def build_server(bridge: Bridge | None = None) -> MCPServer:
     @server.tool(
         name="verifier",
         description=(
-            "Vérifie que chaque chiffre et chaque date d'un brouillon vient d'une sortie d'outil "
-            "de cette session ou de la date du jour (R1). À passer avant toute réponse qui cite "
-            "un chiffre. Une mesure calculée (VaR, volatilité, Sharpe, TWR…) ne vient que d'une "
-            "figure de cette mesure. Les chiffres de l'utilisateur : recopie ses phrases telles "
-            "quelles dans `citations_utilisateur` ; ils restent listés à part."
+            "Obligatoire avant toute réponse qui cite un chiffre ou une date : passe le texte "
+            "exact de tout le tour (ce que tu as déjà écrit depuis le message de l'utilisateur, "
+            "suivi de ta réponse finale). Chaque chiffre et chaque date doit venir d'une sortie "
+            "d'outil de cette session, de la date du jour ou d'un message de l'utilisateur, lu "
+            "dans le journal (R1). Une mesure calculée (VaR, volatilité, Sharpe, TWR…) ne vient "
+            "que d'une figure de cette mesure ; un chiffre illisible fait échouer. Écris ensuite "
+            "la réponse telle quelle : un hook compare tout le texte du tour."
         ),
         annotations=DECIDES,  # écrit au journal d'audit
         structured_output=True,
     )
     async def verifier(
-        brouillon: Annotated[str, Field(min_length=1, max_length=20000, description="Brouillon")],
-        citations_utilisateur: Annotated[
-            list[Annotated[str, Field(min_length=1, max_length=MAX_CITATION_CHARS)]] | None,
+        brouillon: Annotated[
+            str,
             Field(
-                max_length=MAX_CITATIONS,
-                description=(
-                    "Les phrases de l'utilisateur qui portent ses propres chiffres, recopiées "
-                    "mot pour mot"
-                ),
+                min_length=1,
+                max_length=MAX_DRAFT_CHARS,
+                description="Le texte exact de tout le tour",
             ),
-        ] = None,
+        ],
     ) -> dict[str, Any]:
-        return session.verify(brouillon, citations_utilisateur or ())
+        return session.verify(brouillon)
 
     @server.tool(
         name="proposer_action",

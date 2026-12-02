@@ -20,6 +20,7 @@ import json
 import os
 import re
 import sys
+import time
 import uuid
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -82,9 +83,15 @@ def default_journal_path(project_root: Path) -> Path:
     return project_root / "var" / "audit" / "journal.jsonl"
 
 
+LOCK_POLL = 0.02  # seconds between two tries of a lock with a timeout
+
+
 @contextmanager
-def _exclusive_lock(lock_path: Path) -> Iterator[None]:
-    """OS-level exclusive lock, released by the OS if the process dies."""
+def _exclusive_lock(lock_path: Path, timeout: float | None = None) -> Iterator[None]:
+    """OS-level exclusive lock, released by the OS if the process dies. With ``timeout``, give up
+    after that many seconds with ``AuditError`` (B360 review 2: a hook must not outwait its own
+    time limit); without, wait as long as it takes. On Windows ``LK_LOCK`` already gives up after
+    about 10 s."""
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
     try:
@@ -101,13 +108,30 @@ def _exclusive_lock(lock_path: Path) -> Iterator[None]:
         else:
             import fcntl
 
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            if timeout is None:
+                fcntl.flock(fd, fcntl.LOCK_EX)
+            else:
+                _flock_within(fd, timeout)
             try:
                 yield
             finally:
                 fcntl.flock(fd, fcntl.LOCK_UN)
     finally:
         os.close(fd)
+
+
+def _flock_within(fd: int, timeout: float) -> None:
+    import fcntl
+
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return
+        except BlockingIOError:
+            if time.monotonic() >= deadline:
+                raise AuditError(f"journal verrouillé depuis plus de {timeout:g} s") from None
+            time.sleep(LOCK_POLL)
 
 
 def _read_last_line(path: Path) -> bytes | None:
@@ -140,6 +164,7 @@ def _read_last_line(path: Path) -> bytes | None:
 @dataclass
 class AuditJournal:
     path: Path
+    lock_timeout: float | None = None  # seconds to wait for the lock; None: as long as it takes
 
     @property
     def payload_dir(self) -> Path:
@@ -196,7 +221,7 @@ class AuditJournal:
         ts = (now or datetime.now()).astimezone().isoformat(timespec="milliseconds")
 
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with _exclusive_lock(self.lock_path):
+        with _exclusive_lock(self.lock_path, self.lock_timeout):
             seq, prev_hash = self._tail()
             payload_ref = self._store_payload(payload) if payload is not None else None
             entry: dict[str, Any] = {

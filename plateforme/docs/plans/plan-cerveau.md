@@ -563,6 +563,19 @@ hook au-dessus de 150 ms, premier démarrage après un changement compris ; `bra
      avec une unité, une échelle ou des décimales ; heures converties en heure de Paris, jours en
      lettres, durées. Corpus 26/26 inventés refusés, 21/21 justes acceptés ; golden sets des quatre
      appelants inchangés.
+     ✅ B360 et G-9 faits le 01/12 (ton GO, ADR-076 proposé), après une relecture indépendante. Tes chiffres sont
+     prouvés par ton message lui-même, relevé par un hook en empreintes à ta clé, plus par des
+     citations que Claude recopiait. Tes choix après la première revue : la vérification ne vaut que
+     dans le dossier d'usage `plateforme/usage/`, pièce fermée (le pont et la lecture seuls, pas de
+     shell, d'écriture, d'agent ni de message d'une autre session) ; le hook de fin de tour vérifie
+     tout le texte du tour, dès qu'il contient un caractère numérique, un signe monétaire ou un
+     mot-nombre. Corpus 28/28 et 22/22 ; golden sets intacts ; ≈ 8 ms par hook sur 30 000 entrées.
+     Rien ne s'active avant que tu déclares le pont dans `usage/.mcp.json` ; sept points à vérifier
+     sur ton PC (ADR-076, « Mise en service »), Claude Code 2.1.328 au moins.
+     Seconde relecture le 02/12, corrigée : lecture limitée au dossier d'usage (`.env` et `secrets/`
+     n'y sont plus lisibles), compaction bloquée, chiffres collés par un caractère invisible refusés,
+     chiffres romains, sosies et mots de quantité vérifiés, réglages figés pendant la session, erreur
+     d'API journalisée ; ton choix : ton message est bloqué si Python ne démarre pas.
   4. Plus tard : `proposer_action` ne mène à rien (le résumé est perdu, son empreinte se devine) ; il
      faudra une file d'intentions hors de portée de Claude (étape de la chaîne d'approbation). Chaque
      appel lance un nouveau processus : 1,2 à 1,6 s pour un outil de 8 ms.
