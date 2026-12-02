@@ -58,6 +58,9 @@ CV_DOCUMENTS: tuple[Document, ...] = ("cv_ats", "cv_design")
 SUMMARY = RESERVED_ID  # the one rewording key that is not an item
 MAX_REWORDING = 400
 MAX_LETTER = 6000
+MIN_EMAIL_LINES, MAX_EMAIL_LINES = 3, 5  # « Court + CV + lettre » (ADR-081)
+MAX_EMAIL_BODY = 2000
+UNKNOWN_PLACEHOLDER = "variable inconnue (seules les variables {{identite.*}})"
 FREE_TEXT_RULES = (
     "alphabet latin seul, sans caractère invisible ni chiffre d'une autre écriture",
     "nombres en lettres, multiplicateurs et chiffres romains repris de la source",
@@ -359,26 +362,47 @@ def check_letter(
     """The letter as it will be rendered (NFKC) and its checks; its placeholders stay in place
     until the renderer. ``company``: the bounded company name of the offer the letter answers
     (``core.emploi.offer.company_name``), the one name it may add to the profile's."""
-    text = normalised(request.lettre_texte or "")
+    return _check_free_text("lettre", request.lettre_texte or "", profil, lexicon, company)
+
+
+def check_email_body(
+    profil: Profil, body: str, lexicon: Lexicon, company: str | None = None
+) -> tuple[str, CheckReport]:
+    """The body of an application e-mail or a reminder (ADR-081): 3 to 5 lines, under every
+    check of the letter (the same placeholders, numbers, names, terms and levels), the company
+    of the offer it answers allowed as one phrase. The signature is the plugin's, not the
+    model's."""
+    lines = [line for line in normalised(body).splitlines() if line.strip()]
+    if not MIN_EMAIL_LINES <= len(lines) <= MAX_EMAIL_LINES:
+        raise TruthError(
+            [f"courriel : {MIN_EMAIL_LINES} à {MAX_EMAIL_LINES} lignes non vides attendues"]
+        )
+    return _check_free_text("courriel", body, profil, lexicon, company)
+
+
+def _check_free_text(
+    where: str, raw: str, profil: Profil, lexicon: Lexicon, company: str | None
+) -> tuple[str, CheckReport]:
+    text = normalised(raw)
     problems: list[str] = []
     names = [match.group(1) for match in PLACEHOLDER.finditer(text)]
     for name in dict.fromkeys(names):
         field = name.removeprefix("identite.")
         if not name.startswith("identite.") or field not in IDENTITY_FIELDS:
-            problems.append("lettre : variable inconnue (seules les variables {{identite.*}})")
+            problems.append(f"{where} : {UNKNOWN_PLACEHOLDER}")
         elif getattr(profil.identite, field) is None:
-            problems.append(f"lettre : champ d'identité absent du profil ({field})")
+            problems.append(f"{where} : champ d'identité absent du profil ({field})")
     if "{{" in PLACEHOLDER.sub("", text) or "}}" in PLACEHOLDER.sub("", text):
-        problems.append("lettre : accolades doubles hors d'une variable")
+        problems.append(f"{where} : accolades doubles hors d'une variable")
     body = PLACEHOLDER.sub(" ", text)
     sources = profile_texts(profil)
     missing, checked = _unsupported(body, sources)
     if missing:
-        problems.append("lettre : chiffre ou date absent du profil (nombre)")
+        problems.append(f"{where} : chiffre ou date absent du profil (nombre)")
     known = lexicon.terms_of(sources)
     company_names = () if company is None else (company,)
     found = free_text_problems(body, sources, profil, known, lexicon, "du profil", company_names)
-    problems += [f"lettre : {problem}" for problem in found]
+    problems += [f"{where} : {problem}" for problem in found]
     if problems:
         raise TruthError(problems)
     return text, report(LETTER_RULES, 0, 0, checked, len(lexicon.terms(body)), len(names))
@@ -392,6 +416,7 @@ __all__ = [
     "Document",
     "TruthError",
     "check_cv",
+    "check_email_body",
     "check_letter",
     "profile_texts",
 ]
