@@ -15,7 +15,8 @@ n'a que des listes fermées (ADR-058) et le garde anti-SSRF (`guard.py`, ports 8
 ADR-006) ; `robots.txt` est lu selon la RFC 9309 (`robots.py`). Décisions de l'utilisateur du
 02/12/2026 : poids « compétences d'abord » ; LinkedIn et Indeed toujours refusés ; les autres sites
 refusés si leurs conditions l'interdisent ; texte collé jusqu'à 30 000 caractères ; rien n'est
-envoyé.
+envoyé, sinon la requête GET qui lit une adresse donnée par l'utilisateur (précisé après la revue
+de la PR2, voir plus bas).
 
 Conditions lues le 02/12/2026, page elle-même relue (Firecrawl, `maxAge: 0`) :
 
@@ -55,8 +56,9 @@ d'accès de l'utilisateur ; conditions A_VERIFIER.
   d'exclusion n'ouvre aucun plugin qui publie `web_read` ou `web_search`. Le lecteur
   (`WebReader.denylist`) revérifie chaque saut, redirections et `robots.txt` compris, avant la
   résolution DNS.
-- **Outil `offres`** (LECTURE, seul outil du pack ouvert sur le monde, lecture seule) : `coller`,
-  `lien`, `voir`, `lister`. Offres gardées dans `var/emploi/offres.db` (SQLite, fichier créé 0600
+- **Outil `offres`** (seul outil du pack ouvert sur le monde ; `ECRITURE_INTERNE` pour `coller`
+  et `lien`, `LECTURE` pour `voir` et `lister` depuis la revue de la PR2) : `coller`, `lien`,
+  `voir`, `lister`. Offres gardées dans `var/emploi/offres.db` (SQLite, fichier créé 0600
   avant ouverture, dossiers 0700, aucun lien symbolique) avec `lu_le`, la source, l'adresse donnée
   et le SHA-256 des lignes ; la même offre donnée deux fois est une seule ligne. Comme le cache de
   Légifrance (ADR-059), un outil de lecture garde ce qu'il lit. Lecture par règle : titre,
@@ -80,6 +82,40 @@ d'accès de l'utilisateur ; conditions A_VERIFIER.
   6 mots, lettres, chiffres, espaces, `& ' - .`) et ne compte ni comme source d'un chiffre, ni
   comme terme du lexique, ni comme poste.
 
+## Revue de la PR2 (02/12/2026)
+Décisions de l'utilisateur du 02/12/2026 et corrections de la revue indépendante :
+- **Lien donné par l'utilisateur seulement** (« Adresse donnée par toi ») : le mode `lien` était
+  un canal d'exfiltration (une offre piégée fait écrire au modèle des faits du profil dans une
+  adresse de son choix ; le journal n'en garde qu'une empreinte). Une adresse n'est lue que si
+  elle figure dans le message de l'utilisateur, comparée dans une forme normale unique
+  (`core/verification/links.py` : schéma et hôte en minuscules, IDNA, port par défaut retiré,
+  ponctuation finale ôtée). Dossier d'usage : `record_prompt` journalise les adresses de chaque
+  message en empreintes à clé d'un domaine nouveau, `user-link` (`core/audit/keyed.py`), jamais
+  en clair (R6) ; `guard_bridge` journalise une poignée de main avant chaque appel `offres` en
+  mode `lien`, que le pont prend une fois, en se liant à sa session comme `verifier`
+  (`core/verification/user_links.py`) ; sans poignée, sans session ou sans empreinte qui
+  corresponde, refus avant toute requête. Orchestrateur : l'adresse doit être dans le texte de la
+  requête. Tout autre chemin : l'adaptateur refuse `lien` (statut `lien_non_donne`). `coller`
+  est inchangé. Menace T55.
+- **Écriture interne** : `offres` garde ce qu'on lui donne sous `var/emploi/` ; `coller` et
+  `lien` sont `ECRITURE_INTERNE` (déjà permise à emploi à N1), contrôlés par le serveur avec la
+  configuration, la politique et le kill switch relus, comme `cv` ; `voir` et `lister` restent
+  `LECTURE`. Les indications MCP étant par outil, `offres` n'est plus `readOnlyHint`.
+- **Nom d'entreprise d'un bloc** : il ne s'ajoute plus mot à mot aux noms propres permis ;
+  chaque occurrence entière est mise de côté avant le contrôle, et un de ses mots employé seul
+  reste un nom à prouver. Il s'écrit en lettres, chiffres, espaces et `& ' - .` (« ’ » lu
+  « ' », tiret bas refusé). Une ligne « Recruteur : » (souvent une personne) n'est plus
+  l'entreprise ni montrée ; un numéro de téléphone est masqué comme l'e-mail (`06 ** ** ** **`)
+  dans tout ce que lit le modèle.
+- **Sites exclus** : LinkedIn et Indeed sont refusés en code dans tous les domaines (`web_read`,
+  `offres`, chaque saut du lecteur, résultats de `web_search`), par leur nom ; la liste emploi
+  ajoute les mandataires et miroirs qui liraient un site exclu (`translate.goog`, `archive.org`,
+  `web.archive.org`, `archive.ph`) et le CDN de LinkedIn (`licdn.com`). Aucun cas d'éval d'un
+  autre pack ne lisait LinkedIn ni Indeed.
+- **Base des offres** : ouverte sans suivre de lien (`O_NOFOLLOW`), contrôlée par son
+  descripteur (même périphérique et même inode que le chemin), mise en 0600 par lui ; une erreur
+  SQLite (base abîmée, ou autre fichier) est un refus propre qui ne nomme aucun chemin.
+
 ## Conséquences
 - Le refus à tort de la PR1 (la lettre qui nomme l'entreprise visée, « Acme », B373) est levé
   quand la lettre passe l'`offre_id`. Toujours non contrôlé : le domaine d'une expérience
@@ -90,4 +126,4 @@ d'accès de l'utilisateur ; conditions A_VERIFIER.
 - Révocable : retirer `web_denylists.emploi` laisse LinkedIn et Indeed refusés (code) ; retirer
   `offres` du manifeste coupe tout réseau du pack. Durée de conservation des offres A_DEFINIR (12
   mois après le dernier événement par défaut, appliquée en PR3, B371). Les CGU changent : relire
-  la liste à chaque révision du pack (B376). Menaces T53 et T54 (`docs/threat-model.md`).
+  la liste à chaque révision du pack (B376). Menaces T53, T54 et T55 (`docs/threat-model.md`).

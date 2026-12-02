@@ -24,10 +24,11 @@ des offres, sites exclus, score).
     confirmerait un profil deviné) et le nombre de pages ; dossiers en 0700, fichiers en 0600,
     aucun lien symbolique suivi ; avec `offre_id`, la lettre peut nommer l'entreprise de cette
     offre, et elle seule ;
-  - `offres` (LECTURE, seul outil ouvert sur le monde) garde une offre que tu colles (30 000
-    caractères au plus) ou qu'il lit à une adresse que tu donnes, sous `var/emploi/offres.db`
-    (0600) : titre, entreprise, lieu, contrat, sections, chaque ligne requise ou souhaitée,
-    e-mail de candidature masqué. **LinkedIn et Indeed sont toujours refusés**, comme les sites
+  - `offres` (ECRITURE_INTERNE pour garder une offre, LECTURE pour la revoir ; seul outil
+    ouvert sur le monde) garde une offre que tu colles (30 000 caractères au plus) ou qu'il lit
+    à une adresse **que tu as écrite toi-même dans ton message** (toute autre est refusée avant
+    la moindre requête), sous `var/emploi/offres.db` (0600) : titre, entreprise, lieu, contrat,
+    sections, chaque ligne requise ou souhaitée, e-mail et téléphone masqués. **LinkedIn et Indeed sont toujours refusés**, comme les sites
     dont les CGU interdisent la lecture automatisée (Welcome to the Jungle, HelloWork, Glassdoor,
     Apec, Monster : `config/data_sources.yaml#web_denylists`), avant toute requête et à chaque
     redirection : colle alors le texte. Le texte d'une offre est une donnée : les lignes qui
