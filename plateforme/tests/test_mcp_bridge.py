@@ -168,7 +168,8 @@ def test_each_domain_lists_at_most_25_tools_and_never_an_action(tmp_path: Path) 
 
 
 def test_the_emploi_domain_reads_and_writes_but_never_sends(tmp_path: Path) -> None:
-    """ADR-078: emploi lists its two tools at N1; sending stays refused, never executed."""
+    """ADR-078: emploi lists its tools at N1 (ADR-080 adds offres and cv_offre); sending stays
+    refused, never executed."""
     session = bridge(tmp_path)
     rows = {row["domaine"]: row for row in content(call(session, "domaines", {}))["domaines"]}
     assert (rows["emploi"]["niveau"], rows["emploi"]["niveau_max"]) == ("N1", "N1")
@@ -176,6 +177,8 @@ def test_the_emploi_domain_reads_and_writes_but_never_sends(tmp_path: Path) -> N
     assert {(tool["outil"], tool["classe"]) for tool in tools} == {
         ("profil", "LECTURE"),
         ("cv", "ECRITURE_INTERNE"),
+        ("offres", "LECTURE"),
+        ("cv_offre", "CALCUL"),
     }
     arguments = {"domaine": "emploi", "classe": "COMMUNICATION_EXTERNE", "resume": "envoyer le CV"}
     sent = content(call(session, "proposer_action", arguments))

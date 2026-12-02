@@ -66,6 +66,12 @@ def _create(path: Path, data: bytes) -> None:
     os.chmod(path, FILE_MODE)
 
 
+def create_new(path: Path, data: bytes) -> None:
+    """A new file (0600) holding ``data``; ``FileExistsError`` when the path exists, as a link
+    too (the offers database, ADR-080)."""
+    _create(path, data)
+
+
 def local_key(home: Path) -> bytes:
     """The local key, created once (0600); a key that is not 32 bytes is refused."""
     path = home / KEY_FILE
@@ -101,6 +107,7 @@ __all__ = [
     "FILE_MODE",
     "KEY_FILE",
     "StorageError",
+    "create_new",
     "keyed",
     "local_key",
     "private_folder",

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from plugins.emploi.offers import OFFERS_FILE
 from plugins.emploi.storage import KEY_FILE
 from plugins.emploi.tests.test_emploi_server import call, compact
 from plugins.emploi.tests.test_emploi_storage import home  # noqa: F401 - the fixture
@@ -33,3 +34,15 @@ def test_folders_are_0700_and_files_0600_whatever_the_umask(home: Path) -> None:
     assert mode(home / KEY_FILE) == 0o600
     for folder in (pdf.parent, pdf.parent.parent, home / "var" / "emploi"):
         assert mode(folder) == 0o700, folder
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="droits Unix")
+def test_the_offers_database_is_0600_whatever_the_umask(home: Path) -> None:  # noqa: F811
+    """ADR-080: the offers the user gave are his alone, as the CV is."""
+    previous = os.umask(0)
+    try:
+        call(home, "offres", {"mode": "coller", "texte": "Vendeur\nEntreprise : Boutique Fictive"})
+    finally:
+        os.umask(previous)
+    assert mode(home / OFFERS_FILE) == 0o600
+    assert mode(home / "var" / "emploi") == 0o700

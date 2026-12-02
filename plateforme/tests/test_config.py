@@ -1549,6 +1549,45 @@ def test_a_malformed_denylist_stops_the_configuration(
         load_config(config_dir)
 
 
+# --- the emploi pack's settings (ADR-080) -------------------------------------------------------
+
+
+def test_the_match_weights_are_the_users_skills_first() -> None:
+    weights = load_config(REPO_ROOT / "config").emploi.correspondance.poids.as_mapping()
+    assert weights == {
+        "competences": Decimal("0.60"),
+        "experience": Decimal("0.20"),
+        "langues": Decimal("0.10"),
+        "diplome": Decimal("0.05"),
+        "permis_mobilite": Decimal("0.05"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"competences": 0.7}, "la somme des poids vaut 1.10"),
+        ({"competences": 0.5}, "la somme des poids vaut 0.90"),
+        ({"competences": 1.2, "experience": -0.2}, "less than or equal to 1"),
+        ({"experience": -0.1, "competences": 0.9}, "greater than or equal to 0"),
+        ({"salaire": 0.0}, "poids.salaire : Extra inputs are not permitted"),
+        ({"langues": "A_DEFINIR"}, "poids.langues"),
+    ],
+)
+def test_malformed_match_weights_stop_the_configuration(
+    config_dir: Path, change: dict[str, object], message: str
+) -> None:
+    edit_yaml(config_dir / "emploi.yaml", lambda d: d["correspondance"]["poids"].update(change))
+    with pytest.raises(ConfigError, match=message):
+        load_config(config_dir)
+
+
+def test_a_missing_weight_stops_the_configuration(config_dir: Path) -> None:
+    edit_yaml(config_dir / "emploi.yaml", lambda d: d["correspondance"]["poids"].pop("diplome"))
+    with pytest.raises(ConfigError, match=r"poids\.diplome : Field required"):
+        load_config(config_dir)
+
+
 def test_the_legal_domain_reads_its_verified_sites_and_waits_for_its_piste_host() -> None:
     """P5 (H1, H4, H5): five sites with a verified licence; the PISTE host is the user's choice."""
     sources = load_config(REPO_ROOT / "config").data_sources

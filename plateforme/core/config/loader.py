@@ -1153,6 +1153,37 @@ class MemoryConfig(_Strict):
         return value
 
 
+Weight = Annotated[Decimal, Field(ge=0, le=1, allow_inf_nan=False)]
+
+
+class MatchWeights(_Strict):
+    """The weights of the CV–offer score (ADR-080): each in [0, 1], their total exactly 1."""
+
+    competences: Weight
+    experience: Weight
+    langues: Weight
+    diplome: Weight
+    permis_mobilite: Weight
+
+    @model_validator(mode="after")
+    def _total_is_one(self) -> MatchWeights:
+        total = sum(self.as_mapping().values(), Decimal(0))
+        if total != 1:
+            raise ValueError(f"la somme des poids vaut {total}, elle doit valoir 1")
+        return self
+
+    def as_mapping(self) -> dict[str, Decimal]:
+        return {name: getattr(self, name) for name in type(self).model_fields}
+
+
+class EmploiMatching(_Strict):
+    poids: MatchWeights
+
+
+class EmploiConfig(_Strict):
+    correspondance: EmploiMatching
+
+
 FILES: dict[str, tuple[str, type[BaseModel]]] = {
     "models": ("models.yaml", ModelsConfig),
     "autonomy": ("autonomy.yaml", AutonomyConfig),
@@ -1172,6 +1203,7 @@ FILES: dict[str, tuple[str, type[BaseModel]]] = {
     "code": ("code.yaml", CodeConfig),
     "business": ("business.yaml", BusinessConfig),
     "memory": ("memory.yaml", MemoryConfig),
+    "emploi": ("emploi.yaml", EmploiConfig),
 }
 
 
@@ -1484,6 +1516,7 @@ class Config:
     code: CodeConfig
     business: BusinessConfig
     memory: MemoryConfig
+    emploi: EmploiConfig
     markers: tuple[MarkerHit, ...]
     digest: str
 
@@ -1687,6 +1720,7 @@ def load_config(directory: Path) -> Config:
         code=parsed["code"],  # type: ignore[arg-type]
         business=parsed["business"],  # type: ignore[arg-type]
         memory=parsed["memory"],  # type: ignore[arg-type]
+        emploi=parsed["emploi"],  # type: ignore[arg-type]
         markers=tuple(markers),
         digest=config_digest(directory),
     )

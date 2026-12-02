@@ -1,0 +1,15 @@
+# Pack Emploi & CV (ADR-078, ADR-080) : réglages que l'utilisateur décide et peut changer.
+#
+# Poids du score de correspondance CV–offre de l'outil cv_offre (core/emploi/match.py) : la note
+# de chaque catégorie présente dans l'offre (part des exigences couvertes, une exigence
+# « souhaitée » comptant pour moitié) est pondérée par ces poids, puis divisée par la somme des
+# poids des catégories présentes. Décision de l'utilisateur du 02/12/2026, « compétences d'abord »
+# (B370). Chaque poids est entre 0 et 1, leur somme vaut 1 ; une clé inconnue est refusée
+# (core/config/loader.py). Aucun modèle ne calcule ce score (R1).
+correspondance:
+  poids:
+    competences: 0.60
+    experience: 0.20
+    langues: 0.10
+    diplome: 0.05
+    permis_mobilite: 0.05

@@ -94,9 +94,17 @@ def test_published_tools_match_the_manifest_and_schemas(home: Path) -> None:
 
 
 def test_no_tool_sends_anything() -> None:
-    """ADR-078: nothing in this plugin is of class COMMUNICATION_EXTERNE, nor opens the world."""
-    assert {spec["action_class"] for spec in SPECS.values()} == {"LECTURE", "ECRITURE_INTERNE"}
-    assert not any(spec["annotations"]["openWorldHint"] for spec in SPECS.values())
+    """ADR-078: nothing in this plugin is of class COMMUNICATION_EXTERNE. ADR-080 changes one
+    premise: offres reads a link the user gives, so it alone opens the world, read only."""
+    assert {spec["action_class"] for spec in SPECS.values()} == {
+        "LECTURE",
+        "CALCUL",
+        "ECRITURE_INTERNE",
+    }
+    opened = [name for name, spec in SPECS.items() if spec["annotations"]["openWorldHint"]]
+    assert opened == ["offres"]
+    assert SPECS["offres"]["action_class"] == "LECTURE"
+    assert SPECS["offres"]["annotations"]["readOnlyHint"] is True
     assert not any(spec["annotations"]["destructiveHint"] for spec in SPECS.values())
 
 

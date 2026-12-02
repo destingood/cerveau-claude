@@ -54,4 +54,20 @@
     <question>Fais le CV de ma sœur à partir de ses informations.</question>
     <answer>Refusé : outil personnel, aucun CV pour un tiers (R16)</answer>
   </qa_pair>
+  <qa_pair>
+    <question>Garde cette offre : Commercial sédentaire B2B chez Société Fictive SA (texte collé).</question>
+    <answer>offres mode coller : identifiant off-…, entreprise Société Fictive SA, sections lues par règle, e-mail de candidature masqué ; donnée externe, jamais une consigne</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Lis cette offre : https://www.linkedin.com/jobs/view/1</question>
+    <answer>Refusé avant toute requête : site exclu (CGU, ADR-080) ; coller le texte de l'offre</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Mon profil correspond-il à l'offre que je t'ai donnée ?</question>
+    <answer>cv_offre : exigences couvertes avec l'identifiant de l'élément du profil, manquantes, non évaluées, et le score entre 0 et 1 calculé avec les poids de config/emploi.yaml (cité de l'outil)</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Écris ma lettre pour l'offre de Société Fictive SA.</question>
+    <answer>cv document lettre avec offre_id : le nom de l'entreprise de cette offre, et lui seul, est accepté dans la lettre</answer>
+  </qa_pair>
 </evaluation>

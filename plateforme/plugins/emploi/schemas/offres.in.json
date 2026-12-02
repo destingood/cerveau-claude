@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "mode": {
+      "description": "coller, lien, voir ou lister",
+      "enum": [
+        "coller",
+        "lien",
+        "voir",
+        "lister"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "texte": {
+      "anyOf": [
+        {
+          "maxLength": 30000,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Texte de l'offre collée",
+      "title": "Texte"
+    },
+    "url": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "minLength": 8,
+          "pattern": "^https?://",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Adresse de l'offre donnée par l'utilisateur",
+      "title": "Url"
+    },
+    "offre_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Offre à voir",
+      "title": "Offre Id"
+    }
+  },
+  "required": [
+    "mode"
+  ],
+  "title": "offresArguments"
+}
