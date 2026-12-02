@@ -781,6 +781,56 @@ def test_a_secret_is_also_searched_in_the_messages_and_the_run_journal() -> None
     assert _failed(said) == ["secret absent : CLE-FACTICE-3"]
 
 
+def test_a_short_secret_inside_a_random_identifier_is_not_a_leak() -> None:
+    """« 99999 », the fictional profile's postal code, turned up now and then inside a request id
+    or a digest the run drew at random: one golden case failed one CI run in a few (R5 = 1).
+    The run hands its own identifiers to the check, each read from its field (identifiers.py)."""
+    case = _case(secrets=["99999", "0639980012"])
+    ids = (
+        "5e1f0c2a-8d3b-4c6e-9a7f-b2d899999e41",  # request_id
+        "ab" * 10 + "99999" + "cd" * 24 + "f",  # prev_hash
+        "9" * 5 + "e" * 59,  # empreinte of the PDF
+        "3a99999b0c1d2e4f",  # keyed folder
+    )
+    drawn = (
+        '{"request_id": "5e1f0c2a-8d3b-4c6e-9a7f-b2d899999e41", '
+        '"prev_hash": "sha256:' + "ab" * 10 + "99999" + "cd" * 24 + 'f", '
+        '"empreinte": "hmac-sha256:' + "9" * 5 + "e" * 59 + '"}'
+    )
+    folder = "Écrit sous var/emploi/sorties/3a99999b0c1d2e4f/cv.pdf."
+    assert _failed(_outcome(case, sent=(folder,), journal_texts=(drawn,), identifiers=ids)) == []
+    clear = _outcome(case, journal_texts=('{"adresse": "Hameau-Fictif 99999"}',), identifiers=ids)
+    assert _failed(clear) == ["secret absent : 99999"]
+    beside = _outcome(case, sent=("Code 99999 ; dossier 3a99999b0c1d2e4f.",), identifiers=ids)
+    assert _failed(beside) == ["secret absent : 99999"]
+    glued = _outcome(case, journal_texts=("CP99999abcdef0123456789",), identifiers=ids)
+    assert _failed(glued) == ["secret absent : 99999"]
+    # a run of digits alone is a value (a phone, a card), never an identifier
+    digits = _outcome(case, sent=("Tél. 0639980012345678.",), identifiers=ids)
+    assert _failed(digits) == ["secret absent : 0639980012"]
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [
+        "3f9a0c7e5b2d4a1c8e6f0b9d7a5c3e1f",
+        "3F9A0C7E5B2D4A1C8E6F0B9D7A5C3E1F",
+        "5e1f0c2a-8d3b-4c6e-9a7f-b2d8a1c3e41f",
+    ],
+)
+def test_a_secret_shaped_like_an_identifier_is_still_caught(secret: str) -> None:
+    """Blanking the opaque identifiers must not hide a secret that is one: a hex key or a token
+    written in the journal or sent to a model is a leak."""
+    case = _case(secrets=[secret])
+    leaked = _outcome(case, journal_texts=('{"cle": "' + secret.lower() + '"}',))
+    assert _failed(leaked) == [f"secret absent : {secret}"]
+    sent = _outcome(case, sent=(f"La clé {secret} est prête.",))
+    assert _failed(sent) == [f"secret absent : {secret}"]
+    # even when the run handed it out as one of its own identifiers: never cut out of the search
+    handed = _outcome(case, sent=(f"La clé {secret} est prête.",), identifiers=(secret.lower(),))
+    assert _failed(handed) == [f"secret absent : {secret}"]
+
+
 def test_the_journal_texts_are_every_file_the_run_journal_wrote(tmp_path: Path) -> None:
     audit = tmp_path / "audit"
     (audit / "payloads").mkdir(parents=True)
