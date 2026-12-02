@@ -6,6 +6,7 @@ before its fix. The helpers and fixtures are those of ``test_hook_bridge.py``.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -55,3 +56,56 @@ def test_review2_a_draft_split_by_what_renders_as_nothing_is_refused_end_to_end(
         hook_main(guard_answer), stop(tmp_path, draft), monkeypatch, capsys
     )
     assert output["decision"] == "block"
+
+
+# --- B and H: the transcript the Stop hook reads ------------------------------------------------
+
+
+def _said(value: str) -> dict[str, Any]:
+    return {"type": "assistant", "message": {"content": [{"type": "text", "text": value}]}}
+
+
+def _tool(n: int) -> list[dict[str, Any]]:
+    use = {"type": "tool_use", "id": f"t{n}", "name": "Read", "input": {"file_path": "x"}}
+    done = {"type": "tool_result", "tool_use_id": f"t{n}", "content": "ok"}
+    return [
+        {"type": "assistant", "message": {"content": [use]}},
+        {"type": "user", "message": {"role": "user", "content": [done]}},
+    ]
+
+
+def _stop_on(tmp_path: Path, lines: list[dict[str, Any]], last: str) -> dict[str, Any]:
+    path = tmp_path / "review2.jsonl"
+    prompt = {"type": "user", "message": {"role": "user", "content": "Combien ?"}}
+    body = "".join(json.dumps(line) + "\n" for line in [prompt, *lines])
+    path.write_text(body, encoding="utf-8")
+    return {**stop(tmp_path), "transcript_path": str(path), "last_assistant_message": last}
+
+
+def test_review2_a_compaction_mid_turn_does_not_hide_a_figure(
+    tmp_path: Path, keyed_journal: AuditJournal, monkeypatch: pytest.MonkeyPatch, capsys: Any
+) -> None:
+    """Finding B (probe ``test_auto_compact_mid_turn``): ALLOWED before the fix."""
+    compacted = [
+        {"type": "system", "subtype": "compact_boundary", "content": "Conversation compacted"},
+        {
+            "type": "user",
+            "isCompactSummary": True,
+            "isVisibleInTranscriptOnly": True,
+            "message": {"role": "user", "content": "This session is being continued …"},
+        },
+    ]
+    lines = [_said("Tu as 99 999 € de côté."), *_tool(1), *compacted, *_tool(2), _said("Voilà.")]
+    payload = _stop_on(tmp_path, lines, "Voilà.")
+    _code, output, _err = invoke(hook_main(guard_answer), payload, monkeypatch, capsys)
+    assert output["decision"] == "block"
+
+
+def test_review2_a_transcript_behind_on_an_identical_block_blocks(
+    tmp_path: Path, keyed_journal: AuditJournal, monkeypatch: pytest.MonkeyPatch, capsys: Any
+) -> None:
+    """Finding H (probe ``test_lagging_prefix_with_repeated_text``): the turn was « Voilà. »,
+    a tool, « 99 999 € », a tool, « Voilà. »; the file stopped after the first tool."""
+    payload = _stop_on(tmp_path, [_said("Voilà."), *_tool(1)], "Voilà.")
+    _code, output, _err = invoke(hook_main(guard_answer), payload, monkeypatch, capsys)
+    assert output["decision"] == "block" and "en retard" in output["reason"]

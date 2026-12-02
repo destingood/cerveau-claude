@@ -129,6 +129,81 @@ def test_a_long_transcript_is_read_backwards_within_a_bound(
         tt.turn_text(path, "3 €.")
 
 
+def said(value: str, message_id: object = None) -> dict[str, Any]:
+    entry = assistant(text(value))
+    if message_id is not None:
+        entry["message"]["id"] = message_id
+    return entry
+
+
+COMPACTED = [
+    {"type": "system", "subtype": "compact_boundary", "content": "Conversation compacted"},
+    user(
+        "This session is being continued from a previous conversation …",
+        isCompactSummary=True,
+        isVisibleInTranscriptOnly=True,
+    ),
+]
+
+
+def test_review2_an_automatic_compaction_mid_turn_hides_nothing(tmp_path: Path) -> None:
+    """Second review, finding B: the compaction's summary is a ``user`` line without ``isMeta``,
+    and was taken for the prompt: « 99 999 € » written before it went unchecked."""
+    entries = [user("Combien ?"), said("Tu as 99 999 € de côté."), assistant(TOOL_USE)]
+    entries += [user(TOOL_RESULT), *COMPACTED, assistant(TOOL_USE), user(TOOL_RESULT)]
+    path = write(tmp_path, *entries, said("Voilà."))
+    shown = tt.turn_text(path, "Voilà.")
+    assert shown == "Tu as 99 999 € de côté.\nVoilà." and tt.needs_check(shown)
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        [assistant(TOOL_USE), user(TOOL_RESULT)],  # stopped after a tool's result
+        [user("<system-reminder>x</system-reminder>", isMeta=True)],
+    ],
+)
+def test_review2_a_transcript_that_stops_before_claude_s_last_message_lags(
+    tmp_path: Path, tail: list[dict[str, Any]]
+) -> None:
+    """Second review, finding H: the file had « Voilà. », then a tool call, and not yet
+    « 99 999 € » nor the final « Voilà. »: its end matched ``last_assistant_message``."""
+    path = write(tmp_path, user("Combien ?"), said("Voilà."), *tail)
+    with pytest.raises(tt.TranscriptError, match="en retard"):
+        tt.turn_text(path, "Voilà.")
+
+
+@pytest.mark.parametrize(
+    ("entries", "last", "shown"),
+    [
+        ([said("A", "m1"), said("B", "m1")], "A B", "A\nB"),  # one message over two lines
+        ([said("A", "m0"), said("B", "m1")], "B", "A\nB"),
+        ([said("A", 5), said("B", 5)], "B", "A\nB"),  # no usable id: the last line alone
+        ([said("A"), said("B")], "B", "A\nB"),
+    ],
+)
+def test_review2_the_whole_last_message_is_last_assistant_message(
+    tmp_path: Path, entries: list[dict[str, Any]], last: str, shown: str
+) -> None:
+    path = write(tmp_path, user("Combien ?"), *entries)
+    assert tt.turn_text(path, last) == shown
+
+
+@pytest.mark.parametrize(
+    ("entries", "last"),
+    [
+        ([said("A", "m1"), said("B", "m1")], "B"),  # only the end of the last message
+        ([said("Tu as 3 €. Voilà.", "m1")], "Voilà."),
+        ([said("A", "m0"), said("B", "m1"), said("C", "m0")], "B C"),
+    ],
+)
+def test_review2_a_last_message_that_differs_lags(
+    tmp_path: Path, entries: list[dict[str, Any]], last: str
+) -> None:
+    with pytest.raises(tt.TranscriptError, match="en retard"):
+        tt.turn_text(write(tmp_path, user("Combien ?"), *entries), last)
+
+
 @pytest.mark.parametrize(
     "shown",
     [

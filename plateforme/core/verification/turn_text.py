@@ -7,10 +7,15 @@ assumption about Claude Code's transcript, checked on the user's PC (``A_VERIFIE
 JSON object per line; ``type`` ``"assistant"`` with ``message.content`` a list of blocks, the
 text ones ``{"type": "text", "text": …}``; ``type`` ``"user"`` for a prompt (``message.content`` a
 string, or blocks without ``tool_result``) and for tool results (blocks with ``tool_result``);
-``isSidechain`` true for a subagent's lines and ``isMeta`` true for lines Claude Code injects. Any
-other line type is ignored. Whatever does not fit, a transcript that cannot be read, or one that
-lags (its text does not end with ``last_assistant_message``) raises ``TranscriptError``: the hook
-then refuses the end of the turn, a false refusal being acceptable.
+``isSidechain`` true for a subagent's lines and ``isMeta`` true for lines Claude Code injects;
+``isCompactSummary`` true for the summary a compaction writes as a ``user`` line (second review,
+02/12/2026: taken for the prompt, it hid what Claude wrote before an automatic compaction in the
+middle of a turn). Any other line type is ignored. Whatever does not fit, a transcript that cannot
+be read, or one that lags raises ``TranscriptError``: the hook then refuses the end of the turn, a
+false refusal being acceptable. A transcript lags when a ``user`` line comes after Claude's last
+message, or when that whole message (its lines of one ``message.id``, else its last line) is not
+``last_assistant_message`` (second review: comparing the end only let a file that stopped at an
+earlier, identical block pass).
 
 ``needs_check`` says whether a text shows a figure at all, without the number reader: any character
 with a numeric value (a digit of any script, ``③``, ``Ⅻ``), a currency or percent sign, or a number
@@ -31,6 +36,7 @@ from core.verification.numbers import figure_char
 from core.verification.user_said import normalise_answer
 from core.verification.words import word_numbers
 
+LAGGING: Final = "transcript en retard sur la réponse"
 CHUNK: Final = 1 << 18
 MAX_BYTES: Final = 64 << 20  # read back at most this much to find the turn's start
 
@@ -99,6 +105,12 @@ def _is_prompt(entry: dict[str, Any]) -> bool:
     return not any(block.get("type") == "tool_result" for block in content)
 
 
+def _message_id(entry: dict[str, Any]) -> str | None:
+    """The API message id of an assistant line whose ``message`` ``_texts`` already read."""
+    found = entry["message"].get("id")
+    return found if isinstance(found, str) else None
+
+
 def turn_text(transcript_path: object, last_message: object) -> str:
     """Every text block Claude wrote since the user's last prompt, joined by line breaks."""
     if not isinstance(transcript_path, str) or not transcript_path:
@@ -106,6 +118,8 @@ def turn_text(transcript_path: object, last_message: object) -> str:
     if not isinstance(last_message, str):
         raise TranscriptError("last_assistant_message absent")
     blocks: list[str] = []
+    final: list[str] | None = None  # the text of Claude's last message, lines of one id joined
+    final_id: str | None = None
     try:
         for raw in _lines_backwards(Path(transcript_path)):
             if not raw.strip():
@@ -118,17 +132,30 @@ def turn_text(transcript_path: object, last_message: object) -> str:
                 continue
             kind = entry.get("type")
             if kind == "assistant":
-                blocks[:0] = _texts(entry)
-            elif kind == "user" and entry.get("isMeta") is not True and _is_prompt(entry):
-                break
+                texts = _texts(entry)
+                blocks[:0] = texts
+                if final is None:
+                    final, final_id = list(texts), _message_id(entry)
+                elif final_id is not None and _message_id(entry) == final_id:
+                    final[:0] = texts
+                else:
+                    final_id = None
+            elif kind == "user":
+                # injected by Claude Code: a reminder (isMeta), a compaction's summary
+                injected = entry.get("isMeta") is True or entry.get("isCompactSummary") is True
+                prompt = not injected and _is_prompt(entry)
+                if final is None:  # Claude answered after it: the file has not caught up yet
+                    raise TranscriptError(LAGGING)
+                final_id = None
+                if prompt:
+                    break
         else:
             raise TranscriptError("début du tour introuvable dans le transcript")
     except OSError as exc:
         raise TranscriptError(f"transcript illisible ({type(exc).__name__})") from None
-    text = "\n".join(blocks)
-    if not normalise_answer(text).endswith(normalise_answer(last_message)):
-        raise TranscriptError("transcript en retard sur la réponse")
-    return text
+    if normalise_answer("\n".join(final or ())) != normalise_answer(last_message):
+        raise TranscriptError(LAGGING)
+    return "\n".join(blocks)
 
 
-__all__ = ["CHUNK", "MAX_BYTES", "TranscriptError", "needs_check", "turn_text"]
+__all__ = ["CHUNK", "LAGGING", "MAX_BYTES", "TranscriptError", "needs_check", "turn_text"]
