@@ -13,7 +13,9 @@ its type only (``tour_non_utilisateur``). A prompt without ``prompt_id`` is not 
 Fail-open, by the user's decision of 01/12/2026: whatever goes wrong (no key, journal unwritable,
 unreadable input), the prompt still reaches Claude, with a warning to the user (``systemMessage``).
 A missing record only makes the bridge refuse the user's figures, never accept another one. The
-settings give it no ``onFailure: block`` for the same reason.
+script therefore exits 0 on its own errors. The settings give it ``onFailure: block`` all the same
+(the user's decision C of 02/12/2026): if ``python`` cannot start the script, or it runs past its
+30 s timeout, Claude Code blocks the prompt instead of letting it through unrecorded.
 
 Each prompt reminds Claude (``additionalContext``) that the whole text of a turn with figures goes
 to ``verifier`` first. It also warns Claude and the user when the previous ``prompt_id`` of the

@@ -860,7 +860,9 @@ def test_the_usage_folder_runs_the_b360_hooks_and_the_guards() -> None:
         [command] = entry["hooks"]
         assert command["command"] == "python" and command["onFailure"] == "block"
     [[prompt_hook]] = [e["hooks"] for e in hooks["UserPromptSubmit"]]
-    assert "onFailure" not in prompt_hook  # fail-open, by the user's decision (ADR-076)
+    # decision C (02/12/2026): the prompt is blocked if the hook cannot run or times out; the
+    # script itself still lets it through, with a warning, on its own errors (ADR-076)
+    assert prompt_hook["onFailure"] == "block"
     [[stop_hook]] = [e["hooks"] for e in hooks["Stop"]]
     for entry in [*hooks["PreToolUse"], *hooks["UserPromptSubmit"], *hooks["Stop"]]:
         [command] = entry["hooks"]

@@ -104,9 +104,15 @@ clair (R6). Clé d'un nombre : valeur, tolérance de son écriture, pourcentage,
 (sortie de code en Code Mode avant 2.1.328, ou autre) n'est jamais prise pour un message : le
 journal n'en garde que le type (`tour_non_utilisateur`). Sans `prompt_id`, rien n'est enregistré.
 Échec (clé absente, journal non inscriptible, entrée illisible) : le message passe avec un
-avertissement (décision de l'utilisateur ; pas d'`onFailure: block`). Chaque message rappelle à
-Claude la règle, et signale un tour précédent sans décision `permis` du hook Stop pour son
-`prompt_id` (plafond des huit continuations, interruption, erreur d'API).
+avertissement (décision de l'utilisateur, le script sort en 0). Mais si le hook ne peut pas
+tourner (`python` absent, script introuvable) ou dépasse son délai de 30 s, le message est
+bloqué : `onFailure: block` (décision C de l'utilisateur du 02/12/2026, transmise par la session
+principale après la seconde revue ; avant, ces deux cas laissaient passer le message sans trace).
+Documentation des hooks (https://code.claude.com/docs/en/hooks, lue le 02/12/2026) : « With
+`"block"` set, a failure does what exit code 2 does on that event […] a `UserPromptSubmit`
+failure blocks the prompt ». Chaque message rappelle à Claude la règle, et signale un tour
+précédent sans décision `permis` du hook Stop pour son `prompt_id` (plafond des huit
+continuations, interruption, erreur d'API).
 
 **Poignée de main et pièce fermée** (`guard_bridge`, `PreToolUse`, `onFailure: block`, matcher
 `^(?:mcp__.+|CronCreate|ScheduleWakeup|Agent|Task|SendMessage|Monitor|Workflow|RemoteTrigger|Bash|PowerShell)$`) :
@@ -184,6 +190,11 @@ régression, qui échoue sans le correctif (`tests/hooks/test_hook_bridge_review
     impossible : Claude Code ne donne aucun identifiant de session à un serveur MCP, et le dernier
     message du journal peut être celui d'une autre session. Choix : refuser (`ToolError`,
     `verification_ambigue`) quand deux sessions ont une poignée inutilisée du même brouillon.
+11. **C, décision de l'utilisateur** : si `python` ne démarre pas, `UserPromptSubmit` et `Stop`
+    échouaient sans bloquer. `record_prompt` reçoit `onFailure: block` ; le script garde sa
+    sortie en 0 sur ses propres erreurs. Le Stop n'a pas d'`onFailure` (sans effet sur cet
+    événement, d'après la documentation) : un `python` absent y reste un trou, signalé au message
+    suivant, qui est lui-même bloqué.
 
 Documentation relue le 02/12/2026 :
 - https://code.claude.com/docs/en/permissions : « `Read` | Matches all file reads » ; « A rule
