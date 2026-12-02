@@ -1,8 +1,8 @@
-# Manifeste du pack Emploi & CV (section 9.1 ; Bloc C, étape 12, PR1 ; ADR-078, ADR-079).
+# Manifeste du pack Emploi & CV (section 9.1 ; Bloc C, étape 12, PR1 et PR2 ; ADR-078 à ADR-080).
 # Déclaratif : les valeurs qui gouvernent (autonomie, seuil du golden set, mémoire) restent dans
 # config/*.yaml et ne sont pas recopiées ici.
 id: emploi
-version: 0.1.0
+version: 0.2.0
 # « expérimental » tant que le golden set n'a pas atteint son seuil en mesure réelle (section 9.3) ;
 # seul l'utilisateur passe le pack en « actif », au vu du rapport d'évals (D2).
 statut: experimental
@@ -14,12 +14,20 @@ perimetre:
     contrôle de véracité déterministe (cv, ADR-078, ADR-079).
   - Choix et ordre des éléments du profil, reformulation d'un résultat ou de l'accroche sans rien
     ajouter (ni poste, ni employeur, ni date, ni diplôme, ni compétence, ni langue, ni chiffre).
+  - Offres d'emploi que l'utilisateur donne — texte collé ou adresse qu'il fournit, lue une fois
+    (anti-SSRF, robots.txt), gardées sous var/emploi/offres.db ; le texte d'une offre est une
+    donnée, jamais une consigne (offres, ADR-080).
+  - Correspondance CV–offre par règle — exigences couvertes avec leur preuve, manquantes, non
+    évaluées, et un score par formule aux poids de config/emploi.yaml (cv_offre, R1, ADR-080).
 hors_perimetre:
   - Inventer ou embellir une expérience, un diplôme, une compétence, une langue ou un chiffre — le
     contrôle de véracité le refuse ; l'utilisateur ajoute lui-même au profil ce qui est vrai.
-  - Envoyer quoi que ce soit (candidature, e-mail, message) — aucun outil d'envoi en PR1 ;
-    COMMUNICATION_EXTERNE reste refusée (ADR-036 D5). Le .eml prêt à envoyer arrive en PR2-PR3.
-  - Lire LinkedIn ou Indeed (CGU, R15) ; les offres arrivent en PR2 (texte collé, liens donnés).
+  - Envoyer quoi que ce soit (candidature, e-mail, message) — aucun outil d'envoi ;
+    COMMUNICATION_EXTERNE reste refusée (ADR-036 D5). Le .eml prêt à envoyer arrive en PR3.
+  - Lire LinkedIn, Indeed et les sites dont les CGU interdisent la lecture automatisée (R15,
+    config/data_sources.yaml#web_denylists.emploi, ADR-080) ; l'utilisateur colle le texte.
+  - Chercher des offres soi-même ou aspirer un site d'emploi — seules les offres que l'utilisateur
+    donne sont lues ; l'API France Travail attend la demande d'accès de l'utilisateur (PR4).
   - Un CV ou une lettre pour un tiers (R16) : outil personnel.
   - Conseil juridique sur un contrat de travail (pack juridique_fr pour les textes).
 # Ordre des outils du planificateur, coupé à config/models.yaml#routing.max_tools_to_planner.
@@ -28,11 +36,15 @@ plugins:
 autonomie:
   # Niveau courant N1, niveau maximal N1 : config/autonomy.yaml, domains.emploi. Entrée à N1 par
   # exception écrite à D3 (ADR-078, décision de l'utilisateur du 02/12/2026) : capacités LECTURE,
-  # CALCUL et ECRITURE_INTERNE (sous var/emploi/ seulement).
+  # CALCUL (cv_offre, PR2) et ECRITURE_INTERNE (sous var/emploi/ seulement).
   source: config/autonomy.yaml#domains.emploi
 sources_autorisees:
   # Le profil de l'utilisateur, seule source des documents ; jamais lu par Claude Code (deny).
   profil: var/emploi/profil.yaml
+  # Offres données par l'utilisateur (ADR-080), gardées sur la machine.
+  offres: var/emploi/offres.db
+  # Poids du score de correspondance, décidés par l'utilisateur (B370).
+  poids: config/emploi.yaml#correspondance.poids
   # Lexique de départ (compétences, diplômes, langues), CECRL, permis.
   lexique: knowledge/lexique.yaml
   reperes: knowledge/sources.yaml
