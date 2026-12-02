@@ -1509,6 +1509,46 @@ def test_a_malformed_list_stops_the_configuration(
         load_config(config_dir)
 
 
+# --- sites a domain never reads (ADR-080) -------------------------------------------------------
+
+
+def test_the_emploi_domain_denies_the_sites_whose_terms_forbid_automated_access() -> None:
+    sources = load_config(REPO_ROOT / "config").data_sources
+    assert sources.web_denylist("emploi") == {
+        "linkedin",
+        "lnkd.in",
+        "indeed",
+        "welcometothejungle",
+        "wttj.co",
+        "hellowork",
+        "jobijoba.com",
+        "glassdoor",
+        "apec.fr",
+        "monster",
+    }
+    assert sources.web_denylist("generaliste") is None  # every other domain is unchanged
+    assert sources.web_allowlist("emploi") is None  # the web stays open off the list
+
+
+@pytest.mark.parametrize(
+    ("lists", "message"),
+    [
+        ({"droit": ["linkedin"]}, r"web_denylists\.droit : domaine inconnu"),
+        ({"emploi": []}, r"web_denylists\.emploi : liste vide"),
+        ({"emploi": ["*.indeed.com"]}, r"web_denylists\.emploi : hôte invalide"),
+        ({"emploi": ["-indeed"]}, r"web_denylists\.emploi : entrée invalide"),
+        ({"emploi": ["192.0.2.1"]}, "hôte invalide"),
+        ({"emploi": "linkedin"}, "emploi"),
+    ],
+)
+def test_a_malformed_denylist_stops_the_configuration(
+    config_dir: Path, lists: dict[str, object], message: str
+) -> None:
+    edit_yaml(config_dir / "data_sources.yaml", lambda d: d.update(web_denylists=lists))
+    with pytest.raises(ConfigError, match=message):
+        load_config(config_dir)
+
+
 def test_the_legal_domain_reads_its_verified_sites_and_waits_for_its_piste_host() -> None:
     """P5 (H1, H4, H5): five sites with a verified licence; the PISTE host is the user's choice."""
     sources = load_config(REPO_ROOT / "config").data_sources

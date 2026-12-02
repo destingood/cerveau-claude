@@ -337,6 +337,7 @@ class Run:
             live_enabled=self.config.live.enabled,
             isolation=self.isolation,
             web_allowlist=self.config.data_sources.web_allowlist(domain),  # ADR-058
+            web_denylist=self.config.data_sources.web_denylist(domain),  # ADR-080
         )
 
         async def open_one(plugin: str) -> Toolbox | str:

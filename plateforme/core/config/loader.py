@@ -28,6 +28,7 @@ from pydantic import (
     model_validator,
 )
 
+from core.net import denylist
 from core.net.allowlist import HostError, normalise_list
 
 MARKERS = ("A_DEFINIR", "A_VERIFIER")
@@ -451,6 +452,9 @@ class DataSourcesConfig(_Strict):
     # Closed lists of hosts for a domain's web reading (ADR-058): a domain listed here reads the
     # web on these hosts and their subdomains only; a domain absent keeps an open web.
     web_allowlists: dict[str, list[str]] = Field(default_factory=dict)
+    # Sites a domain never reads, whatever the user gives, because their terms forbid automated
+    # access (ADR-080): a DNS name (and its subdomains) or a single label (every such host).
+    web_denylists: dict[str, list[str]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _allowlists_are_hosts(self) -> DataSourcesConfig:
@@ -469,6 +473,24 @@ class DataSourcesConfig(_Strict):
         """The domain's hosts, normalised; ``None`` when the domain has no list."""
         hosts = self.web_allowlists.get(domain)
         return None if hosts is None else normalise_list(hosts)
+
+    @model_validator(mode="after")
+    def _denylists_are_hosts(self) -> DataSourcesConfig:
+        for domain, entries in self.web_denylists.items():
+            if domain not in DOMAIN_MAX_LEVELS:
+                raise ValueError(f"web_denylists.{domain} : domaine inconnu")
+            if not entries:
+                raise ValueError(f"web_denylists.{domain} : liste vide")
+            try:
+                denylist.normalise_list(entries)
+            except HostError as exc:
+                raise ValueError(f"web_denylists.{domain} : {exc}") from None
+        return self
+
+    def web_denylist(self, domain: str) -> frozenset[str] | None:
+        """The domain's denied sites, normalised; ``None`` when the domain has no list."""
+        entries = self.web_denylists.get(domain)
+        return None if entries is None else denylist.normalise_list(entries)
 
 
 # The golden thresholds the user set (D6, D17; D4 of phase 6 for each new pack). The configuration

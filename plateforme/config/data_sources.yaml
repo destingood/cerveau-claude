@@ -154,6 +154,22 @@ web_allowlists:
     - impots.gouv.fr                  # Licence Ouverte 2.0 ; BOFiP : source et date de publication
     - cnil.fr                         # CC BY-ND 4.0 FR : source, lien, date, sans modification
     - conseil-etat.fr                 # réutilisation libre, sans altération, source et date
+# ADR-080 : sites qu'un domaine ne lit jamais, quoi que l'utilisateur donne, parce que leurs
+# conditions d'utilisation interdisent l'accès automatisé (lues le 02/12/2026, clauses citées dans
+# l'ADR). Une entrée avec un point refuse ce nom et ses sous-domaines ; un mot seul refuse tout
+# hôte qui le porte (indeed.fr, fr.indeed.com, indeed.co.uk). La liste ne fait qu'ajouter des refus.
+web_denylists:
+  emploi:
+    - linkedin                        # décision de l'utilisateur, toujours refusé (aussi en code)
+    - lnkd.in                         # raccourcisseur de LinkedIn
+    - indeed                          # décision de l'utilisateur, toujours refusé (aussi en code)
+    - welcometothejungle              # CGU du 27/04/2026 : « extraction automatisée » interdite
+    - wttj.co                         # raccourcisseur de Welcome to the Jungle (à vérifier)
+    - hellowork                       # CGU HelloWork : « screen scraping / web scraping » interdit
+    - jobijoba.com                    # couvert par les mêmes CGU HelloWork (article 1)
+    - glassdoor                       # Terms of Use du 01/07/2026 : « scrape, strip, or mine »
+    - apec.fr                         # CGU candidats non lues : refus par défaut (à vérifier)
+    - monster                         # Terms du 27/07/2026 : « robots, spiders » interdits
 quality:
   max_staleness_sessions: 1           # D12 : données de clôture
   min_quality_score_above_N1: 0.90    # D12

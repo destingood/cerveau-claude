@@ -65,6 +65,7 @@ from core.net.allowlist import (
     to_env,
     url_allowed,
 )
+from core.net.denylist import DENIED_REFUSAL, UNLISTED_TOOLS, URL_TOOLS, url_denied
 from core.policy.engine import PolicyDecision, decide, kill_switch_engaged
 from core.registry.manifest import PluginManifest, ToolSpec, validate_plugin
 
@@ -135,6 +136,8 @@ class RequestScope:
     isolation: IsolatedTask | None = None
     # The domain's closed list of web hosts (ADR-058), normalised; ``None``: the web is open.
     web_allowlist: frozenset[str] | None = None
+    # The domain's denied sites (ADR-080), normalised; ``None``: no site is denied by name.
+    web_denylist: frozenset[str] | None = None
     # How argument values are digested (B362): plain SHA-256 by default (the orchestrator, D2);
     # the MCP bridge passes its keyed digester, and its entries then carry the key ID.
     digester: Digester = PLAIN_SHA256
@@ -250,6 +253,12 @@ class McpPlugin:
             raise McpAdapterError(
                 f"plugin « {self.manifest.id} » : {sorted(unbound)} sans {ALLOWLIST_ENV} "
                 "dans runtime.env, refusé pour un domaine à liste de sites (ADR-058)"
+            )
+        published = UNLISTED_TOOLS & {tool.name for tool in self.manifest.tools}
+        if scope.web_denylist is not None and published:  # ADR-080: hops the adapter never sees
+            raise McpAdapterError(
+                f"plugin « {self.manifest.id} » : {sorted(published)} refusé pour un domaine à "
+                "liste de sites exclus (ADR-080)"
             )
         self._priced_tools: Mapping[str, str] = runtime.priced_tools if runtime else {}
         if target is None:
@@ -494,6 +503,16 @@ class McpPlugin:
         ):  # ADR-058: refused before the call, never sent
             self._journal(spec, shown, status="hors_liste", error=OFF_LIST_REFUSAL)
             raise ToolException(f"{spec.name} : {OFF_LIST_REFUSAL}")
+        denylist = self._scope.web_denylist
+        url = arguments.get("url")
+        if (
+            denylist is not None
+            and spec.name in URL_TOOLS
+            and url is not None
+            and url_denied(str(url), denylist)
+        ):  # ADR-080: refused before the call, never sent
+            self._journal(spec, shown, status="site_exclu", error=DENIED_REFUSAL)
+            raise ToolException(f"{spec.name} : {DENIED_REFUSAL}")
         isolated = isolation if spec.action_class == ISOLATED else None
         if isolated is not None and isolated.sent >= MAX_TASKS_PER_REQUEST:
             self._journal(spec, shown, status="budget_depasse", limit="isolated_tasks")

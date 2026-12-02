@@ -372,6 +372,7 @@ class Bridge:
             project_root=self.root,
             live_enabled=self.cfg.live.enabled,
             web_allowlist=self.cfg.data_sources.web_allowlist(domain),
+            web_denylist=self.cfg.data_sources.web_denylist(domain),  # ADR-080
             digester=self.keyed,
         )
         target = self.targets.get(owner)

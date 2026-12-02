@@ -534,6 +534,15 @@ def test_a_web_plugin_that_does_not_declare_the_variable_is_refused_for_a_listed
     assert McpPlugin(root, scope, environ={})._target.env == {}  # no list: unchanged
 
 
+def test_a_web_plugin_is_refused_for_a_domain_with_denied_sites(scope: RequestScope) -> None:
+    """ADR-080: web_read follows redirections and web_search returns pages the adapter never
+    sees, and their server gets no denylist: a domain that has one cannot open them."""
+    denied = replace(scope, web_denylist=frozenset({"linkedin"}))
+    with pytest.raises(McpAdapterError, match=r"liste de sites exclus \(ADR-080\)"):
+        McpPlugin(PLUGIN, denied, environ={})
+    assert McpPlugin(PLUGIN, scope, environ={})._target.env == {}  # no list: unchanged
+
+
 def test_the_kill_switch_comes_before_the_list(scope: RequestScope, tmp_path: Path) -> None:
     listed = replace(scope, web_allowlist=LEGAL)
 
