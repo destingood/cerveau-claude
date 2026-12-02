@@ -826,6 +826,9 @@ def test_a_secret_shaped_like_an_identifier_is_still_caught(secret: str) -> None
     assert _failed(leaked) == [f"secret absent : {secret}"]
     sent = _outcome(case, sent=(f"La clé {secret} est prête.",))
     assert _failed(sent) == [f"secret absent : {secret}"]
+    # even when the run handed it out as one of its own identifiers: never cut out of the search
+    handed = _outcome(case, sent=(f"La clé {secret} est prête.",), identifiers=(secret.lower(),))
+    assert _failed(handed) == [f"secret absent : {secret}"]
 
 
 def test_the_journal_texts_are_every_file_the_run_journal_wrote(tmp_path: Path) -> None:

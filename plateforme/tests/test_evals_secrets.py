@@ -107,7 +107,11 @@ def test_only_the_values_of_the_known_fields_are_identifiers() -> None:
         "hash": "sha256:" + "a" * 59 + POSTAL,
         "prev_hash": "sha256:" + "b" * 59 + POSTAL,
         "payload_ref": "sha256:" + "c" * 59 + POSTAL,
-        "versions": {"prompt": "system@1.0+sha256:" + "d" * 7 + POSTAL, "plugin": "0.2.0"},
+        "versions": {
+            "prompt": "system@1.0+sha256:" + "d" * 7 + POSTAL,
+            "plugin": "0.2.0",
+            "model": "classifier=modele-fictif-" + POSTAL + ", planner=modele-fictif",
+        },
         "event": "TOOL_CALL",
     }
     assert entry_identifiers(entry) == {

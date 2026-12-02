@@ -22,6 +22,7 @@ from core.audit.chain import HASH_RE
 # so that « 999 <id> 99 » never reads « 99999 ».
 CUT = "\x00"
 MIN_CHARS = 12  # never cut a short value: only a drawn or derived identifier is this long
+_HEX_TAIL = re.compile(r"[0-9a-f]{12,64}")  # a version's digest, cut to its first characters
 ENTRY_FIELDS = ("request_id", "hash", "prev_hash", "payload_ref")  # every journal entry
 # an id, at any depth of a payload: the request's, a committee record's, the digest key's (ADR-077)
 PAYLOAD_IDS = frozenset({"request_id", "committee_record_id", "digest_key_id"})
@@ -67,7 +68,14 @@ def entry_identifiers(entry: Mapping[str, Any]) -> set[str]:
     its versions (prompt, configuration)."""
     versions = entry.get("versions")
     shown = versions.values() if isinstance(versions, Mapping) else ()
-    return _found([*(entry.get(name) for name in ENTRY_FIELDS), *shown])
+    tails = {  # only a version's digest: a model or plugin name is configuration, never cut
+        value.rsplit("sha256:", 1)[1]
+        for value in shown
+        if isinstance(value, str)
+        and "sha256:" in value
+        and _HEX_TAIL.fullmatch(value.rsplit("sha256:", 1)[1])
+    }
+    return _found(entry.get(name) for name in ENTRY_FIELDS) | tails
 
 
 def payload_identifiers(payload: Any, event: str | None = None) -> set[str]:
