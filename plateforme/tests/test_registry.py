@@ -389,3 +389,21 @@ def test_an_agent_of_another_domain_is_refused_before_import(agents_root: Path) 
     with pytest.raises(AgentLoadError, match="domaine finance, pas celui du pack « recherche »"):
         load_agent(root, domain="recherche")
     assert "plugins.demo_agent" not in sys.modules
+
+
+def test_the_only_writing_tool_of_the_repository_is_the_emploi_cv() -> None:
+    """ADR-078: ECRITURE_INTERNE is granted to the emploi domain for its cv tool alone; a second
+    writing tool, in any plugin, must come with its own decision and fails this test first."""
+    report = validate_all(Path(plugins.__file__).parent)
+    assert not report.refused, [r.plugin_id for r in report.refused]
+    writers = {
+        (r.manifest.domain, r.plugin_id, tool.name)
+        for r in report.accepted
+        if r.manifest is not None
+        for tool in r.manifest.tools
+        if tool.action_class == "ECRITURE_INTERNE"
+    }
+    assert writers == {("emploi", "emploi", "cv")}
+    actions = {"COMMUNICATION_EXTERNE", "IRREVERSIBLE", "FINANCIERE"}
+    emploi = [r.manifest for r in report.accepted if r.manifest and r.manifest.domain == "emploi"]
+    assert emploi and not {tool.action_class for m in emploi for tool in m.tools} & actions

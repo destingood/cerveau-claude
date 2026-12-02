@@ -852,6 +852,11 @@ def test_writing_outside_emploi_is_refused_once_routed(rig: Rig) -> None:
     )
     assert rig.brain.roles() == ["classifier", "classifier"]  # guard and route, no planner
     assert (rig.world.opened, rig.world.calls) == (0, [])  # no tool opens
+    [entry] = rig.decisions()
+    payload = entry["payload"]
+    assert payload["status"] == "refus"
+    assert (payload["route"]["domain"], payload["route"]["tools"]) == ("generaliste", [])
+    assert entry["versions"]["plugin"] == "aucun"
 
 
 @pytest.mark.parametrize("web", [True, False])

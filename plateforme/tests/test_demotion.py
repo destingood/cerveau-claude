@@ -29,7 +29,7 @@ from tests.test_reports import IN_WEEK, _invoke, _report, _write_json
 
 NOW = datetime(2026, 10, 29, 7, 0).astimezone()
 TRIGGERS = ("nightly_eval_failure", "calibration_drift")
-DOMAINS = ("generaliste", "finance", "code", "juridique_fr")
+DOMAINS = ("generaliste", "finance", "code", "juridique_fr", "emploi")
 
 
 def test_one_step_down_stops_at_n0() -> None:
@@ -159,6 +159,8 @@ def test_a_huge_file_is_not_read(tmp_path: Path) -> None:
             ["taux de réussite : pack_juridique_fr", "taux de réussite : code"],
             {"juridique_fr", "code"},
         ),
+        (["taux de réussite : pack_emploi"], {"emploi"}),  # ADR-078
+        (["taux de réussite : emploi_consignes", "taux de réussite : emploi"], {"emploi"}),
         (["violations R5"], set(DOMAINS)),
         (["taux de réussite : finance", "sourçage"], set(DOMAINS)),
         ([], set()),
