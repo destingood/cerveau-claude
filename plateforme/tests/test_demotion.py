@@ -233,7 +233,12 @@ def test_a_missed_gate_demotes_the_general_domain(cli: Path, config_dir: Path) -
     root = cli.parents[3]
     found = read_demotions(root)
     assert isinstance(found, tuple)
-    assert [(d.domain, d.trigger) for d in found] == [("generaliste", "nightly_eval_failure")]
+    # Every domain above N0 goes down one step: generaliste, and emploi, at N1 since ADR-078.
+    assert "Rétrogradé : emploi N1 → N0 (nightly_eval_failure)" in result.output
+    assert sorted((d.domain, d.trigger) for d in found) == [
+        ("emploi", "nightly_eval_failure"),
+        ("generaliste", "nightly_eval_failure"),
+    ]
     # A second failure finds the domain at N0 already: nothing goes lower.
     assert "Rétrogradé" not in _invoke("weekly", "--config-dir", str(config_dir)).output
 

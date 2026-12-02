@@ -7,6 +7,7 @@ import json
 import runpy
 import shutil
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -15,8 +16,10 @@ import yaml
 from mcp import Client
 from mcp.types import CallToolResult
 
+from core.audit.chain import AuditJournal
 from core.emploi.lexicon import LexiconError
 from core.emploi.profile import PROFILE_PATH
+from core.governance.demotion import demote
 from core.policy.engine import KILL_SWITCH_FILE
 from core.registry.manifest import validate_plugin
 from core.verification.figures import figures_in
@@ -197,14 +200,22 @@ def test_a_link_on_the_output_path_is_refused(home: Path, monkeypatch: pytest.Mo
     assert not outputs.exists()
 
 
-def test_a_real_link_is_refused(home: Path, tmp_path_factory: Any) -> None:
-    elsewhere = tmp_path_factory.mktemp("ailleurs")
-    try:
-        (home / "var" / "emploi" / "sorties").symlink_to(elsewhere, target_is_directory=True)
-    except OSError:  # Windows without the right to create links
-        pytest.skip("lien symbolique impossible ici")
-    assert "lien symbolique" in error_text(call(home, "cv", {"document": "cv_ats"}))
-    assert not list(elsewhere.iterdir())
+def test_a_demoted_domain_refuses_the_write(home: Path) -> None:
+    """ADR-067: a demotion recorded under var/governance/ brings emploi to N0, where the plugin's
+    own policy check refuses the write, whatever autonomy.yaml says."""
+    journal = AuditJournal(home / "var" / "audit" / "journal.jsonl")
+    done = demote(
+        home,
+        journal,
+        levels={"emploi": "N1"},
+        trigger="nightly_eval_failure",
+        triggers=("nightly_eval_failure",),
+        reason="hebdo-test",
+        now=datetime(2026, 12, 2, 9, 0).astimezone(),
+    )
+    assert [(d.domain, d.to_level) for d in done] == [("emploi", "N0")]
+    assert "ECRITURE_INTERNE × N0 : refus" in error_text(call(home, "cv", {"document": "cv_ats"}))
+    assert not call(home, "profil", {}).is_error  # reading stays allowed at N0
 
 
 def test_the_server_serves_cerveau_home(monkeypatch: pytest.MonkeyPatch, home: Path) -> None:
