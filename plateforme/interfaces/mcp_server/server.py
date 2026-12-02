@@ -57,6 +57,7 @@ from core.verification.dates import TIMEZONE
 from core.verification.numbers import unread_figures
 from core.verification.trace import Evidence, ToolOutput, tool_output, trace
 from core.verification.user_said import (
+    AmbiguousHandshake,
     consumed_handshakes,
     find_handshake,
     normalise_answer,
@@ -77,6 +78,11 @@ NO_HANDSHAKE = (
     "vérification refusée : aucune entrée du hook guard_bridge pour ce brouillon dans le journal "
     "(B360, ADR-076). Les hooks de .claude/settings.json doivent tourner ; repasse ta réponse "
     "finale exacte à `verifier`."
+)
+AMBIGUOUS = (
+    "vérification refusée : ce brouillon a une entrée du hook guard_bridge dans deux sessions, et "
+    "le pont ne sait pas encore la sienne (B360, ADR-076). Récris-le autrement, d'un mot, puis "
+    "repasse-le à `verifier`."
 )
 # The request_id of an `appeler` request (ADR-071): the day's calls are the distinct ones in the
 # audit journal. A request refused at the cap gets another prefix, so that it counts no further.
@@ -412,18 +418,19 @@ class Bridge:
         ``guard_bridge`` journalise avant l'appel (ADR-076) : la dernière entrée scellée de ce
         brouillon qu'aucune vérification n'a encore servie, de la session de la première poignée
         de main du pont, à laquelle il se lie. Sans elle, ``ToolError``. La vérification va au
-        journal, scellée, par ses comptes et l'empreinte à clé du brouillon (R6, R11)."""
+        journal, scellée, par ses comptes et l'empreinte à clé du brouillon (R6, R11). Avant de
+        se lier, le pont refuse un brouillon dont deux sessions ont une poignée de main inutilisée
+        (``ToolError``) : il ne peut pas savoir laquelle est la sienne."""
         text = normalise_answer(draft)
         bound = self.session_id
         consumed = consumed_handshakes(self.log, bound)
-        handshake = find_handshake(self.log, self.keyed, text, consumed, session=bound)
+        try:
+            handshake = find_handshake(self.log, self.keyed, text, consumed, session=bound)
+        except AmbiguousHandshake:
+            self._refuse("verification_ambigue")
+            raise ToolError(AMBIGUOUS) from None
         if handshake is None:
-            self.log.append(
-                actor="interface",
-                event="DECISION",
-                request_id=f"{UNPAIRED_PREFIX}{uuid.uuid4().hex[:16]}",
-                payload={"source": NAME, "type": "verification_sans_poignee", "ok": False},
-            )
+            self._refuse("verification_sans_poignee")
             raise ToolError(NO_HANDSHAKE)
         self.session_id = handshake.session_id
         said = session_evidence(self.log, handshake.session_id, self.keyed)
@@ -453,6 +460,15 @@ class Bridge:
             "signe_contraire": [row.text for row in rows if row.contrary],
             "illisibles": unread,
         }
+
+    def _refuse(self, kind: str) -> None:
+        """A `verifier` call the bridge cannot tie to one session's handshake, by its type only."""
+        self.log.append(
+            actor="interface",
+            event="DECISION",
+            request_id=f"{UNPAIRED_PREFIX}{uuid.uuid4().hex[:16]}",
+            payload={"source": NAME, "type": kind, "ok": False},
+        )
 
     def propose(self, domain: str, action_class: ActionClass, summary: str) -> dict[str, Any]:
         """Une action réelle demandée : la décision de la politique, journalisée, jamais exécutée.

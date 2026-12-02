@@ -520,6 +520,10 @@ def session_evidence(journal: AuditJournal, session_id: str, digester: Digester)
     return UserSaid(tuple(numbers), tuple(dates), match)
 
 
+class AmbiguousHandshake(ValueError):
+    """Unused handshakes of one draft in two sessions, for a bridge bound to none yet."""
+
+
 def find_handshake(
     journal: AuditJournal,
     digester: Digester,
@@ -529,9 +533,16 @@ def find_handshake(
     session: str | None = None,
 ) -> Handshake | None:
     """The latest sealed handshake of this draft that no verification has used yet, of
-    ``session`` when given (a bridge bound to its session), or ``None``."""
+    ``session`` when given (a bridge bound to its session), or ``None``.
+
+    Unbound (``session`` ``None``: the bridge's first verification), a handshake is taken only
+    when no other session has an unused one of the same draft; else ``AmbiguousHandshake``
+    (second review, 02/12/2026). The bridge cannot learn its own session otherwise: Claude Code
+    gives an MCP server no session id, and the latest prompt in the journal may be another
+    session's."""
     prefix = REQUEST_PREFIX if session is None else f"{REQUEST_PREFIX}{session_id_of(session)}:"
     found = entries(journal, prefix, actor="interface", event="DECISION")
+    chosen: Handshake | None = None
     for payload in reversed(found):
         if payload.get("type") != "verification_demandee" or not sealed(digester, payload):
             continue
@@ -544,9 +555,15 @@ def find_handshake(
             continue
         if session is not None and handshake.session_id != session:
             continue
-        if draft_matches(digester, draft, handshake.digest):
+        if not draft_matches(digester, draft, handshake.digest):
+            continue
+        if session is not None:
             return handshake
-    return None
+        if chosen is None:
+            chosen = handshake
+        elif handshake.session_id != chosen.session_id:
+            raise AmbiguousHandshake("brouillon demandé par deux sessions")
+    return chosen
 
 
 def consumed_handshakes(journal: AuditJournal, session: str | None = None) -> frozenset[str]:
@@ -588,6 +605,7 @@ __all__ = [
     "SKIPPED_PREFIX",
     "USER_ORIGIN",
     "VERIFIED_PREFIX",
+    "AmbiguousHandshake",
     "Handshake",
     "SaidNumber",
     "UserSaid",

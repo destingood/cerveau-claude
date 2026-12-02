@@ -774,6 +774,20 @@ def test_the_bridge_binds_to_the_session_of_its_first_handshake(tmp_path: Path) 
     assert refused["payload"]["ok"] is False
 
 
+def test_review2_an_unbound_bridge_refuses_a_draft_of_two_sessions(tmp_path: Path) -> None:
+    """Second review, rest of finding 10: the bridge cannot know its own session before its
+    first handshake; it took the latest unused one of any session."""
+    session = bridge(tmp_path)
+    draft = "Aucun chiffre ici."
+    handshake(session, draft)
+    user_said.record_request(session.log, KEYED, "autre-session", "p9", "t9", draft)
+    result = call(session, "verifier", {"brouillon": draft})
+    assert result.is_error and "deux sessions" in str(result.content)
+    assert session.session_id is None  # bound to neither
+    [refused] = [e for e in entries(session.log) if e["request_id"].startswith(UNPAIRED_PREFIX)]
+    assert (refused["payload"]["type"], refused["payload"]["ok"]) == ("verification_ambigue", False)
+
+
 def test_an_unsealed_handshake_is_not_taken(tmp_path: Path) -> None:
     """Review of B360, finding 4: an entry written without the key proves nothing."""
     session = bridge(tmp_path)

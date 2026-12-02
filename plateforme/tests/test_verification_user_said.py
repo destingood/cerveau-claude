@@ -406,6 +406,30 @@ def test_a_bound_bridge_takes_its_session_s_handshakes_only(journal: AuditJourna
     assert found is not None and (found.session_id, found.id) != (ELSEWHERE, "h9")
 
 
+def test_review2_an_unbound_bridge_refuses_a_draft_two_sessions_asked_for(
+    journal: AuditJournal,
+) -> None:
+    """Second review, rest of finding 10: on its first verification, the bridge took the latest
+    unused handshake of any session (the review's probe ``test_f10``)."""
+    draft = "Tes 12 345 € restent."
+    us.record_request(journal, KEY, SESSION, "pA", "tA", draft)
+    us.record_request(journal, KEY, ELSEWHERE, "pB", "tB", draft)
+    with pytest.raises(us.AmbiguousHandshake, match="deux sessions"):
+        us.find_handshake(journal, KEY, draft, us.consumed_handshakes(journal))
+    bound = us.find_handshake(journal, KEY, draft, session=SESSION)
+    assert bound is not None and bound.session_id == SESSION
+
+
+def test_review2_an_unbound_bridge_takes_a_draft_of_one_session(journal: AuditJournal) -> None:
+    draft = "Tes 12 345 € restent."
+    first = us.record_request(journal, KEY, SESSION, "pA", "tA", draft)
+    second = us.record_request(journal, KEY, SESSION, "pA", "tA2", draft)  # the same session
+    other = us.record_request(journal, KEY, ELSEWHERE, "pB", "tB", draft)
+    found = us.find_handshake(journal, KEY, draft, {other})  # the other one already served
+    assert found is not None and (found.id, found.session_id) == (second, SESSION)
+    assert first != second
+
+
 def test_a_malformed_handshake_is_skipped(journal: AuditJournal) -> None:
     draft = "Tes 25 000 €."
     digest = us.draft_digest(KEY, draft)
