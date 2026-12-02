@@ -16,7 +16,9 @@ from core.emploi.applications import (
     Step,
     application_id,
     check_after_sending,
+    check_after_status,
     check_change,
+    check_sending_day,
     expired,
     months_before,
     next_step,
@@ -71,6 +73,30 @@ def test_nothing_happens_before_the_sending_day() -> None:
     check_after_sending(date(2026, 11, 20), None)
     with pytest.raises(ApplicationError, match="date antérieure à l'envoi"):
         check_after_sending(date(2026, 11, 19), date(2026, 11, 20))
+
+
+def test_a_status_never_comes_before_the_current_one() -> None:
+    """Review of PR3: « relance_2 » before « relance_1 », « refus » before « entretien »."""
+    check_after_status(date(2026, 11, 27), "relance_1", date(2026, 11, 27))  # the same day
+    check_after_status(date(2026, 11, 20), "brouillon", None)
+    for status in ("relance_1", "entretien"):
+        with pytest.raises(
+            ApplicationError, match=rf"^date antérieure au statut actuel \({status}\) : refusée$"
+        ):
+            check_after_status(date(2026, 11, 26), status, date(2026, 11, 27))  # type: ignore[arg-type]
+
+
+def test_a_sending_day_is_never_older_than_the_retention() -> None:
+    """Review of PR3: the day twelve months back is the oldest sending day; before it, the
+    application would already be deleted (a mistyped year)."""
+    check_sending_day(date(2025, 12, 2), TODAY, 12)
+    with pytest.raises(
+        ApplicationError, match=r"^date d'envoi antérieure à la durée de conservation \(12 mois\)"
+    ):
+        check_sending_day(date(2025, 12, 1), TODAY, 12)
+    check_sending_day(date(2026, 6, 2), TODAY, 6)
+    with pytest.raises(ApplicationError, match=r"\(6 mois\)"):
+        check_sending_day(date(2026, 6, 1), TODAY, 6)
 
 
 def test_reminders_come_at_j7_then_j14_then_sans_reponse() -> None:

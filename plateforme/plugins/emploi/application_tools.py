@@ -38,11 +38,13 @@ from core.emploi.applications import (
     Status,
     Step,
     check_after_sending,
+    check_after_status,
     check_change,
+    check_sending_day,
     next_step,
     user_date,
 )
-from core.emploi.eml import Attachment, Draft, EmlError, build_eml, subject
+from core.emploi.eml import Attachment, Draft, EmlError, address, build_eml, subject
 from core.emploi.lexicon import Lexicon
 from core.emploi.offer import mask_email, parse_offer
 from core.emploi.profile import Profil
@@ -55,7 +57,7 @@ from plugins.emploi.applications import (
     ApplicationStore,
     StoredApplication,
 )
-from plugins.emploi.documents import Written, write_document
+from plugins.emploi.documents import Written, prepare_document, store_document
 from plugins.emploi.offer_tools import known_offer
 from plugins.emploi.offers import OfferStore
 from plugins.emploi.storage import StorageError, keyed, local_key, private_folder, write_private
@@ -294,6 +296,10 @@ def _run(context: Context, mode: Mode, request: Request) -> ApplicationsResult:
         check_change(found.statut, wanted)
         sent_on = None if found.envoyee_le is None else date.fromisoformat(found.envoyee_le)
         check_after_sending(day, sent_on)
+        status_on = None if found.statut_le is None else date.fromisoformat(found.statut_le)
+        check_after_status(day, found.statut, status_on)
+        if mode == "envoyee":
+            check_sending_day(day, context.today, context.config.emploi.conservation.mois)
         changed = context.applications.change(
             found.id, wanted, day.isoformat(), today, sent=mode == "envoyee"
         )
@@ -323,15 +329,29 @@ def _signed(profil: Profil, body: str) -> str:
     return fill(f"{body.rstrip()}\n\n{signature}\n", profil.identite)
 
 
+def _recipient(email: str | None) -> str | None:
+    """The offer's application address, or none when the ``.eml`` cannot carry it (a local part
+    over 64 characters, say): ``To`` is then left empty, as for an offer without an address."""
+    if email is None:
+        return None
+    try:
+        return address("To", email)
+    except EmlError:
+        return None
+
+
 def _application_email(
     context: Context, found: StoredApplication, request: Request
 ) -> EmailWritten:
+    """The e-mail is built, every header checked, before any file is written: a refusal leaves
+    neither a PDF nor an ``.eml`` behind (review of PR3)."""
     if found.statut in CLOSED:
         raise ToolError(f"candidature close ({found.statut}) : aucun courriel")
     offer = parse_offer(known_offer(context.offers, found.offre_id).texte)
     profil, words = context.profile(), context.lexicon()
     sender = _sender(profil)
     body, report = check_email_body(profil, request.corps or "", words, offer.entreprise)
+    title = subject(offer.titre or "")
     documents = [  # the server's signature already bounds what these models check
         CvRequest(
             document="cv_ats",
@@ -341,17 +361,23 @@ def _application_email(
         ),
         CvRequest(document="lettre", lettre_texte=request.lettre_texte, offre_id=found.offre_id),
     ]
-    attached: list[Written] = []
-    files: list[Attachment] = []
-    for document in documents:
-        result, data = write_document(context.home, profil, document, words, offer.entreprise)
-        attached += result.fichiers
-        files.append(Attachment(ATTACHMENTS[document.document], data))
-    title = subject(offer.titre or "")
+    prepared = [
+        prepare_document(profil, document, words, offer.entreprise) for document in documents
+    ]
+    files = tuple(Attachment(ATTACHMENTS[p.request.document], p.data) for p in prepared)
     mail = Draft(
-        sender[0], sender[1], offer.email, title, _signed(profil, body), tuple(files), context.now
+        sender[0],
+        sender[1],
+        _recipient(offer.email),
+        title,
+        _signed(profil, body),
+        files,
+        context.now,
     )
-    return _write_email(context, found, "candidature.eml", mail, attached, report)
+    key = local_key(context.home)
+    data = build_eml(mail, key)
+    attached = [w for p in prepared for w in store_document(context.home, p).fichiers]
+    return _write_email(context, found, "candidature.eml", mail, (key, data), attached, report)
 
 
 def _reminder_email(context: Context, found: StoredApplication, request: Request) -> EmailWritten:
@@ -364,8 +390,10 @@ def _reminder_email(context: Context, found: StoredApplication, request: Request
     body, report = check_email_body(profil, request.corps or "", words, offer.entreprise)
     name = f"relance-{step.action.removeprefix('relance_')}.eml"
     title = subject(offer.titre or "", reminder=True)
-    mail = Draft(sender[0], sender[1], offer.email, title, _signed(profil, body), (), context.now)
-    return _write_email(context, found, name, mail, [], report)
+    to = _recipient(offer.email)
+    mail = Draft(sender[0], sender[1], to, title, _signed(profil, body), (), context.now)
+    key = local_key(context.home)
+    return _write_email(context, found, name, mail, (key, build_eml(mail, key)), [], report)
 
 
 def _write_email(
@@ -373,12 +401,13 @@ def _write_email(
     found: StoredApplication,
     name: str,
     mail: Draft,
+    built: tuple[bytes, bytes],
     attached: list[Written],
     report: CheckReport,
 ) -> EmailWritten:
-    """The ``.eml`` under the application's folder (0600, no link followed)."""
-    key = local_key(context.home)
-    data = build_eml(mail, key)
+    """The ``.eml`` already built (``built``: the local key and its bytes) under the
+    application's folder (0600, no link followed)."""
+    key, data = built
     folder = private_folder(context.home, context.home / APPLICATIONS_DIR / found.id)
     target = folder / name
     write_private(context.home, target, data)

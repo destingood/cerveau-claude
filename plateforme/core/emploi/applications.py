@@ -4,6 +4,11 @@ allow, the reminder due and how long it is kept.
 - An application answers one offer kept by ``offres``; it starts as ``brouillon``. The user
   records that it was sent (``envoyee``) and on which day: no date is ever invented (R1, R12),
   and a day after today, in Europe/Paris, is refused.
+- Days follow each other: a status never comes before the sending day nor before the current
+  status's day (« relance_2 » before « relance_1 », « refus » before « entretien »), and a
+  sending day older than the retention period is refused (a mistyped year: such an application
+  would already be deleted). The bound is the retention, not the day the offer was read: the
+  user may record an application sent before he gave CERVEAU its offer (review of PR3).
 - Reminders are proposals, never sent: the first ``premiere_jours`` days after the sending day,
   the second ``seconde_jours`` days after it (``config/emploi.yaml``, « J+7 puis J+14 »). Once
   the second is recorded, the application is to be filed « sans réponse ». A status changes only
@@ -102,6 +107,20 @@ def check_after_sending(day: date, sent_on: date | None) -> None:
         raise ApplicationError("date antérieure à l'envoi : refusée")
 
 
+def check_after_status(day: date, status: Status, status_on: date | None) -> None:
+    """A new status cannot come before the current one's day."""
+    if status_on is not None and day < status_on:
+        raise ApplicationError(f"date antérieure au statut actuel ({status}) : refusée")
+
+
+def check_sending_day(day: date, today: date, months: int) -> None:
+    """A sending day before the retention's cutoff is refused: the application would be gone."""
+    if expired(day, today, months):
+        raise ApplicationError(
+            f"date d'envoi antérieure à la durée de conservation ({months} mois) : refusée"
+        )
+
+
 def next_step(status: Status, sent_on: date | None, first: int, second: int) -> Step | None:
     """The next proposal of a sent application: the first reminder ``first`` days after the
     sending day, the second ``second`` days after it, then « sans réponse »; ``None`` for any
@@ -142,7 +161,9 @@ __all__ = [
     "Step",
     "application_id",
     "check_after_sending",
+    "check_after_status",
     "check_change",
+    "check_sending_day",
     "expired",
     "months_before",
     "next_step",

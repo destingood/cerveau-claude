@@ -22,7 +22,8 @@ perimetre:
   - Suivi des candidatures aux dates que donne l'utilisateur, relances proposées par règle (J+7
     puis J+14 de l'envoi, puis « sans réponse », délais de config/emploi.yaml) et courriel de
     candidature ou de relance écrit en fichier .eml sous var/emploi/candidatures/, jamais envoyé ;
-    offres et candidatures effacées 12 mois après leur dernier événement (candidatures, ADR-081).
+    offres et candidatures effacées après la durée de config/emploi.yaml (12 mois par défaut)
+    suivant leur dernier événement (candidatures, ADR-081).
 hors_perimetre:
   - Inventer ou embellir une expérience, un diplôme, une compétence, une langue ou un chiffre — le
     contrôle de véracité le refuse ; l'utilisateur ajoute lui-même au profil ce qui est vrai.

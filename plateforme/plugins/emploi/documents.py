@@ -7,6 +7,7 @@ for that offer, under the same truthfulness check.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
@@ -59,37 +60,64 @@ def output_id(key: bytes, request: CvRequest, profil: Profil) -> str:
 def write(
     home: Path, profil: Profil, request: CvRequest, lexicon: Lexicon, company: str | None = None
 ) -> CvResult:
-    return write_document(home, profil, request, lexicon, company)[0]
+    return store_document(home, prepare_document(profil, request, lexicon, company))
 
 
-def write_document(
-    home: Path, profil: Profil, request: CvRequest, lexicon: Lexicon, company: str | None = None
-) -> tuple[CvResult, bytes]:
-    """The checked document, written under ``var/emploi/sorties/``, and its bytes."""
+@dataclass(frozen=True)
+class Prepared:
+    """A document checked and rendered in memory, not yet written."""
+
+    request: CvRequest
+    profil: Profil
+    data: bytes
+    pages: int
+    report: CheckReport
+
+
+def prepare_document(
+    profil: Profil, request: CvRequest, lexicon: Lexicon, company: str | None = None
+) -> Prepared:
+    """The checked document, rendered in memory: nothing is written yet (an e-mail is built
+    from it first, and refused before any file when it cannot be, review of PR3)."""
     if request.document == "lettre":
         letter, report = check_letter(profil, request, lexicon, company)
         rendered = render_letter(letter, profil.identite, profil.titre)
     else:
         content, report = check_cv(profil, request, lexicon)
         rendered = render_cv(content, profil.identite, STYLES[request.document])
+    return Prepared(request, profil, rendered.data, rendered.pages, report)
+
+
+def store_document(home: Path, prepared: Prepared) -> CvResult:
+    """``prepared`` written under ``var/emploi/sorties/``."""
+    request = prepared.request
     key = local_key(home)
-    folder = private_folder(home, home / OUTPUT_DIR / output_id(key, request, profil))
+    folder = private_folder(home, home / OUTPUT_DIR / output_id(key, request, prepared.profil))
     target = folder / f"{request.document}.pdf"
-    write_private(home, target, rendered.data)
+    write_private(home, target, prepared.data)
     written = Written(
         chemin=target.relative_to(home).as_posix(),
-        empreinte=keyed(key, rendered.data),
-        pages=count(f"{request.document}.pages", rendered.pages, "pages"),
+        empreinte=keyed(key, prepared.data),
+        pages=count(f"{request.document}.pages", prepared.pages, "pages"),
     )
-    result = CvResult(
+    return CvResult(
         document=request.document,
         dossier=folder.relative_to(home).as_posix(),
         fichiers=[written],
-        controle=report,
+        controle=prepared.report,
         offre_id=request.offre_id,
         rappel=NOTHING_SENT,
     )
-    return result, rendered.data
 
 
-__all__ = ["NOTHING_SENT", "STYLES", "CvResult", "Written", "output_id", "write", "write_document"]
+__all__ = [
+    "NOTHING_SENT",
+    "STYLES",
+    "CvResult",
+    "Prepared",
+    "Written",
+    "output_id",
+    "prepare_document",
+    "store_document",
+    "write",
+]
