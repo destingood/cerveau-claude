@@ -60,6 +60,12 @@ LINK_REFUSAL = (
     "le pont ne saurait pas que l'utilisateur a donné cette adresse, appel refusé (ADR-080) ; "
     "coller le texte de l'offre à la place"
 )
+NOT_NORMAL_REFUSAL = (
+    "adresse d'offre absente, ou hors de sa forme normale exacte, appel refusé (ADR-080) : "
+    "schéma http ou https et hôte en minuscules, hôte ASCII, sans port par défaut (:80, :443), "
+    "sans identifiants, sans espace ni ponctuation de fin de phrase ; chemin et requête tels que "
+    "l'utilisateur les a écrits. Repasse l'adresse ainsi, ou coller le texte de l'offre"
+)
 SELF_START_REFUSAL = (
     "dossier d'usage du pont : un outil qui fait démarrer un tour par Claude Code lui-même (tâche "
     "planifiée, réveil, agent, surveillance, commande en arrière-plan, message à une autre "
@@ -89,7 +95,7 @@ def self_starting(tool_name: str, tool_input: object) -> bool:
 def _link_call(hook_input: dict[str, Any], tool_name: str) -> None:
     """An ``appeler`` of ``offres`` in ``lien`` mode: its handshake, or a refusal (ADR-080)."""
     b.use_core()
-    from core.verification.links import link_call
+    from core.verification.links import exact_link, link_call
 
     tool_input = hook_input.get("tool_input")
     if not isinstance(tool_input, dict):
@@ -97,6 +103,8 @@ def _link_call(hook_input: dict[str, Any], tool_name: str) -> None:
     url = link_call(tool_input.get("outil"), tool_input.get("arguments"))
     if url is None:
         return
+    if exact_link(url) is None:  # the rule, never the address: a refusal is journaled
+        c.deny(hook_input, tool_name, NOT_NORMAL_REFUSAL)
     from core.verification import user_said as us
     from core.verification.user_links import record_link_request
 

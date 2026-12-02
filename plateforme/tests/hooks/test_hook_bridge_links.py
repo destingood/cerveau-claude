@@ -93,6 +93,32 @@ def test_a_link_call_without_an_address_to_read_is_refused(
     assert ul.REQUESTED not in kinds(keyed_journal)
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "HTTPS://Site.Fictive.example:443/Offre/1",  # the user's writing, not the normal form
+        "https://site.fictive.example:443/Offre/1",  # the default port
+        "https://site.fictive.example/Offre/1 ",
+        "https://straße.fictive.example/Offre/1",  # a non-ASCII host
+    ],
+)
+def test_an_address_out_of_its_normal_form_is_refused_with_the_rule(
+    keyed_journal: AuditJournal,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: Any,
+    url: str,
+) -> None:
+    """Re-check of the second review of PR2: the model is told the rule, so it can pass the
+    normal form; neither the address nor its normal form is shown or journaled (R6)."""
+    code, output, err = invoke(hook_main(guard_bridge), link_call(url), monkeypatch, capsys)
+    assert code == 2 and "forme normale exacte" in err and "minuscules" in err
+    assert "journal d'audit impossible" not in err
+    assert ul.REQUESTED not in kinds(keyed_journal) and "POLICY" in kinds(keyed_journal)
+    shown = f"{output}\n{err}\n{written(keyed_journal)}".casefold()
+    for clear in ("site.fictive", "fictive.example", "offre/1", "straße", "xn--"):
+        assert clear not in shown
+
+
 def test_a_link_call_without_the_key_is_refused(
     journal: AuditJournal,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,

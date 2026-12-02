@@ -114,8 +114,10 @@ DESCRIPTIONS = {
     "offres": (
         "Garde et montre les offres d'emploi que l'utilisateur donne. coller : texte de l'offre "
         "(30 000 caractères au plus) ; lien : adresse d'une offre que l'utilisateur a écrite "
-        "lui-même dans son message, telle quelle, lue une fois (anti-SSRF, ports 80 et 443, "
-        "robots.txt) ; une autre adresse est refusée avant toute requête ; voir : une offre par "
+        "lui-même dans son message, passée dans sa forme normale (schéma et hôte en minuscules, "
+        "hôte ASCII, sans port par défaut, sans espace ni ponctuation de fin de phrase ; chemin "
+        "et requête tels qu'écrits), lue une fois (anti-SSRF, ports 80 et 443, robots.txt) ; une "
+        "autre adresse est refusée avant toute requête ; voir : une offre par "
         "son identifiant ; lister : les dernières. LinkedIn et Indeed sont toujours refusés, "
         "comme les sites dont les conditions interdisent la lecture automatisée (liste de "
         "config/data_sources.yaml), avant toute requête et à chaque redirection : coller alors "
