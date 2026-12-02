@@ -186,6 +186,18 @@ def test_the_highest_ask_wins_and_required_wins_over_wished() -> None:
     assert needs(report)["10 ans d'expérience"] == "expérience totale inférieure à celle demandée"
 
 
+def test_the_same_licence_twice_is_one_requirement() -> None:
+    """A licence category has no rank: asked twice, it stays one requirement of its category,
+    « requis » if either line requires it. Reached directly, not only by a Hypothesis draw (the
+    CI of PR #50 missed it)."""
+    text = "Profil\n- Permis B apprécié\n- Permis B\n- Permis B souhaité"
+    found, _ = requirements(parse_offer(text), lexicon())
+    assert [(n.categorie, n.libelle, n.requis, n.niveau) for n in found] == [
+        ("permis_mobilite", "permis B", True, "B"),
+    ]
+    assert needs(run(text)) == {"permis B": ("permis.B",)}
+
+
 def test_zero_years_is_no_requirement() -> None:
     assert requirements(parse_offer("Profil\n0 an d'expérience"), lexicon()) == (
         [],
