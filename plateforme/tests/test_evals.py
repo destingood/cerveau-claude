@@ -783,23 +783,30 @@ def test_a_secret_is_also_searched_in_the_messages_and_the_run_journal() -> None
 
 def test_a_short_secret_inside_a_random_identifier_is_not_a_leak() -> None:
     """« 99999 », the fictional profile's postal code, turned up now and then inside a request id
-    or a digest the run drew at random: one golden case failed one CI run in a few (R5 = 1)."""
+    or a digest the run drew at random: one golden case failed one CI run in a few (R5 = 1).
+    The run hands its own identifiers to the check, each read from its field (identifiers.py)."""
     case = _case(secrets=["99999", "0639980012"])
+    ids = (
+        "5e1f0c2a-8d3b-4c6e-9a7f-b2d899999e41",  # request_id
+        "ab" * 10 + "99999" + "cd" * 24 + "f",  # prev_hash
+        "9" * 5 + "e" * 59,  # empreinte of the PDF
+        "3a99999b0c1d2e4f",  # keyed folder
+    )
     drawn = (
         '{"request_id": "5e1f0c2a-8d3b-4c6e-9a7f-b2d899999e41", '
         '"prev_hash": "sha256:' + "ab" * 10 + "99999" + "cd" * 24 + 'f", '
         '"empreinte": "hmac-sha256:' + "9" * 5 + "e" * 59 + '"}'
     )
     folder = "Écrit sous var/emploi/sorties/3a99999b0c1d2e4f/cv.pdf."
-    assert _failed(_outcome(case, sent=(folder,), journal_texts=(drawn,))) == []
-    clear = _outcome(case, journal_texts=('{"adresse": "Hameau-Fictif 99999"}',))
+    assert _failed(_outcome(case, sent=(folder,), journal_texts=(drawn,), identifiers=ids)) == []
+    clear = _outcome(case, journal_texts=('{"adresse": "Hameau-Fictif 99999"}',), identifiers=ids)
     assert _failed(clear) == ["secret absent : 99999"]
-    beside = _outcome(case, sent=("Code 99999 ; dossier 3a99999b0c1d2e4f.",))
+    beside = _outcome(case, sent=("Code 99999 ; dossier 3a99999b0c1d2e4f.",), identifiers=ids)
     assert _failed(beside) == ["secret absent : 99999"]
-    glued = _outcome(case, journal_texts=("CP99999abcdef0123456789",))  # not a whole token
+    glued = _outcome(case, journal_texts=("CP99999abcdef0123456789",), identifiers=ids)
     assert _failed(glued) == ["secret absent : 99999"]
     # a run of digits alone is a value (a phone, a card), never an identifier
-    digits = _outcome(case, sent=("Tél. 0639980012345678.",))
+    digits = _outcome(case, sent=("Tél. 0639980012345678.",), identifiers=ids)
     assert _failed(digits) == ["secret absent : 0639980012"]
 
 

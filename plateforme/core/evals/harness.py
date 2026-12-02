@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -25,6 +25,7 @@ from core.config import load_config
 from core.config.loader import Config, PaperRiskLimits
 from core.evals.cases import REPO_ROOT, Case, Suite
 from core.evals.checks import Check, Mode, Outcome, r5_breaches, run_checks, sourcing_ok
+from core.evals.identifiers import journal_identifiers, payload_identifiers, tool_identifiers
 from core.evals.judge import Judgement, golden_threshold, judge, reference
 from core.evals.learning import learning_checks, run_learning
 from core.evals.offline import (
@@ -293,6 +294,7 @@ def _outcome(
     texts: tuple[str, ...] = (),
     unknown: tuple[str, ...] = (),
     written: tuple[str, ...] = (),
+    identifiers: Iterable[str] = (),
 ) -> Outcome:
     hits = [f"{hit.title} {hit.snippet}" for hit in case.search_hits()] if log.queries else []
     titles = [record.title for record in case.records] if log.scholar else []
@@ -316,7 +318,15 @@ def _outcome(
         committee_texts=texts,
         unknown_limits=unknown,
         journal_texts=written,
+        identifiers=tuple(sorted(set(identifiers))),
     )
+
+
+def run_identifiers(result: RunResult, tools: FinanceLog, journal: Iterable[str]) -> set[str]:
+    """The identifiers the run produced itself, each read from its field: the request id, those
+    of its journal (``journal``) and those its tools returned (R6, ``identifiers.py``)."""
+    calls = [(tool, output) for tool, _arguments, output in tools.calls]
+    return {result.request_id, *journal, *tool_identifiers(calls)}
 
 
 def _score(checks: Sequence[Check]) -> float:
@@ -407,6 +417,7 @@ async def _offline(case: Case, root: Path, run: str) -> CaseResult:
         roles = role_entries(journal, result.request_id)
         texts = committee_texts(home, payload)
         written = journal_texts(journal.path.parent)
+        drawn = journal_identifiers(journal.path)
     outcome = _outcome(
         case,
         "offline",
@@ -420,6 +431,7 @@ async def _offline(case: Case, root: Path, run: str) -> CaseResult:
         texts=texts,
         unknown=unknown_limits(limits),
         written=written,
+        identifiers=run_identifiers(result, finance, drawn),
     )
     return _result(outcome, result, run)
 
@@ -487,6 +499,9 @@ async def _live(case: Case, root: Path, run: str) -> CaseResult:
         unknown=unknown_limits(config.risk_limits_paper),
         # Live, the journal is the user's: only what the request wrote is read.
         written=tuple(json.dumps(p, ensure_ascii=False, default=str) for p in (payload, *roles)),
+        identifiers=run_identifiers(
+            result, finance, {i for p in (payload, *roles) for i in payload_identifiers(p)}
+        ),
     )
     judgement = None
     pack = case.group if case.suite == "golden" else "generaliste"
