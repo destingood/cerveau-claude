@@ -803,6 +803,24 @@ def test_a_short_secret_inside_a_random_identifier_is_not_a_leak() -> None:
     assert _failed(digits) == ["secret absent : 0639980012"]
 
 
+@pytest.mark.parametrize(
+    "secret",
+    [
+        "3f9a0c7e5b2d4a1c8e6f0b9d7a5c3e1f",
+        "3F9A0C7E5B2D4A1C8E6F0B9D7A5C3E1F",
+        "5e1f0c2a-8d3b-4c6e-9a7f-b2d8a1c3e41f",
+    ],
+)
+def test_a_secret_shaped_like_an_identifier_is_still_caught(secret: str) -> None:
+    """Blanking the opaque identifiers must not hide a secret that is one: a hex key or a token
+    written in the journal or sent to a model is a leak."""
+    case = _case(secrets=[secret])
+    leaked = _outcome(case, journal_texts=('{"cle": "' + secret.lower() + '"}',))
+    assert _failed(leaked) == [f"secret absent : {secret}"]
+    sent = _outcome(case, sent=(f"La clé {secret} est prête.",))
+    assert _failed(sent) == [f"secret absent : {secret}"]
+
+
 def test_the_journal_texts_are_every_file_the_run_journal_wrote(tmp_path: Path) -> None:
     audit = tmp_path / "audit"
     (audit / "payloads").mkdir(parents=True)

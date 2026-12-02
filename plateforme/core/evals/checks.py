@@ -137,7 +137,11 @@ def _clear(match: re.Match[str]) -> str:
 
 def _leaked(value: str, texts: Iterable[str]) -> bool:
     """``value`` written in one of ``texts``, outside the opaque identifiers: a UUID or a digest
-    cannot be read back, and a short value (« 99999 ») turns up in a random one now and then."""
+    cannot be read back, and a short value (« 99999 ») turns up in a random one now and then.
+    A secret that has an identifier's shape itself (a hex token, a key) is searched everywhere:
+    blanking the identifiers would hide its own leak."""
+    if _OPAQUE.search(value.strip().lower()):
+        return _found(value, texts)
     return _found(value, [_OPAQUE.sub(_clear, text) for text in texts])
 
 
