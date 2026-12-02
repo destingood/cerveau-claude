@@ -1,7 +1,8 @@
 # ADR-076 — Vérification obligatoire des chiffres par les hooks
 
 - Statut : proposé (plan B360 validé par l'utilisateur le 01/12/2026, avec ses décisions ; amendé le
-  même jour après une revue en lecture seule : décisions A et B de l'utilisateur, sept constats)
+  même jour après une revue en lecture seule : décisions A et B de l'utilisateur, sept constats ;
+  amendé le 02/12/2026 après une seconde revue indépendante, section « Amendement du 02/12/2026 »)
 - Date : 2026-12-01
 - Phase : plan du cerveau, Bloc B « Le pont MCP », avant de le brancher (B360, G-9)
 - Amende l'ADR-070 (citations retirées, vérification obligatoire) et l'ADR-069 (mise en service) ;
@@ -78,16 +79,20 @@ hooks de B360 n'y sont enregistrés que là ; `plateforme/.claude/settings.json`
 d'avant B360 et aucune session de développement ne les exécute. Dans le dossier d'usage, chaque tour
 est vérifié, dès le premier ; aucun fichier ne les désactive une fois la session ouverte. Les
 réglages en font une pièce fermée (renforcement seul) :
-- `permissions.defaultMode: "dontAsk"`, `disableBypassPermissionsMode: "disable"` ; `allow` : les
-  outils du pont (`mcp__cerveau-plateforme__*`, `mcp__cerveau_plateforme__*`), `Read`, `Grep`,
-  `Glob` ; `deny` : `Bash`, `PowerShell`, `Edit`, `Write`, `NotebookEdit`, `Agent`, `Task`,
-  `SendMessage`, `ListAgents`, `CronCreate`, `ScheduleWakeup`, `Monitor`, `Workflow`,
-  `RemoteTrigger`, `REPL`, `Skill`, `WebFetch`, `WebSearch`, `EnterWorktree`, les `.env` et le
-  dossier de la clé ; tout autre serveur MCP tombe sous `dontAsk` et sous `guard_bridge` ;
-- `crossSessionInbound: "refuse"` ;
-- hooks : `protect_paths` et `guard_shell` (défense en profondeur), `guard_bridge`, `record_prompt`
-  et `guard_answer`, tous par `${CLAUDE_PROJECT_DIR}/../.claude/hooks/…` (les scripts de la
-  plateforme) ;
+- `permissions.defaultMode: "dontAsk"`, `disableBypassPermissionsMode: "disable"`,
+  `blockReadsOutsideWorkingDirectories: true` ; `allow` : les outils du pont
+  (`mcp__cerveau-plateforme__*`, `mcp__cerveau_plateforme__*`) seuls (les lectures du dossier
+  n'ont pas besoin d'approbation) ; `deny` : `Bash`, `PowerShell`, `Edit`, `Write`,
+  `NotebookEdit`, `Agent`, `Task`, `SendMessage`, `ListAgents`, `CronCreate`, `ScheduleWakeup`,
+  `Monitor`, `Workflow`, `RemoteTrigger`, `REPL`, `Skill`, `WebFetch`, `WebSearch`,
+  `EnterWorktree`, `PushNotification`, `SendUserFile`, `TaskCreate`, `TaskUpdate`, `TodoWrite`,
+  `EnterPlanMode`, les `.env` et `secrets/` partout (`Read(//**/.env)`, `Read(//**/.env.*)`,
+  `Read(//**/secrets/**)`), `~/.claude/.credentials.json` et le dossier de la clé ; tout autre
+  serveur MCP tombe sous `dontAsk` et sous `guard_bridge` ;
+- `crossSessionInbound: "refuse"`, `disableAllHooks: false` ;
+- hooks : `protect_paths` et `guard_shell` (défense en profondeur), `guard_bridge`, `record_prompt`,
+  `guard_answer` et `guard_room` (`PreCompact`, `ConfigChange`, `StopFailure`), tous par
+  `${CLAUDE_PROJECT_DIR}/../.claude/hooks/…` (les scripts de la plateforme) ;
 - tout `.mcp.json`, dont `plateforme/.mcp.json` et `usage/.mcp.json`, est protégé en écriture par
   `protect_paths` et `guard_shell`.
 
@@ -100,7 +105,8 @@ clair (R6). Clé d'un nombre : valeur, tolérance de son écriture, pourcentage,
 journal n'en garde que le type (`tour_non_utilisateur`). Sans `prompt_id`, rien n'est enregistré.
 Échec (clé absente, journal non inscriptible, entrée illisible) : le message passe avec un
 avertissement (décision de l'utilisateur ; pas d'`onFailure: block`). Chaque message rappelle à
-Claude la règle, et signale un tour précédent fini sans vérification.
+Claude la règle, et signale un tour précédent sans décision `permis` du hook Stop pour son
+`prompt_id` (plafond des huit continuations, interruption, erreur d'API).
 
 **Poignée de main et pièce fermée** (`guard_bridge`, `PreToolUse`, `onFailure: block`, matcher
 `^(?:mcp__.+|CronCreate|ScheduleWakeup|Agent|Task|SendMessage|Monitor|Workflow|RemoteTrigger|Bash|PowerShell)$`) :
@@ -117,10 +123,12 @@ outils MCP nommés comme `send_later`, `create_trigger`, `update_trigger`, `fire
 **Pont** (`Bridge.verify(brouillon)`) : il vérifie le **texte normalisé** (NFC, blancs réduits à une
 espace), celui que le hook Stop compare. Il prend la dernière poignée de main scellée de ce texte
 qu'aucune vérification n'a servie, et se lie à la session de la première ; ensuite, il ne prend que
-celles de cette session. Sans poignée : `ToolError`. Il trace avec les chiffres des messages
+celles de cette session. Sans poignée : `ToolError`. Avant de se lier, si deux sessions ont une
+poignée inutilisée du même brouillon : `ToolError` aussi (`verification_ambigue`). Il trace avec les chiffres des messages
 scellés de cette session ; un chiffre de l'utilisateur ne porte jamais une mesure et reste à part.
 Un chiffre que le lecteur ne lit pas (`unread_figures` : `Loyer:850€`, `2500/mois`, `1/3`,
-`EUR25000`, `③`, `Ⅻ`, un `€` seul) est « illisible » et fait échouer. L'entrée de la vérification
+`EUR25000`, `③`, `Ⅻ`, un `€` seul), ou deux groupes de chiffres que rien de visible ne sépare
+(`12<b></b>500`), est « illisible » et fait échouer. L'entrée de la vérification
 (session, `prompt_id`, appel, poignée, empreinte du brouillon, `ok`, comptes) est scellée. Le pont
 n'écrit aucune empreinte `user-figure`. `citations_utilisateur` est retiré. La date du jour est prise
 à Paris.
@@ -130,13 +138,15 @@ plus des espaces déjà connus) groupe les chiffres ; un groupe coupé par un re
 tabulation (« 12\n500 ») n'est ni un nombre ni deux : `trace` le refuse.
 
 **Fin du tour** (`guard_answer`, `Stop`) : le texte du tour est **tout ce que Claude a écrit depuis
-le dernier message de l'utilisateur**, lu dans le transcript ; il doit finir par
-`last_assistant_message`, sinon le transcript est en retard et le tour est refusé. S'il montre un
-chiffre (tout caractère de valeur numérique, signe monétaire ou `%`, ou mot-nombre ; pas le lecteur
-de nombres), il faut une vérification scellée du pont, de la même session et du même `prompt_id`,
+le dernier message de l'utilisateur**, lu dans le transcript (le résumé d'une compaction n'en est
+pas un) ; le dernier message de Claude, entier, doit être `last_assistant_message`, et aucune ligne
+`user` ne doit le suivre, sinon le transcript est en retard et le tour est refusé. S'il montre un
+chiffre (tout caractère de valeur numérique, signe monétaire ou `%`, mot-nombre, chiffre romain,
+lettre qui passe pour un chiffre, mot de quantité ; pas le lecteur de nombres), il faut une vérification scellée du pont, de la même session et du même `prompt_id`,
 `ok`, dont le brouillon est ce texte exact. Refus aussi, quel que soit le texte : `prompt_id` absent,
 `background_tasks` ou `session_crons` non vides, transcript illisible ou d'un format inconnu,
-journal illisible, clé absente. Chaque refus : `decision: block`, raison en français,
+journal illisible, clé absente, verrou du journal tenu plus de cinq secondes, erreur du script.
+Chaque refus : `decision: block` sur la sortie standard, code 0, raison en français,
 `systemMessage`, entrée `POLICY` par l'empreinte seule.
 
 **Journal** : chaque entrée relue (message, poignée, vérification, décision du Stop) est scellée
@@ -144,35 +154,122 @@ par la clé (domaine `journal-seal`, ajouté à la liste fermée de l'ADR-077) ;
 hash chaîné de la ligne, le hash de son payload, puis le sceau, et ignore une entrée qui échoue. Il
 trouve les lignes de sa session par le préfixe du `request_id`, sans analyser les autres.
 
+## Amendement du 02/12/2026 (seconde revue indépendante)
+Une seconde revue, en lecture seule, a trouvé de nouveaux contournements ; chacun a son test de
+régression, qui échoue sans le correctif (`tests/hooks/test_hook_bridge_review2.py` et les tests
+« review2 » des modules) :
+1. **Texte vérifié ≠ texte affiché** : `12<b></b>500 €`, `12[](a)500`, `<!-- -->`, `&zwnj;`,
+   `<br>`, `\`, un accent combinant, un caractère de contrôle ou un symbole modificatif entre deux
+   groupes de chiffres s'affichent 12500 € mais se lisaient 12 et 500 €. `unread_figures` les dit
+   illisibles ; le pont refuse, donc le Stop aussi.
+2. **A, lectures** : la règle `allow` `Read` nue ouvrait tout le disque, `.env` compris (voir les
+   citations ci-dessous). Retirée, avec `Grep` et `Glob` ; `blockReadsOutsideWorkingDirectories` ;
+   règles `deny` ancrées à la racine.
+3. **B, compaction** : le résumé d'une compaction automatique en plein tour, une ligne `user` avec
+   `isCompactSummary` sans `isMeta`, était pris pour le message de l'utilisateur. `turn_text`
+   l'ignore ; un hook `PreCompact` (`guard_room`) refuse toute compaction dans la pièce.
+4. **D** : un Stop qui plante écrit maintenant `decision: block` sur la sortie standard, code 0 ;
+   le verrou du journal (`flock`) est attendu cinq secondes au plus, puis refus.
+5. **E** : `StopFailure` journalise un refus par le seul type de l'erreur ; `record_prompt`
+   avertit quand le `prompt_id` précédent n'a pas de décision `permis`.
+6. **F** : `disableAllHooks: false` ; un hook `ConfigChange` refuse une modification des réglages
+   utilisateur, projet ou locaux pendant la session.
+7. **G** : six outils qui affichent du texte sans approbation sont refusés.
+8. **H** : le contrôle du retard compare tout le dernier message de Claude à
+   `last_assistant_message`, et refuse une ligne `user` après lui.
+9. **Reste du constat 5** : le Stop demande aussi une vérification pour un chiffre romain ASCII,
+   une lettre qui passe pour un chiffre et un mot de quantité.
+10. **Reste du constat 10** : non lié, le pont prenait la dernière poignée de main inutilisée de
+    n'importe quelle session. Le lier à la session du dernier `record_prompt` qu'il voit est
+    impossible : Claude Code ne donne aucun identifiant de session à un serveur MCP, et le dernier
+    message du journal peut être celui d'une autre session. Choix : refuser (`ToolError`,
+    `verification_ambigue`) quand deux sessions ont une poignée inutilisée du même brouillon.
+
+Documentation relue le 02/12/2026 :
+- https://code.claude.com/docs/en/permissions : « `Read` | Matches all file reads » ; « A rule
+  only matches files under its anchor » ; « `Read(//**/.env)` | any `.env` anywhere on the
+  filesystem » ; `dontAsk` : « File reads in your working directories and other actions that need
+  no approval still run » ; « To pre-approve paths outside them too, write the bare name of each
+  tool you want, such as `Edit` or `Read` ».
+- https://code.claude.com/docs/en/settings-reference#permissions-blockreadsoutsideworkingdirectories :
+  « Make Claude's file tools refuse reads outside your working directories in every permission
+  mode, including `bypassPermissions`. Claude Code denies `Read`, `Grep`, `Glob`, and `LSP` calls
+  on those paths » ; « Requires Claude Code v2.1.257 or later » ; « A `true` in any file applies,
+  so a repository can turn the block on for itself but can't lift yours ».
+- https://code.claude.com/docs/en/settings : `permissions.blockReadsOutsideWorkingDirectories`,
+  « `true` from any scope | Honored even when a managed source sets `false` ».
+- https://code.claude.com/docs/en/hooks : `PreCompact` « Exit with code 2 to block compaction » et
+  « If compaction was triggered to recover from a context-limit error already returned by the
+  API, the underlying error surfaces and the current request fails » ; matchers `manual`, `auto` ;
+  `ConfigChange`, matchers `user_settings`, `project_settings`, `local_settings`,
+  `policy_settings`, `skills`, « Blocks the configuration change from taking effect (except
+  `policy_settings`) », mais « Rules and settings you save with **Yes, and don't ask again**,
+  `/permissions`, or `/model`, in the session you saved them from » prennent effet sans le hook ;
+  `StopFailure` « Runs instead of Stop when the turn ends due to an API error. Claude Code ignores
+  the hook's output and exit code » ; Stop : « when stdout is blank and stderr contains `No such
+  file` or `can't open` in any letter case, Claude Code assumes a missing script, so exit 2 is a
+  non-blocking error. […] Otherwise, print `decision: "block"` JSON with a `reason` on stdout and
+  exit 0 » ; `disableAllHooks` : « a `"disableAllHooks": false` in a project's
+  `.claude/settings.json` overrides a `true` in your user settings. To turn hooks off for one run
+  whatever the project's settings say, pass `--settings '{"disableAllHooks": true}'` ».
+- https://code.claude.com/docs/en/tools-reference : `PushNotification`, `SendUserFile`,
+  `TaskCreate`, `TaskUpdate`, `TodoWrite`, `EnterPlanMode`, « Permission Required » : « No ».
+
+Ce qui reste ouvert : `--settings '{"disableAllHooks": true}'` au lancement, et une règle
+ajoutée par `/permissions` dans la session, échappent au hook `ConfigChange` : ce sont des gestes
+de l'utilisateur, pas de Claude.
+
 ## Conséquences
 - Ce que le hook Stop garantit : dans le dossier d'usage, un tour ne se termine pas sur des chiffres
   non vérifiés sans une correction visible et une entrée au journal. Ce qu'il ne garantit pas : que
   l'utilisateur ne voie jamais le texte fautif (affiché pendant l'écriture), un tour interrompu
-  (pas de Stop), un tour fini par le plafond des huit continuations (journalisé et signalé au
-  message suivant). Après un refus, le texte du tour contient déjà la réponse refusée : Claude doit
-  vérifier tout le texte, ou le tour finit au plafond.
+  (pas de Stop) ou fini sur une erreur d'API (`StopFailure`, journalisé), un tour fini par le
+  plafond des huit continuations (journalisé) : les trois sont signalés au message suivant. Après
+  un refus, le texte du tour contient déjà la réponse refusée : Claude doit vérifier tout le texte,
+  ou le tour finit au plafond.
 - **Le chemin « code que la session exécute » (ADR-077) se ferme presque entièrement** dans le
-  dossier d'usage : ni commande, ni écriture, ni agent, ni lecture hors du dossier (`dontAsk`).
-  Ce qui reste : une permission accordée ailleurs (réglages utilisateur, gérés, ou
-  `settings.local.json` de la racine du dépôt, que Claude Code applique à tout le dépôt) qui
-  rouvrirait un outil non refusé ici ; un mod installé, qui peut approuver sous `dontAsk` ; un
-  autre processus du compte (une session de développement, un script) qui lit la clé et forge des
-  entrées scellées. Le sceau empêche seulement la forge sans la clé.
+  dossier d'usage : ni commande, ni écriture, ni agent, ni lecture hors du dossier
+  (`blockReadsOutsideWorkingDirectories`, depuis le 02/12 : avant, la règle `allow` `Read` nue
+  ouvrait tout le disque sous `dontAsk`). Ce qui reste : une permission accordée ailleurs
+  (réglages utilisateur, gérés, ou `settings.local.json` de la racine du dépôt, que Claude Code
+  applique à tout le dépôt) qui rouvrirait un outil non refusé ici ; un mod installé, qui peut
+  approuver sous `dontAsk` ; un autre processus du compte (une session de développement, un script)
+  qui lit la clé et forge des entrées scellées. Le sceau empêche seulement la forge sans la clé.
+- **Risque résiduel, sessions de développement** : `core/verification/*.py` et `core/audit/*.py`,
+  que les hooks du dossier d'usage importent, ne sont pas protégés en écriture par `protect_paths`
+  ni `guard_shell` ; une session de développement (dans `plateforme/` ou à la racine) peut les
+  modifier, et le dossier d'usage exécute alors le code modifié. La relecture des diffs et la CI
+  restent la seule barrière.
 - Le pont est inutilisable sans les hooks ; hors du dossier d'usage, `verifier` répond par une
   erreur faute de poignée de main.
 - Faux refus attendus : un texte retouché après la vérification, même d'un mot ; une liste
   numérotée (normalisée, « 2. » devient un nombre) ; un `[1]` de citation (un chiffre, donc une
-  vérification) ; « en euros » sans montant.
+  vérification) ; « une hausse en % » sans montant (le signe `%`) ; depuis le 02/12, sans
+  vérification, un sigle de la forme d'un chiffre romain (`CLI`, `CI`, `ML`, `CDI`) et un mot de
+  quantité pris dans un autre sens (« pays tiers », « en double ») ; « en euros » sans montant
+  n'est pas refusé. Deux groupes de chiffres que rien de visible ne sépare (`12<br>500`) sont
+  illisibles pour le pont, sauf s'il les lit comme un seul nombre (`**1**0 000`).
+- Le pont ne lit ni les chiffres romains ASCII, ni les lettres qui passent pour des chiffres, ni
+  les mots de quantité : le hook Stop impose qu'un tour qui en montre passe par `verifier`, mais le
+  pont y répond `ok` (aucun chiffre lu). La vérification forcée laisse une trace au journal ; elle
+  ne prouve pas ces valeurs.
 - Limites : tout chiffre du message compte comme celui de l'utilisateur, document collé compris ; un
   message de plus de mille chiffres n'est gardé qu'en partie ; le hook Stop ne vérifie pas les
   sous-agents (refusés ici de toute façon) ; les hooks du plugin « cerveau » tournent aussi.
 - Temps mesurés le 01/12/2026 (conteneur Linux) : démarrage de Python et imports ≈ 60 ms ; travail
   en processus, médianes, journal de 3 000 entrées : `record_prompt` 1,7 ms, `guard_answer` 1,6 ms,
   `guard_bridge` 1,0 ms ; 30 000 entrées : 8,4 ms, 7,6 ms, 5,0 ms (test
-  `tests/hooks/test_hook_bridge_speed.py`, seuil à 75 ms).
+  `tests/hooks/test_hook_bridge_speed.py`, seuil à 75 ms). Le 02/12, après la seconde revue :
+  3 000 entrées, 3,5 ms, 1,8 ms, 1,3 ms ; 30 000 entrées, 12,7 ms, 8,3 ms, 5,5 ms (`record_prompt`
+  lit aussi les décisions du Stop de la session) ; `guard_room`, processus entier, démarrage
+  compris : 34 à 52 ms.
 - Corpus de `verifier` : 26/28 refus et 21/22 acceptations avant B360, 28/28 et 22/22 après,
-  inchangés par l'amendement ; suites de l'orchestrateur (327), du comité (48), des évals (302) et
-  de la recherche (33) identiques avant et après.
+  inchangés par les amendements du 01/12 et du 02/12 ; suites de l'orchestrateur (327), du comité
+  (48), des évals (302) et de la recherche (33) identiques avant et après chacun.
+- Hook Stop élargi le 02/12 : les 22 brouillons corrects et les 28 inventés du corpus demandaient
+  déjà une vérification ; sur 1 304 lignes de prose française du dépôt sans chiffre (rapports, ADR,
+  packs), 24 en demandent une de plus (1,8 %) : `CLI` 9, `CI` 4, `ML` 2, `MM` 1, « double » 3,
+  « demi » 2, « moitié », « tiers », « dizaine » 1 chacun.
 - Réversible : retirer les hooks du dossier d'usage rend le pont inutilisable (pas de poignée de
   main) plutôt que permissif.
 
@@ -182,8 +279,10 @@ trouve les lignes de sa session par le préfixe du `request_id`, sans analyser l
 2. le format du transcript qu'attend `core/verification/turn_text.py` : une ligne JSON par entrée ;
    `type: "assistant"` avec `message.content` liste de blocs `{"type": "text", "text": …}` ;
    `type: "user"` pour un message (contenu texte, sans `tool_result`) et pour les résultats
-   d'outils ; `isSidechain` et `isMeta` ; et qu'il rattrape `last_assistant_message` avant le Stop
-   (sinon, refus répétés) ;
+   d'outils ; `isSidechain` et `isMeta` ; `isCompactSummary` sur le résumé d'une compaction ; les
+   lignes d'un même message de Claude partagent `message.id` ; aucune ligne `user` (rappel `isMeta`
+   compris) n'est écrite après le dernier message de Claude avant le Stop ; et le fichier rattrape
+   `last_assistant_message` avant le Stop (sinon, refus répétés) ;
 3. la version de Claude Code : **2.1.328 au moins** (sortie de Code Mode absente de
    `UserPromptSubmit`), ce qui couvre `onFailure` (2.1.295) et `mcp_server` (2.1.274) ;
 4. la valeur de `mcp_server.source` pour un serveur du `.mcp.json` du dossier d'usage (`project`
@@ -195,7 +294,18 @@ trouve les lignes de sa session par le préfixe du `request_id`, sans analyser l
 6. les valeurs de `source` d'un vrai message dans `UserPromptSubmit` (absent attendu : toute valeur
    fait ignorer le message) ;
 7. les noms des outils qui relancent un tour dans cette version, et que `crossSessionInbound` et
-   `dontAsk` se lisent bien depuis `usage/.claude/settings.json`.
+   `dontAsk` se lisent bien depuis `usage/.claude/settings.json` ;
+8. lectures (2.1.257 au moins) : sans règle `allow` `Read`, `Read`, `Grep` et `Glob` lisent les
+   fichiers de `usage/` sous `dontAsk` ; une lecture de `../.env`, `../secrets/…` ou
+   `~/.claude/.credentials.json` est refusée ;
+9. `PreCompact` refuse `/compact` et la compaction automatique ; `ConfigChange` refuse une
+   modification de `usage/.claude/settings.json` en cours de session ; `StopFailure` tourne sur
+   une erreur d'API avec `error` ; `disableAllHooks: false` du projet l'emporte sur un `true` des
+   réglages utilisateur ;
+10. `/permissions` ne signale aucune règle `deny` « matches no tool » pour `PushNotification`,
+    `SendUserFile`, `TaskCreate`, `TaskUpdate`, `TodoWrite` et `EnterPlanMode` ;
+11. après un tour interrompu (Échap), le message suivant affiche l'avertissement « sans que ses
+    chiffres soient vérifiés (ou a été interrompue) ».
 
 ## Mise en service, par l'utilisateur seul
 1. Clé d'empreinte enrôlée (`uv run cerveau audit enroll`, ADR-077, « Mise en service »).

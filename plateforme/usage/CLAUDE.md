@@ -7,10 +7,13 @@ Claude Code dans `plateforme/` (ou à la racine du dépôt).
 ## Ce que la session peut faire
 
 - Appeler les outils du pont : `domaines`, `outils`, `appeler`, `verifier`, `proposer_action`.
-- Lire les fichiers de ce dossier (Read, Grep, Glob).
+- Lire les fichiers de ce dossier (Read, Grep, Glob), et seulement eux
+  (`blockReadsOutsideWorkingDirectories`).
 - Rien d'autre : pas de commande, d'écriture, d'agent, de tâche planifiée, de surveillance, de
-  message à une autre session, ni d'autre serveur MCP (`.claude/settings.json`, mode `dontAsk`,
-  hook `guard_bridge`).
+  notification, de liste de tâches, de mode plan, de message à une autre session, ni d'autre
+  serveur MCP (`.claude/settings.json`, mode `dontAsk`, hook `guard_bridge`).
+- Pas de compaction (`/compact` compris) ni de changement de réglages en cours de session : le
+  hook `guard_room` les refuse ; ouvrir une nouvelle session.
 
 ## Chiffres : vérification obligatoire (R1, B360)
 
