@@ -108,6 +108,18 @@ def test_a_pasted_offer_is_kept_and_shown_as_external_data(home: Path) -> None:
     assert figures_in(shown)[1] == []  # R1
 
 
+def test_third_party_data_is_masked_in_what_the_model_reads(home: Path) -> None:
+    """Review of PR2: a recruiter's phone is masked like the e-mail, and a « Recruteur : » line
+    (a person's name) is neither the company nor shown."""
+    text = OFFER.replace(
+        "Lieu : Villefictive",
+        "Lieu : Villefictive\nRecruteur : Jeanne Fictive\nAppeler le 06 12 34 56 78",
+    )
+    shown = json.dumps(data(tool(home, "offres", {"mode": "coller", "texte": text})))
+    assert "06 ** ** ** **" in shown and "12 34 56 78" not in shown
+    assert "Jeanne" not in shown and '"entreprise": "Soci' in shown
+
+
 def test_the_same_offer_twice_is_one_offer_kept_as_first_read(home: Path) -> None:
     first = paste(home)
     later = datetime(2026, 12, 9, tzinfo=UTC)

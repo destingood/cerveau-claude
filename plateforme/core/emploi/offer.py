@@ -11,11 +11,14 @@ model nor the match score. What remains is read by rule, never by a model:
   « Atouts »…), each line marked « souhaité » when it says « un plus », « souhaité », « apprécié »…
   or stands under « Atouts », « requis » otherwise;
 - an application e-mail when a regular expression finds one: kept on the machine, shown masked
-  (``j***@e***.fr``).
+  (``j***@e***.fr``); a phone number, shown masked too (``06 ** ** ** **``), in the fields and in
+  every section line the model reads. A « Recruteur : » line is a contact, never shown: it often
+  names a person (review of PR2).
 
 The company name is the one value of an offer that another tool trusts: the letter's proper-name
 check accepts it for that offer only (``cv`` with ``offre_id``). It is therefore bounded: at most
-80 characters and 6 words, letters, digits, spaces and ``& ' - .`` only; anything else is no name.
+80 characters and 6 words, letters, digits, spaces and ``& ' - .`` only (« ’ » read as « ' »);
+anything else, an underscore included, is no name.
 """
 
 from __future__ import annotations
@@ -80,7 +83,7 @@ FIELDS: dict[str, Literal["titre", "entreprise", "lieu", "contrat", "contact"]] 
     "entreprise": "entreprise",
     "societe": "entreprise",
     "employeur": "entreprise",
-    "recruteur": "entreprise",
+    "recruteur": "contact",  # often a person's name: never the company, never shown (review)
     "lieu": "lieu",
     "lieu de travail": "lieu",
     "localisation": "lieu",
@@ -131,7 +134,13 @@ CONTRACTS = {
 _BULLET = re.compile(r"^[\-•*–·▪>]+\s*")
 _FIELD = re.compile(r"^([^:]{2,30}?)\s*:\s*(.+)$")
 _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}")
-_COMPANY = re.compile(r"^[^\W_][\w&'’. -]*$")
+_COMPANY = re.compile(r"^[^\W_](?:[^\W_]|[&'. -])*$")  # letters, digits, spaces, & ' - .
+# A phone number: French (« 06 12 34 56 78 », « 0612345678 »), or international with « + » or
+# « 00 » (« +33 6 12 34 56 78 », « +44 20 7946 0958 »); never inside a word (« Bac+2 »).
+_PHONE = re.compile(
+    r"(?<![\w+])(?:(?:\+|00)\d{1,3}[\s.-]?(?:\(0\)[\s.-]?)?\d(?:[\s.-]?\d){5,13}"
+    r"|0[1-9](?:[\s.-]?\d{2}){4})(?!\d)"
+)
 _CONTRACT = re.compile(r"\b(" + "|".join(CONTRACTS) + r")\b")
 
 
@@ -197,8 +206,9 @@ def offer_id(text: str) -> str:
 
 
 def company_name(raw: str) -> str | None:
-    """The company as another tool may trust it (see the module docstring); ``None`` otherwise."""
-    name = " ".join(raw.split()).strip(" .-")
+    """The company as another tool may trust it (see the module docstring); ``None`` otherwise.
+    A typographic apostrophe (« ’ ») is read as « ' »; an underscore is no name."""
+    name = " ".join(raw.replace("’", "'").split()).strip(" .-")
     if (
         not name
         or len(name) > MAX_COMPANY_CHARS
@@ -214,6 +224,18 @@ def mask_email(email: str) -> str:
     local, _, domain = email.partition("@")
     tld = domain.rsplit(".", 1)[1]
     return f"{local[0]}***@{domain[0]}***.{tld}"
+
+
+def mask_phone(phone: str) -> str:
+    """``06 12 34 56 78`` → ``06 ** ** ** **``: its first two digits, its layout, no more."""
+    seen = 0
+    shown = []
+    for char in phone:
+        if char.isdigit():
+            seen += 1
+            char = char if seen <= 2 else "*"
+        shown.append(char)
+    return "".join(shown)
 
 
 def wished(line: str) -> bool:
@@ -247,6 +269,7 @@ def parse_offer(text: str) -> ParsedOffer:
         for address in _EMAIL.findall(line):
             email = email or address
             line = line.replace(address, mask_email(address))
+        line = _PHONE.sub(lambda found: mask_phone(found.group(0)), line)  # never kept in clear
         heading = HEADINGS.get(normalise(line.rstrip(":")))
         if heading is not None:
             sections.append((heading, []))
@@ -289,6 +312,7 @@ __all__ = [
     "company_name",
     "content_digest",
     "mask_email",
+    "mask_phone",
     "offer_id",
     "offer_lines",
     "parse_offer",

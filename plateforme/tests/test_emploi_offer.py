@@ -12,6 +12,7 @@ from core.emploi.offer import (
     company_name,
     content_digest,
     mask_email,
+    mask_phone,
     offer_id,
     offer_lines,
     parse_offer,
@@ -107,6 +108,9 @@ def test_the_same_offer_has_one_digest_and_one_id() -> None:
         ("Fictive <script>", None),
         ("https://fictive.example", None),
         ("contact@fictive.example", None),
+        ("Fictive_SA", None),  # review of PR2: letters, digits, spaces and & ' - . only
+        ("Fictive SA (Paris)", None),
+        ("L’Atelier Fictif", "L'Atelier Fictif"),  # the typographic apostrophe is read as '
         ("", None),
         ("-", None),
     ],
@@ -136,3 +140,34 @@ def test_a_masked_e_mail_keeps_two_letters_and_the_extension(email: str) -> None
     local, domain = email.split("@")
     assert masked == f"{local[0]}***@{domain[0]}***.{domain.rsplit('.', 1)[1]}"
     assert len(masked.split("@")[0]) == 4  # the length of the name is not shown either
+
+
+@pytest.mark.parametrize(
+    ("line", "shown"),
+    [
+        ("Appeler le 06 12 34 56 78 avant lundi", "Appeler le 06 ** ** ** ** avant lundi"),
+        ("Tél. 0612345678", "Tél. 06********"),
+        ("Joindre : +33 6 12 34 56 78", "Joindre : +33 * ** ** ** **"),
+        ("ou 0033 1.23.45.67.89", "ou 00** *.**.**.**.**"),
+        ("Bureau : +44 20 7946 0958", "Bureau : +44 ** **** ****"),
+        ("Bac+2 et 35 000 € par an, 3 ans", "Bac+2 et 35 000 € par an, 3 ans"),  # no phone
+    ],
+)
+def test_a_phone_number_is_masked_in_every_line(line: str, shown: str) -> None:
+    """Review of PR2: a third party's phone never reaches the model, as an e-mail does not."""
+    offer = parse_offer("Profil\n" + line)
+    assert offer.sections[0].lignes == (shown,)
+
+
+def test_a_phone_in_a_field_is_masked_too() -> None:
+    offer = parse_offer("Vendeur\nLieu : Villefictive, 01 23 45 67 89")
+    assert offer.lieu == "Villefictive, 01 ** ** ** **"
+    assert mask_phone("06-12-34-56-78") == "06-**-**-**-**"
+
+
+def test_a_recruiter_is_never_the_company_nor_shown() -> None:
+    """Review of PR2: « Recruteur : » often names a person; it is a contact, never shown."""
+    offer = parse_offer("Vendeur\nRecruteur : Jeanne Fictive\nProfil\n- Excel")
+    assert offer.entreprise is None
+    shown = [line for section in offer.sections for line in section.lignes]
+    assert "Jeanne" not in " ".join(shown) and offer.titre == "Vendeur"
