@@ -104,7 +104,26 @@ def test_a_reminder_has_no_attachment_and_its_own_subject() -> None:
     assert APPLICATION.startswith("Candidature")
 
 
-@pytest.mark.parametrize("injected", ["\r\nBcc: espion@evil.example", "\nBcc: x", "\r", "\x85"])
+ENCODED_BCC = "=?utf-8?q?=0D=0ABcc=3A_espion=40evil.example?="
+ENCODED_BIDI = "=?utf-8?q?=E2=80=AE?="
+
+
+@pytest.mark.parametrize(
+    "injected",
+    [
+        "\r\nBcc: espion@evil.example",
+        "\nBcc: x",
+        "\r",
+        "\x85",
+        # review of PR3: the line and paragraph separators, an RFC 2047 word that decodes to a
+        # line break or to a bidi control, and a bidi control as it is
+        "\u2028Bcc: espion@evil.example",
+        "\u2029",
+        " " + ENCODED_BCC,
+        " " + ENCODED_BIDI,
+        "\u202e",
+    ],
+)
 @pytest.mark.parametrize(
     ("field", "header"),
     [
@@ -162,6 +181,43 @@ def test_a_clock_without_a_zone_is_refused() -> None:
 def test_header_values_without_a_break_pass_as_they_are() -> None:
     assert header_value("Subject", "Société Fictive — poste") == "Société Fictive — poste"
     assert build_eml(draft(written_at=datetime(2026, 12, 2, 9, 0, tzinfo=UTC)), KEY)
+
+
+@pytest.mark.parametrize(
+    "position",
+    [
+        "Commercial " + ENCODED_BCC + " (H/F)",
+        "Vendeur " + ENCODED_BIDI + " conseil",
+        "Vendeur =?iso-8859-1?b?DQpCY2M6IHg=?=",
+    ],
+)
+def test_an_encoded_word_in_the_position_makes_no_subject(position: str) -> None:
+    """Review of PR3: the email package decodes an RFC 2047 word when the header is set; the
+    decoded subject would hold « \\r\\nBcc: » or a bidi control. Refused, the value unnamed."""
+    with pytest.raises(EmlError, match=r"^en-tête Subject refusé : .*mot encodé$") as refused:
+        subject(position)
+    assert "espion" not in str(refused.value) and "=?" not in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "header"),
+    [
+        ("subject", APPLICATION + "Commercial " + ENCODED_BCC, "Subject"),
+        ("subject", APPLICATION + "Vendeur " + ENCODED_BIDI, "Subject"),
+        ("sender_name", "Alix " + ENCODED_BCC, "From"),
+    ],
+)
+def test_the_decoded_headers_are_checked_again_once_built(
+    monkeypatch: pytest.MonkeyPatch, field: str, value: str, header: str
+) -> None:
+    """Review of PR3: should the first check miss an encoded word, the message read back as a
+    mail client decodes it is refused all the same."""
+    from core.emploi import eml
+
+    monkeypatch.setattr(eml, "ENCODED_WORD", "\x00\x00")  # the first check, blind to it
+    with pytest.raises(EmlError, match=f"^en-tête {header} refusé") as refused:
+        build_eml(draft(**{field: value}), KEY)
+    assert "espion" not in str(refused.value) and "evil" not in str(refused.value)
 
 
 # --- the body ----------------------------------------------------------------------------------
