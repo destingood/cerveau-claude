@@ -10,6 +10,8 @@
       "Edit(/config/live.yaml)",
       "Edit(/governance/approvals/**)",
       "Edit(/var/audit/**)",
+      "Read(/var/emploi/**)",
+      "Edit(/var/emploi/**)",
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(**/.env)",
