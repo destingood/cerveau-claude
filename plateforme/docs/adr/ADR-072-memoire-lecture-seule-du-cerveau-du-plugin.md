@@ -61,6 +61,7 @@ Contraintes : R5 (un souvenir est une donnée), R6 (aucun secret dans un prompt)
 - **Classement** : BM25 sur le titre (compté deux fois), le corps et les étiquettes, mots sans
   accents ni pluriel ; `top_k` souvenirs du domaine qui partagent un mot avec la requête, plus
   `preferences_k` préférences générales quelle que soit la requête.
+  **Amendement du 01/12/2026 (B363, ton choix)** : les mots-clés du plugin (`meta.keys`) comptent comme les étiquettes ; un souvenir du domaine n'est rendu qu'à 40 % au moins du score du premier rendu (`min_score_ratio`) ; « ton » n'est plus un mot vide (rappel@5 0,81 → 0,91, rendu attendu 41 % → 78 %, toujours 0 faux rendu).
 - **Câblage** : le nœud 1 lit le cerveau une fois (pas sous kill switch) ; le domaine n'étant
   connu qu'au nœud 3, le tri, la pseudonymisation (celle de la requête, ADR-010) et le rendu s'y
   font. Chaque souvenir arrive dans `<donnees_externes>` (R5), sous une étiquette de mots fermés
@@ -79,5 +80,6 @@ Contraintes : R5 (un souvenir est une donnée), R6 (aucun secret dans un prompt)
   lu, le déduit et l'automatique ne le sont pas. Lire seulement ce que tu as dit ou vérifié :
   `min_confidence: eleve`.
 - Mesuré le 26/11 sur un cerveau d'essai de 3 000 souvenirs (2,1 Mo) : lecture, règles, tri et
-  rendu en 51 à 73 ms. À mesurer : la qualité du classement (aucun jeu de requêtes ; B363).
+  rendu en 51 à 73 ms. Qualité du classement mesurée le 01/12 (B363,
+  `docs/rapports/memoire-classement-2026-12-01.md`) : aucun souvenir interdit rendu, rappel@5 0,81.
 - Réversible : `enabled: false` coupe tout ; aucune donnée n'est à migrer.

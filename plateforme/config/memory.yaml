@@ -10,6 +10,11 @@ brain_home: null
 # préférences générales ajoutées à part (une préférence vaut pour toute requête).
 top_k: 5
 preferences_k: 3
+# Seuil relatif (B363, décision du 01/12/2026) : un souvenir du domaine n'est rendu que si son score
+# atteint cette part du score du premier souvenir rendu pour la requête (0,40 : 40 %). Un mot courant
+# partagé ne suffit plus. Entre 0 (aucun seuil) et 1 ; les préférences générales n'y sont pas
+# soumises.
+min_score_ratio: 0.40
 # Texte d'un souvenir coupé au-delà (titre et corps), pour borner le prompt.
 max_chars_per_memory: 600
 # Confiance minimale (faible, moyen, eleve), tirée de la source du souvenir : eleve pour ce que tu

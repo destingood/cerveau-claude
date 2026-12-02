@@ -63,3 +63,7 @@ validation de l'utilisateur, ni sans tests ; la protection effective reste le co
   des variables dans `.claude/settings.json` demeure, utile tant qu'une variable traîne.
 - Limite : ni le hook, ni le Gestionnaire ne protègent si Claude Code tourne sous le compte de
   service ; c'est le prérequis 5 qui tient (`whoami`).
+- 01/12/2026 (B362, ADR-077) : le lecteur et l'écrivain `ctypes` de l'option 2 existent,
+  `core/keystore/wincred.py` (et non `core/secrets/`, que les hooks refusent), pour la clé
+  d'empreinte du journal ; ils sont partagés et serviront aux secrets de cet ADR une fois validé.
+  Leurs signatures restent `A_VERIFIER` jusqu'au test aller-retour sous Windows.

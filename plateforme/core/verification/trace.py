@@ -28,6 +28,7 @@ Two options of ``trace`` (B1.1), used by the MCP bridge:
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal
@@ -35,7 +36,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from core.verification.dates import DateKey, derived, extract_dates
+from core.verification.dates import DateKey, DateMention, derived, duration_keys, extract_dates
 from core.verification.figures import FIGURE_KEYS, Figure
 from core.verification.metrics import figure_metric
 from core.verification.numbers import (
@@ -49,8 +50,13 @@ from core.verification.numbers import (
     text_supports,
 )
 
-TraceKind = Literal["nombre", "date", "mois", "jour", "heure"]
+TraceKind = Literal["nombre", "date", "mois", "jour", "heure", "duree"]
 FIGURE_ORIGIN = " › "  # call › figure id
+MAGNITUDE_METRICS = frozenset({"var", "cvar", "drawdown"})  # a loss a tool may give unsigned
+_COST_ID = re.compile(  # a figure id that names a loss or a cost (B92)
+    r"(?<![a-z])(?:frais|fees?|co[uû]ts?|costs?|commissions?|charges?|pertes?|loss(?:es)?"
+    r"|d[ée]penses?|imp[oô]ts?|tax(?:es)?)(?![a-z])"
+)
 USER_ORIGIN = "utilisateur"  # the user's own words, as the caller quotes them
 CallId = Annotated[str, Field(min_length=1, max_length=120)]
 
@@ -115,6 +121,7 @@ def figure_supports(figure: Figure, origin: str) -> list[Support]:
     percent = figure.unit == "%"
     value = abs(Decimal(repr(figure.value)))
     metric = figure_metric(figure.id)
+    magnitude = metric in MAGNITUDE_METRICS or _COST_ID.search(figure.id.casefold()) is not None
     supports = [
         Support(
             frozenset({value}),
@@ -124,6 +131,7 @@ def figure_supports(figure: Figure, origin: str) -> list[Support]:
             sign,
             exact=True,
             metric=metric,
+            magnitude=magnitude,
         )
     ]
     for shown in extract_numbers(figure.display):
@@ -131,7 +139,16 @@ def figure_supports(figure: Figure, origin: str) -> list[Support]:
         values = frozenset(r.value for r in french if r.fraction is shown.percent)
         currencies = frozenset({shown.currency}) if shown.currency else frozenset()
         supports.append(
-            Support(values, origin, shown.percent, currencies, sign, exact=True, metric=metric)
+            Support(
+                values,
+                origin,
+                shown.percent,
+                currencies,
+                sign,
+                exact=True,
+                metric=metric,
+                magnitude=magnitude,
+            )
         )
     return supports
 
@@ -166,8 +183,9 @@ class Evidence:
             sourced += [(output.call, text) for text in output.texts]
         for rank, (origin, text) in enumerate([*sourced, *texts]):
             self.supports += text_supports(text, origin)
-            keys = {key for d in extract_dates(masked(text), lenient=True) for key in d.keys}
-            for key in derived(keys):
+            plain = masked(text)
+            keys = {key for d in extract_dates(plain, lenient=True) for key in d.keys}
+            for key in derived(keys | duration_keys(plain)):
                 self.dates.setdefault(key, (rank, origin))
 
 
@@ -187,6 +205,20 @@ def _said(mention: NumberMention, said: list[NumberMention]) -> bool:
     )
 
 
+def _readings(found: DateMention) -> list[tuple[TraceKind, frozenset[DateKey]]]:
+    """A draft date or time, then its other readings (B93: in Paris, a clock time)."""
+    return [(found.kind, found.keys), *found.alternatives]
+
+
+def _date_origin(found: DateMention, evidence: Evidence) -> tuple[TraceKind, str | None]:
+    """The first reading whose keys all have an origin, with the first of these origins."""
+    for kind, keys in _readings(found):
+        known = [evidence.dates.get(key) for key in keys]
+        if keys and all(known):
+            return kind, min(o for o in known if o is not None)[1]
+    return found.kind, None
+
+
 def trace(
     draft: str, evidence: Evidence, *, metrics: bool = False, user: Iterable[str] = ()
 ) -> list[Traced]:
@@ -194,7 +226,13 @@ def trace(
     and ``user``: see the module docstring."""
     quotes = list(user)
     said = [m for quote in quotes for m in extract_numbers(quote)]
-    said_dates = {key for quote in quotes for d in extract_dates(masked(quote)) for key in d.keys}
+    said_dates = {
+        key
+        for quote in quotes
+        for d in extract_dates(masked(quote))
+        for _, keys in _readings(d)
+        for key in keys
+    }
     rows: list[Traced] = []
     for mention in extract_numbers(draft):
         support, contrary = supporting(mention, evidence.supports, metrics=metrics)
@@ -206,14 +244,12 @@ def trace(
             continue
         rows.append(Traced("nombre", mention.text, mention.start, mention.end, origin, contrary))
     for found in extract_dates(masked(draft)):
-        known = [evidence.dates.get(key) for key in found.keys]
-        origin = min(o for o in known if o is not None)[1] if all(known) else None
-        if origin is None and found.keys and found.keys <= said_dates:
-            rows.append(
-                Traced(found.kind, found.text, found.start, found.end, USER_ORIGIN, user=True)
-            )
+        kind, origin = _date_origin(found, evidence)
+        said = [k for k, keys in _readings(found) if keys and keys <= said_dates]
+        if origin is None and said:
+            rows.append(Traced(said[0], found.text, found.start, found.end, USER_ORIGIN, user=True))
             continue
-        rows.append(Traced(found.kind, found.text, found.start, found.end, origin))
+        rows.append(Traced(kind, found.text, found.start, found.end, origin))
     return sorted(rows, key=lambda row: row.start)
 
 

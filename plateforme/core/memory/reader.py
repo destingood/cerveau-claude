@@ -4,7 +4,8 @@ One read (``BrainMemory.read``) applies the rules of the read (``core.memory.rul
 (``BrainMemory.select``) keeps the scope the user chose on 26/11: the memories of the domains
 ``memory.yaml › packs`` gives the pack being handled, plus general preferences (a preference type
 without a domain); never « perso » unless asked explicitly. Within the scope, the memories that
-share words with the request are ranked (BM25) and the ``top_k`` best kept; up to
+share words with the request are ranked (BM25) and the ``top_k`` best kept, each scoring at
+least ``min_score_ratio`` of the first one given (B363); up to
 ``preferences_k`` general preferences are added whatever the request, as they hold for all.
 Only these pass the two costly rules (instruction-like text, secrets), in rank order: a memory
 set aside there leaves its place to the next one.
@@ -143,7 +144,8 @@ class BrainMemory:
             elif not mine and candidate.kind in preference_types:
                 in_scope.append((candidate, True))
         documents = [
-            tokens(f"{c.title} {c.title} {c.body} {' '.join(c.tags)}") for c, _pref in in_scope
+            tokens(f"{c.title} {c.title} {c.body} {' '.join(c.tags)} {c.keys}")
+            for c, _pref in in_scope
         ]
         scores = bm25(tokens(text), documents)
         ranked = sorted(
@@ -156,7 +158,11 @@ class BrainMemory:
         for candidate, score, preference in ranked:
             kept = preferences if preference else hits
             room = self.settings.preferences_k if preference else self.settings.top_k
-            if len(kept) >= room or (score <= 0 and not preference):
+            # B363: a domain memory under min_score_ratio of the first one given is noise (one
+            # common word). The first one given, not the first ranked: a memory set aside as an
+            # instruction never lowers the others.
+            floor = hits[0].score * self.settings.min_score_ratio if hits else 0.0
+            if len(kept) >= room or (not preference and (score <= 0 or score < floor)):
                 continue
             memory = release(candidate)  # the costly rules, on what may leave only
             if memory is None:

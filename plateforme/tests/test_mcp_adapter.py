@@ -27,6 +27,7 @@ from pydantic import BaseModel
 
 import core.mcp.adapter as adapter_module
 from core.audit.chain import AuditJournal, verify
+from core.audit.keyed import PLAIN_SHA256, AuditKey, Digester
 from core.budget.gate import RequestBudget, RequestBudgetExceeded
 from core.config import load_config
 from core.config.loader import PerRequest
@@ -1272,3 +1273,31 @@ def test_no_absolute_path_reaches_an_error(scope: RequestScope) -> None:
 )
 def test_the_path_scrubber(text: str, expected: str) -> None:
     assert adapter_module.scrub_paths(text) == expected
+
+
+# --- B362: the scope's digester (ADR-077) ----------------------------------------------------
+
+
+def test_the_scope_digester_keys_the_arguments(tmp_path: Path) -> None:
+    """The bridge's scope passes its keyed digester: every entry has keyed digests and the ID."""
+    keyed = Digester(AuditKey(bytes(range(32))))
+    scope = replace(make_scope(tmp_path), digester=keyed)
+    message = session(scope, lambda p: invoke(p, "web_search", {"query": "thé"}))
+    assert message.status == "success"
+    started, entry = entries(scope)
+    assert started["payload"]["arguments"] != entry["payload"]["arguments"]  # a nonce each
+    for payload in (started["payload"], entry["payload"]):
+        assert list(payload["arguments"]) == ["query"]
+        assert keyed.matches("bridge-argument", "thé", payload["arguments"]["query"])
+        assert payload["arguments"]["query"] != digest("thé")
+        assert payload["digest_key_id"] == keyed.key_id
+    assert verify(scope.journal.path).ok
+
+
+def test_the_orchestrator_scope_stays_plain_sha256(scope: RequestScope) -> None:
+    """D2: the orchestrator keeps plain SHA-256 and its entries carry no key ID."""
+    assert scope.digester is PLAIN_SHA256
+    session(scope, lambda p: invoke(p, "web_search", {"query": "thé"}))
+    for entry in entries(scope):
+        assert entry["payload"]["arguments"] == {"query": digest("thé")}
+        assert "digest_key_id" not in entry["payload"]

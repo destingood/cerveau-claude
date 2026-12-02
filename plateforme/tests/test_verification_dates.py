@@ -116,3 +116,86 @@ def test_any_date_reads_back_in_every_notation(day: date) -> None:
 def test_the_next_day_is_another_date(day: date) -> None:
     after = day + timedelta(days=1)
     assert keys(f"{day:%d/%m/%Y}") != keys(f"{after:%d/%m/%Y}")
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "key"),
+    [
+        ("le premier mars 2026", "date", ("date", date(2026, 3, 1))),
+        ("le vingt et un mars 2026", "date", ("date", date(2026, 3, 21))),
+        ("le vingt-deux octobre", "jour", ("jour", (10, 22))),
+        ("le trente et un décembre deux mille vingt-six", "date", ("date", date(2026, 12, 31))),
+        ("le dix-sept mai", "jour", ("jour", (5, 17))),
+    ],
+)
+def test_a_day_in_words_before_its_month(text: str, kind: str, key: object) -> None:
+    """B93: « le premier mars 2026 » is a date, its year in digits or in words."""
+    (found,) = extract_dates(text)
+    assert (found.kind, set(found.keys), found.text) == (kind, {key}, text.removeprefix("le "))
+
+
+def test_a_day_in_words_hides_its_year_from_the_numbers() -> None:
+    text = "le premier mars 2026, puis le deux avril deux mille vingt-six"
+    assert [text[a:b] for a, b in date_spans(text)] == [
+        "premier mars 2026",
+        "deux avril deux mille vingt-six",
+    ]
+    assert extract_dates("le trente février") == []  # no such day
+
+
+def test_a_source_time_with_its_offset_also_gives_the_time_in_paris() -> None:
+    """B93: 18:00Z is 19 h in Paris in winter, 20 h in summer; the date may change too."""
+    (winter,) = extract_dates("2026-11-25T18:00:00Z", lenient=True)
+    assert {("heure", (18, 0)), ("heure_utc", (18, 0)), ("heure_paris", (19, 0))} <= winter.keys
+    (summer,) = extract_dates("2026-07-01T18:00:00+00:00", lenient=True)
+    assert ("heure_paris", (20, 0)) in summer.keys
+    (night,) = extract_dates("2026-11-25T23:30:00Z", lenient=True)
+    assert {("date", date(2026, 11, 26)), ("heure_paris", (0, 30))} <= night.keys
+    (local,) = extract_dates("2026-11-25T18:00:00+01:00", lenient=True)
+    assert ("heure_utc", (18, 0)) not in local.keys  # UTC only as written
+    assert ("heure_paris", (18, 0)) in local.keys
+    assert extract_dates("2026-11-25T18:00:00Z")[0].keys == {  # a draft: as written
+        ("date", date(2026, 11, 25)),
+        ("heure", (18, 0)),
+    }
+
+
+def test_without_the_time_zone_database_nothing_is_converted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from core.verification import dates
+
+    def missing(key: str) -> None:
+        raise dates.ZoneInfoNotFoundError(key)
+
+    dates._paris.cache_clear()
+    monkeypatch.setattr(dates, "ZoneInfo", missing)
+    try:
+        (found,) = extract_dates("2026-11-25T18:00:00Z", lenient=True)
+    finally:
+        dates._paris.cache_clear()
+    assert not any(kind == "heure_paris" for kind, _ in found.keys)
+    assert ("heure_utc", (18, 0)) in found.keys
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "keys"),
+    [
+        ("pendant 2 h", "duree", {("duree", 120)}),
+        ("durant 1 h 30", "duree", {("duree", 90)}),
+        ("il y a 3 h", "duree", {("duree", 180)}),
+        ("toutes les 2 h", "duree", {("duree", 120)}),
+        ("réunion de 2 h", "duree", {("duree", 120)}),
+        ("2 h de route", "duree", {("duree", 120)}),
+        ("à 2 h", "heure", {("heure", (2, 0))}),
+        ("à 2 h de l'après-midi", "heure", {("heure", (2, 0))}),
+        ("depuis 9 h", "heure", {("heure", (9, 0))}),
+        ("pendant 02:00", "heure", {("heure", (2, 0))}),  # HH:MM is a clock time
+        ("à 19 h UTC", "heure", {("heure_utc", (19, 0))}),
+        ("à 19:00 GMT", "heure", {("heure_utc", (19, 0))}),
+    ],
+)
+def test_durations_clock_times_and_utc_labels(text: str, kind: str, keys: set[object]) -> None:
+    """B93: « pendant 2 h » is a duration, « à 2 h » a time; a UTC label is kept."""
+    (found,) = extract_dates(text)
+    assert (found.kind, set(found.keys)) == (kind, keys)

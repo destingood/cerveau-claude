@@ -32,6 +32,7 @@ from core.registry import validate_all, validate_plugin
 from interfaces.cli import evaluate
 from interfaces.cli.api import api_app
 from interfaces.cli.approvals import approvals_app
+from interfaces.cli.audit_key import enroll_command
 from interfaces.cli.claude_code_evals import claude_code_app
 from interfaces.cli.committee import committee_app
 from interfaces.cli.common import (
@@ -67,6 +68,7 @@ audit_app = typer.Typer(help="Journal d'audit chaîné (R11).", no_args_is_help=
 config_app = typer.Typer(help="Configuration et marqueurs bloquants (R7).", no_args_is_help=True)
 registry_app = typer.Typer(help="Registre de plugins (R8).", no_args_is_help=True)
 app.add_typer(audit_app, name="audit")
+audit_app.command("enroll")(enroll_command)  # B362, ADR-077: the bridge's digest key
 app.add_typer(config_app, name="config")
 app.add_typer(registry_app, name="registry")
 app.add_typer(finance_app, name="finance")

@@ -474,7 +474,8 @@ def test_unsourced_number_and_inexact_quote_are_marked(rig: Rig) -> None:
     assert f"70 millions {MARKER}" in answer.synthese
     assert MARKER in answer.developpement
     verification = rig.payload()["verification"]
-    assert verification["issues"] == {"chiffre_non_source": 1, "citation_inexacte": 1}
+    # 70 millions, and « soixante-dix millions » in words since B34
+    assert verification["issues"] == {"chiffre_non_source": 2, "citation_inexacte": 1}
     assert verification["quotes_checked"] == verification["quotes_failed"] == 1
 
 
@@ -1008,8 +1009,9 @@ def test_verification_failures_follow_the_decision(rig: Rig) -> None:
     [payload] = _errors(rig)
     assert payload["kind"] == "verification"
     details = payload["details"]
-    assert (details["quotes_failed"], details["numbers_unmatched"]) == (1, 1)
-    assert details["issues"] == {"chiffre_non_source": 1, "citation_inexacte": 1}
+    # 70 millions, and « soixante-dix millions » in words since B34
+    assert (details["quotes_failed"], details["numbers_unmatched"]) == (1, 2)
+    assert details["issues"] == {"chiffre_non_source": 2, "citation_inexacte": 1}
     assert "millions" not in json.dumps(payload)  # counts and codes, never the text (R6)
 
 

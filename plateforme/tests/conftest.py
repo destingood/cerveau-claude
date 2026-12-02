@@ -44,6 +44,19 @@ def _no_user_brain(
         monkeypatch.delenv(name, raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _no_real_audit_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The user's audit key (B362, ADR-077) is never read nor written by a test: the store lookup
+    refuses. A test that needs a key builds ``AuditKey(bytes(range(32)))`` or a store under
+    tmp_path; only the Windows round trip touches the Credential Manager, on a throwaway target."""
+    from core.audit import keyed
+
+    def refuse() -> keyed.KeyStore:
+        raise keyed.AuditKeyError("tests : aucune clé d'empreinte réelle n'est lue")
+
+    monkeypatch.setattr(keyed, "default_store", refuse)
+
+
 QUESTIONS_XML = (
     "<evaluation>\n"
     + "".join(

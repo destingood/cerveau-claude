@@ -550,6 +550,19 @@ hook au-dessus de 150 ms, premier démarrage après un changement compris ; `bra
      plafonds d'appels suffisent) ; l'exception `strategy_lab` (ses essais gardés en clair pour
      rejouer et compter les backtests, ADR-027) est acceptée ; les empreintes à clé viendront
      avant de brancher le pont (B362).
+     ✅ B362 fait le 01/12 (tes choix : Gestionnaire d'identification, pont seul, clé jamais affichée,
+     ancienne clé détruite ; ADR-077, proposé). Arguments et résumés d'action du pont au journal en
+     HMAC-SHA256 à ta clé, avec un nonce par empreinte : sans la clé, une valeur devinée ne se
+     confirme plus, et le pont n'est pas un oracle (une relecture indépendante l'avait montré ;
+     corrigé, avec 5 autres trous des hooks). Le pont refuse de démarrer sans la clé enrôlée en
+     dernier. `cerveau audit enroll` dans ton terminal ; hooks et deux `settings.json` durcis.
+     Limite écrite : tout code lancé par la session peut lire ou remplacer la clé. À toi :
+     l'enrôlement et le test aller-retour sous Windows.
+     ✅ B92, B34, B93 faits le 01/12 (ton GO, pour tous les appelants) : un mot de baisse face à un
+     chiffre positif est contraire, sauf perte, coût ou niveau après « à » ; nombres en lettres lus
+     avec une unité, une échelle ou des décimales ; heures converties en heure de Paris, jours en
+     lettres, durées. Corpus 26/26 inventés refusés, 21/21 justes acceptés ; golden sets des quatre
+     appelants inchangés.
   4. Plus tard : `proposer_action` ne mène à rien (le résumé est perdu, son empreinte se devine) ; il
      faudra une file d'intentions hors de portée de Claude (étape de la chaîne d'approbation). Chaque
      appel lance un nouveau processus : 1,2 à 1,6 s pour un outil de 8 ms.
@@ -568,7 +581,17 @@ hook au-dessus de 150 ms, premier démarrage après un changement compris ; `bra
   pour le pack routé et pseudonymise ; `cerveau memoire chercher "<texte>" --domaine <pack>` montre
   ce qui serait lu. Mesuré : 51 à 73 ms par requête sur un cerveau d'essai de 3 000 souvenirs ; 59
   tests, dont un qui vérifie qu'aucun fichier du cerveau ne change. Reste : valider la
-  correspondance des packs, mesurer la qualité du classement (B363). ✅ B364 fait le 01/12 : la CI
+  correspondance des packs, mesurer la qualité du classement (B363). ✅ B363 mesuré le 01/12 (mesure
+  seule, `core/memory/` inchangé) : 50 requêtes sur un cerveau d'essai de 3 000 souvenirs ; aucun
+  souvenir interdit rendu (0 sur 14), rappel@5 0,81, MRR 0,80, 41 % de ce qui est rendu attendu, 6
+  requêtes hors domaine sur 8 vides ; planchers du test à ces valeurs (rapport
+  `docs/rapports/memoire-classement-2026-12-01.md`). Pas d'index ni de module propre (P6).
+  ✅ Tes trois corrections faites le 01/12 : `meta.keys` lu, seuil à 40 % du premier souvenir rendu
+  (`min_score_ratio` dans `memory.yaml`), « ton » n'est plus un mot vide : rappel@5 0,81 → 0,91, MRR
+  0,80 → 0,89, rendu attendu 41 % → 78 %, toujours 0 souvenir interdit sur 14, durée inchangée ;
+  planchers relevés. « est » reste un mot vide (il ajoute du bruit). Restent la correspondance des
+  packs et 3 paraphrases sans mot commun.
+  ✅ B364 fait le 01/12 : la CI
   exige la couverture complète des 38 cibles du `Makefile`, et un test échoue si les deux listes
   diffèrent.
 - **Réglages** : 42 fonctions bloquées ; Claude propose une valeur prudente par marqueur, tu fixes

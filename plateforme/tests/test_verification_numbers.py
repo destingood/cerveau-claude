@@ -111,10 +111,92 @@ def test_small_counts_are_checked_too(text: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ["trois options", "la 2e étape", "1er point", "le 3ᵉ", "CAC40", "1. Lire", "M2"]
+    "text",
+    [
+        "trois options",
+        "la 2e étape",
+        "1er point",
+        "le 3ᵉ",
+        "CAC40",
+        "1. Lire",
+        "M2",
+        "mille mercis",  # B34: a bare word stays unread
+        "l'un des fonds",
+        "en deux mille vingt-six",
+        "pour un euro investi",  # an article
+        "des millions d'euros",  # a scale without a count
+        "deux trois fois",
+    ],
 )
 def test_words_ordinals_and_glued_numbers_are_not_read(text: str) -> None:
     assert unmatched_numbers(text, ["rien"]) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "expected", "percent", "currency"),
+    [
+        ("douze pour cent", D("12", "0.12"), True, None),
+        ("trois millions d'euros", D("3000000"), False, "EUR"),
+        ("quatre-vingt-dix-neuf euros", D("99"), False, "EUR"),
+        ("soixante et onze pour cent", D("71", "0.71"), True, None),
+        ("deux virgule cinq pour cent", D("2.5", "0.025"), True, None),
+        ("twelve percent", D("12", "0.12"), True, None),
+        ("quatre-vingts %", D("80", "0.8"), True, None),
+        ("septante-cinq pour cent", D("75", "0.75"), True, None),
+        ("deux milliards", D("2000000000"), False, None),
+        ("deux virgule cinq", D("2.5"), False, None),
+        ("two point five million dollars", D("2500000"), False, "USD"),
+        ("deux virgule cinq milliards d'euros", D("2500000000"), False, "EUR"),
+        ("one hundred and five dollars", D("105"), False, "USD"),
+        ("vingt et un mille euros", D("21000"), False, "EUR"),
+        ("un pour cent", D("1", "0.01"), True, None),
+        ("un million", D("1000000"), False, None),
+    ],
+)
+def test_numbers_in_words_with_a_unit_are_read(
+    text: str, expected: set[Decimal], percent: bool, currency: str | None
+) -> None:
+    """B34: a number in words is read with a percent, a currency, a scale or decimals."""
+    (mention,) = extract_numbers(f"soit {text} environ")
+    assert {r.value for r in mention.readings} == expected
+    assert (mention.text, mention.percent, mention.currency) == (text, percent, currency)
+
+
+def test_a_number_in_words_keeps_its_sign_and_its_place() -> None:
+    text = "un recul de douze pour cent, puis 3 % et trois millions d'euros"
+    found = extract_numbers(text)
+    assert [(m.text, m.sign) for m in found] == [
+        ("douze pour cent", "-"),
+        ("3 %", None),
+        ("trois millions d'euros", None),
+    ]
+    assert [text[m.start : m.end] for m in found] == [m.text for m in found]
+
+
+@pytest.mark.parametrize(
+    ("draft", "source"),
+    [
+        ("douze pour cent", "12 %"),
+        ("12 %", "douze pour cent"),  # a source in words is read the same way
+        ("environ quatorze pour cent", "14,32 %"),
+        ("trois millions d'euros", "3 000 000 €"),
+        ("deux virgule cinq pour cent", "2,5 %"),
+    ],
+)
+def test_a_number_in_words_is_supported_like_digits(draft: str, source: str) -> None:
+    assert unmatched_numbers(f"Le chiffre est {draft}.", [source]) == []
+
+
+@pytest.mark.parametrize(
+    ("draft", "source"),
+    [
+        ("douze pour cent", "13 %"),
+        ("treize millions d'euros", "3 000 000 €"),
+        ("douze pour cent", "12"),  # a percentage is not a bare number (B1.1)
+    ],
+)
+def test_a_number_in_words_without_support(draft: str, source: str) -> None:
+    assert [m.text for m in unmatched_numbers(f"Le chiffre est {draft}.", [source])] == [draft]
 
 
 @pytest.mark.parametrize(

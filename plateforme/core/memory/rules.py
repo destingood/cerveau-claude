@@ -124,6 +124,17 @@ def domains_of(
     return tuple(found)
 
 
+def keywords(value: object) -> str:
+    """``meta.keys``, the keywords, synonyms and sample questions written with a memory
+    (``brainkit/search.py`` indexes them): a text, or a list of texts once a wiki page is edited
+    by hand. Anything else is ignored, never an error."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        return " ".join(item for item in value if isinstance(item, str))
+    return ""
+
+
 def _importance(value: Any) -> int:
     """1 to 5, 3 when unreadable (``store.clamp_importance``)."""
     try:
@@ -148,6 +159,7 @@ class Candidate:
     domains: tuple[str, ...]
     importance: int
     tags: tuple[str, ...]
+    keys: str  # the plugin's keywords and synonyms (meta.keys): ranked, never rendered
 
 
 @dataclass(frozen=True)
@@ -165,7 +177,7 @@ def _candidate(
         return "illisible"
     if nid.startswith(FOREIGN_PREFIX):
         return "ami"
-    meta = node.get("meta") if isinstance(node.get("meta"), dict) else {}
+    meta: Mapping[str, Any] = node["meta"] if isinstance(node.get("meta"), dict) else {}
     if node.get("status", "active") != "active":
         return "inactif"
     if meta.get("superseded_by") or meta.get("merged_into"):
@@ -194,6 +206,7 @@ def _candidate(
         domains=domains_of(node, meta, nodes),
         importance=_importance(node.get("importance", 3)),
         tags=tuple(str(t) for t in tags) if isinstance(tags, list) else (),
+        keys=keywords(meta.get("keys")),
     )
 
 

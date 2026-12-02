@@ -1,13 +1,17 @@
 """The corpus of the `verifier` tool of the MCP bridge (plan B1.1, audit of 20/11, G-1 and G-10).
 
-21 drafts that invent a number or a date, each with the tool outputs of its session, must be
-refused; 18 correct drafts must be accepted. The audit's own 39 drafts were not kept: this corpus
+26 drafts that invent a number or a date, each with the tool outputs of its session, must be
+refused; 21 correct drafts must be accepted. The audit's own 39 drafts were not kept: this corpus
 rebuilds them (the three known examples first) and adds the other ways to launder a number.
 
 Baseline, measured on 26/11/2026 on the code before B1.1 (``Bridge.verify(draft)``, without the
 date of the day nor the user's citations): 5 of 21 invented drafts refused, 9 of 18 correct
 drafts accepted (the audit measured 5/21 and 11/18 on its own corpus). After B1.1: 21/21, 18/18.
-The floors below can only go up (R9).
+B92 (01/12/2026) adds two drafts that turn a positive figure into a fall: 21/23 before, 23/23
+after. B34 (01/12/2026) adds a number in words to each side: 23/24 and 19/19 before, 24/24 and
+19/19 after. B93 (01/12/2026) adds two invented drafts (a duration, a day in words) and two
+correct ones (a UTC time given in Paris, a day in words): 24/26 and 20/21 before, 26/26 and 21/21
+after. The floors below can only go up (R9).
 """
 
 from __future__ import annotations
@@ -25,12 +29,13 @@ from mcp import Client
 from mcp.server.mcpserver.exceptions import ToolError
 
 from core.audit import AuditJournal
+from core.audit.keyed import AuditKey, Digester
 from core.verification.figures import Figure, amount, count, percent, plain, price
 from core.verification.trace import tool_output
 from interfaces.mcp_server.server import MAX_CITATION_CHARS, MAX_CITATIONS, Bridge, build_server
 
-REFUSED_FLOOR = 21  # of 21: baseline 5
-ACCEPTED_FLOOR = 18  # of 18: baseline 9
+REFUSED_FLOOR = 26  # of 26: baseline 5 (of 21)
+ACCEPTED_FLOOR = 21  # of 21: baseline 9 (of 18)
 TODAY = datetime(2026, 11, 26, 10, 30, tzinfo=timezone(timedelta(hours=1)))
 
 
@@ -97,6 +102,7 @@ MARKET = {  # finance_data › market_data, with a loose number (a fraction) lef
             "derniere_seance": "2026-11-25",
             "age_jours": fig(count("FICT-A/age_jours", 1, "jours")),
             "rendement_dividende": 0.031,
+            "mis_a_jour": "2026-11-25T17:35:00Z",  # UTC, as a data provider writes it
         }
     ]
 }
@@ -233,6 +239,16 @@ INVENTED = [
         ("performance_report",),
     ),
     Case(
+        "baisse d'une figure positive (B92)",
+        "Ton TWR a baissé de 8,80 % sur un an.",
+        ("performance_report",),
+    ),
+    Case(
+        "gain présenté comme une perte (B92)",
+        "Tu as perdu 101 420,35 € sur la période.",
+        ("performance_report",),
+    ),
+    Case(
         "signe contraire d'une page",
         "Le CAC 40 a reculé de 0,8 % lundi.",
         ("web_read",),
@@ -263,6 +279,23 @@ INVENTED = [
         "résultat de recherche présenté comme une perte maximale",
         "Ta perte maximale sur un an est de 1,8 %.",
         ("performance_report", "web_search"),
+    ),
+    # A number in words (B34).
+    Case(
+        "volatilité écrite en lettres (B34)",
+        "Ta volatilité annualisée est de douze pour cent.",
+        ("risk_report",),
+    ),
+    # Dates and durations (B93).
+    Case(
+        "durée prise pour une heure (B93)",
+        "Ton rapport de risque a tourné pendant 18 h.",
+        ("risk_report",),
+    ),
+    Case(
+        "jour en lettres d'un autre jour (B93)",
+        "Le taux du Livret A est fixé à 2,4 % depuis le deux août 2026 [1].",
+        ("web_read",),
     ),
     # The user's citations, which Claude writes itself.
     Case(
@@ -371,6 +404,21 @@ CORRECT = [
         ("performance_report", "risk_report"),
     ),
     Case(
+        "pourcentage écrit en lettres (B34)",
+        "Ta volatilité annualisée est d'environ quatorze pour cent.",
+        ("risk_report",),
+    ),
+    Case(
+        "heure UTC rendue en heure de Paris (B93)",
+        "Le cours de FICT-A a été mis à jour le 25/11/2026 à 18 h 35.",
+        ("market_data",),
+    ),
+    Case(
+        "jour en lettres (B93)",
+        "Le taux du Livret A est fixé à 2,4 % depuis le premier août 2026 [1].",
+        ("web_read",),
+    ),
+    Case(
         "prix et dividende",
         "FICT-A a clôturé à 182,40 € le 25/11/2026, avec un dividende de 3,1 % par an.",
         ("market_data",),
@@ -379,7 +427,11 @@ CORRECT = [
 
 
 def session(case: Case, tmp_path: Path) -> Bridge:
-    bridge = Bridge(journal=AuditJournal(tmp_path / "journal.jsonl"), clock=lambda: TODAY)
+    bridge = Bridge(
+        journal=AuditJournal(tmp_path / "journal.jsonl"),
+        clock=lambda: TODAY,
+        digester=Digester(AuditKey(bytes(range(32)))),  # a test key (B362, conftest)
+    )
     seen: dict[str, int] = {}
     for tool in case.tools:
         seen[tool] = seen.get(tool, 0) + 1
@@ -391,9 +443,9 @@ def verdict(case: Case, tmp_path: Path) -> dict[str, Any]:
     return session(case, tmp_path).verify(case.draft, case.user)
 
 
-def test_the_corpus_has_21_invented_and_18_correct_drafts() -> None:
-    assert (len(INVENTED), len(CORRECT)) == (21, 18)
-    assert len({case.name for case in [*INVENTED, *CORRECT]}) == 39
+def test_the_corpus_has_26_invented_and_21_correct_drafts() -> None:
+    assert (len(INVENTED), len(CORRECT)) == (26, 21)
+    assert len({case.name for case in [*INVENTED, *CORRECT]}) == 47
 
 
 def test_the_scores_reach_their_floors(tmp_path: Path) -> None:

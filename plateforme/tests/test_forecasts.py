@@ -14,6 +14,7 @@ from hypothesis import strategies as st
 from typer.testing import CliRunner
 
 from core.audit import AuditJournal, verify
+from core.finance.model import local_date
 from core.finance.schema import SchemaError
 from core.learning.calibration import (
     CalibrationError,
@@ -249,7 +250,9 @@ def _cli(*args: str) -> tuple[int, str]:
 
 
 def test_cli_round_trip(home: Path) -> None:
-    due = (date.today() + timedelta(days=1)).isoformat()
+    # The store dates in Paris (local_date): the machine's own day is a day short between
+    # midnight in Paris and midnight UTC, and the forecast was then refused as due today.
+    due = (local_date(datetime.now(UTC)) + timedelta(days=1)).isoformat()
     code, out = _cli("add", "recherche", "probabilite", "0.8", due, "Le papier est accepté")
     assert code == 0 and "Prévision enregistrée" in out
     fid = out.split(" : ")[1].split(" ")[0]

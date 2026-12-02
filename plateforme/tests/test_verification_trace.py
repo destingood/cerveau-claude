@@ -104,9 +104,55 @@ def test_the_contrary_sign_is_not_traced(draft: str, origin: str) -> None:
     assert (row.traced, row.contrary, row.origin) == (False, True, origin)
 
 
-def test_a_down_word_against_a_positive_figure_is_a_known_limit() -> None:
-    """B35: « a baissé de 8,80 % » may describe a fall in a cost; the reviewer reads it."""
-    assert all(row.traced for row in rows("le TWR a baissé de 8,80 %"))
+def test_a_down_word_against_a_positive_figure_is_contrary() -> None:
+    """B92: « a baissé de 8,80 % » says -8,80 % when the figure is +8,80 % (it was a known
+    limit of B35): only a figure that names a loss or a cost may be given as a magnitude."""
+    (row,) = rows("le TWR a baissé de 8,80 %")
+    assert (row.traced, row.contrary, row.origin) == (
+        False,
+        True,
+        "performance_report#1 › mesures/twr",
+    )
+
+
+LOSSES = ToolOutput(
+    call="risk_report#1",
+    tool="risk_report",
+    figures=(
+        percent("drawdown/maximum", 0.151),  # a tool that gives the drawdown as a magnitude
+        amount("var/historique/99/1/eur", Decimal("23456.78"), "EUR"),
+        amount("valeurs/frais_courtage", Decimal("60"), "EUR"),
+        amount("impots/prelevement", Decimal("128.40"), "EUR"),
+        amount("FICT-A/cloture", Decimal("182.40"), "EUR"),
+        percent("mesures/gain", 0.05),
+    ),
+)
+
+
+@pytest.mark.parametrize(
+    "draft",
+    [
+        "une perte de 15,10 %",  # a drawdown
+        "une perte potentielle de 23 456,78 €",  # a VaR
+        "60,00 € de frais de courtage",  # a cost
+        "un impôt qui fait perdre 128,40 €",
+        "FICT-A a reculé à 182,40 €",  # a level after « à » takes no sign from the words
+        "FICT-A has dropped to 182,40 €",
+    ],
+)
+def test_a_down_word_against_a_loss_a_cost_or_a_level_agrees(draft: str) -> None:
+    """B92: a loss or a cost is often given as a magnitude, and « à 182,40 € » is a level."""
+    found = rows(draft, Evidence([], [LOSSES]))
+    assert found and all(row.traced for row in found)
+
+
+@pytest.mark.parametrize(
+    "draft",
+    ["FICT-A a reculé de 182,40 €", "un gain en baisse de 5 %", "FICT-A a reculé à -182,40 €"],
+)
+def test_a_down_word_or_a_minus_against_another_positive_figure_is_contrary(draft: str) -> None:
+    (row,) = rows(draft, Evidence([], [LOSSES]))
+    assert row.contrary
 
 
 def test_years_and_dates_trace_to_the_tool_texts() -> None:
@@ -260,3 +306,38 @@ def test_any_percentage_display_traces_back_and_its_opposite_is_contrary(ppm: in
     opposite = f"+{shown}" if figure.display.startswith("-") else f"-{shown}"
     (row,) = rows(f"mesure de {opposite}", known)
     assert row.contrary
+
+
+def test_a_utc_time_of_a_tool_traces_to_its_time_in_paris() -> None:
+    """B93: a source 18:00Z supports « 19 h » in winter, never « 19 h UTC »."""
+    feed = Evidence([], [ToolOutput(call="t#1", tool="t", texts=("2026-11-25T18:00:00Z",))])
+    assert origins("à 19 h", feed) == ["t#1"]
+    assert origins("à 18 h UTC", feed) == ["t#1"]
+    assert origins("à 18 h", feed) == ["t#1"]  # as written, as before
+    assert origins("à 19 h UTC", feed) == [None]
+    assert origins("à 20 h", feed) == [None]
+    assert origins("le 25/11/2026 à 19:00", feed) == ["t#1", "t#1"]
+
+
+def test_a_day_in_words_traces_to_its_date() -> None:
+    known = Evidence([], [ToolOutput(call="t#1", tool="t", texts=("2026-03-01",))])
+    assert [(row.kind, row.origin) for row in rows("le premier mars 2026", known)] == [
+        ("date", "t#1")
+    ]
+    assert origins("le deux mars 2026", known) == [None]
+
+
+def test_a_duration_traces_to_a_duration() -> None:
+    """B93: « réunion de 2 h » is a duration of 120 minutes, which « 2 heures » gives."""
+    hours = Evidence([("source [1]", "une réunion de 2 heures")])
+    assert [(r.kind, r.origin) for r in rows("une réunion de 2 h", hours)] == [
+        ("duree", "source [1]")
+    ]
+    minutes = Evidence([("source [1]", "un trajet de 120 minutes")])
+    assert origins("pendant 2 h", minutes) == ["source [1]"]
+    (alone,) = rows("pendant 2 h", Evidence())
+    assert (alone.kind, alone.traced) == ("duree", False)
+    clock = Evidence([("source [1]", "ouverture à 2 h")])
+    assert origins("pendant 2 h", clock) == [None]  # a clock time is no duration
+    assert origins("le train de 2 h", clock) == ["source [1]"]  # « de 2 h » may be either
+    assert [r.kind for r in rows("à 2 h", Evidence())] == ["heure"]
