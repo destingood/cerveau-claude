@@ -1,4 +1,4 @@
-"""Rappel plus juste (étape 29 du plan) : des questions NOUVELLES, absentes de `brain bench` et de test_rappel.py, sur le
+"""Rappel plus juste (étape 24 du plan) : des questions NOUVELLES, absentes de `brain bench` et de test_rappel.py, sur le
 cerveau d'essai fixe de test_rappel.py (213 nœuds, horloge figée au vendredi 20/11/2026), par le vrai hook du message ;
 puis le même cerveau recopié trois fois, comme un cerveau qui a reçu des copies mot pour mot (import, cerveau commun,
 projet dupliqué).
@@ -65,7 +65,7 @@ HELD_OUT = [
                 "ma règle ?", ["t16"], []),
     ("youtube", "Je veux préparer trois idées de vidéos pour janvier. Lesquelles j'avais notées dans ma banque d'idées ?",
      ["y17"], ["e06"]),
-    # relecture de l'étape 29 : « aujourd'hui » pour « en ce moment », quand la question nomme le titre du souvenir
+    # relecture de l'étape 24 : « aujourd'hui » pour « en ce moment », quand la question nomme le titre du souvenir
     ("boutique", "quel est le seuil de livraison gratuite aujourd'hui ?", ["b04"], []),
     ("trading", "quel risque maximum par trade aujourd'hui ?", ["t01", "t22"], []),
     ("trading", "quel est le prix de revient du bitcoin aujourd'hui ?", ["t26"], []),

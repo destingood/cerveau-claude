@@ -1,4 +1,4 @@
-"""Le déménagement (Bloc G du plan, étape 24) : le rétroplanning de skills/demenagement, lancé comme l'utilisateur
+"""Le déménagement (Bloc G du plan, étape 25) : le rétroplanning de skills/demenagement, lancé comme l'utilisateur
 le lance, puis ses à-faire posés dans un vrai cerveau de test.
 
 - la table des démarches : identifiants, repères, un délai légal a toujours une source officielle lue et datée ;

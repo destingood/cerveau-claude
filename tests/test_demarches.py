@@ -1,4 +1,4 @@
-"""Le déménagement, suite (Bloc G du plan, étape 25) : démarches et contrats, lancés comme l'utilisateur les lance.
+"""Le déménagement, suite (Bloc G du plan, étape 26) : démarches et contrats, lancés comme l'utilisateur les lance.
 
 - les tables : chaque ligne des démarches et des organismes a sa source officielle lue et datée, ou se dit « usage » ;
 - quitter un logement-foyer (foyer de jeunes travailleurs) : préavis de 8 jours, pas celui d'un bail ;
@@ -89,7 +89,7 @@ for name, table in (("démarches", plan_table), ("organismes", org_table)):
     check({t["source"] for t in table["taches"] if t.get("source")} == set(table["sources"]),
           f"table des {name} : chaque source citée a son adresse, aucune adresse sans ligne")
 sourced = [t["id"] for t in plan_table["taches"] if t.get("source")]
-check(len(sourced) >= 20, f"table des démarches : {len(sourced)} lignes sourcées (9 avant l'étape 25)", sourced)
+check(len(sourced) >= 20, f"table des démarches : {len(sourced)} lignes sourcées (9 avant l'étape 26)", sourced)
 broken = copy.deepcopy(plan_table)
 row = next(t for t in broken["taches"] if t.get("usage"))
 del row["usage"]

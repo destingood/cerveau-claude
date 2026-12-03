@@ -54,11 +54,11 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
    « A remplace B » avec date de fin, PageRank, vue 3D avec curseur. Il reste quatre manques, donc quatre
    étapes (10 à 13) : les réglages Claude Code du dépôt, le temps dans le modèle de données, le rappel et
    les piliers, la vue 3D rejouable. Les quatre étapes sont faites le 24/11, sur Opus 5.5 (cerveau 8.36.0) : le Bloc E est terminé.
-9. **Le déménagement** (03/12, Bloc G du §9). Tu déménages dans moins d'un mois. Cinq étapes (24 à 28) : le
+9. **Le déménagement** (03/12, Bloc G du §9). Tu déménages dans moins d'un mois. Cinq étapes (25 à 29) : le
    rétroplanning en à-faire datés, les démarches et contrats, la logistique et l'inventaire, le budget et les aides,
-   l'après. Les étapes 24 à 27 sont faites (03/12, cerveau 8.47.0 à 8.50.0) ; la 28 attend ton GO.
-   Hors bloc, aussi le 03/12 : le conseil (étape 23, 8.46.0, déjà dans `main`) et un rappel plus juste
-   (étape 29, 8.51.0).
+   l'après. Les étapes 25 à 28 sont faites (03/12, cerveau 8.48.0 à 8.51.0) ; la 29 attend ton GO.
+   Hors bloc, aussi le 03/12 : le conseil (étape 23, 8.46.0) et un rappel plus juste (étape 24,
+   8.47.0), tous deux déjà dans `main`.
 10. **Ce qu'apporte khoj** (03/12, Bloc H du §9), sept étapes, de 30 à 36 (la 30 est faite, 8.52.0), à faire sur Opus 5.5 :
     - la recherche filtrée (`+mot`, `-mot`, `depuis:octobre`, `projet:`) ;
     - le wiki interrogeable par passages (`brain doc cherche | grep | voir | ls`) ;
@@ -108,12 +108,12 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
 | 03/12 | « khoj : prends tout ce qui est bien, adapte-le à mon cerveau et fais le plan pour Opus » | Bloc H, étapes 30 à 36. Tes réponses : tout ; documents = le wiki et le coffre ; automatisations sans modèle |
 | 03/12 | Une règle pour ne plus redemander chaque commande PowerShell ; puis « GO étape 23 » | Règle « Commandes à donner à l'utilisateur » dans le `CLAUDE.md` (PowerShell 5.1) ; étape 23 de khoj faite, devenue l'étape 30 (8.52.0) |
 | 03/12 | « Intègre ça au cerveau » (skill llm-council, github.com/aiwithremy/claude-skills-llm-council) | Étape 23 (8.46.0) : la skill conseil, cinq avis, relecture anonyme, verdict. Tes réponses : lancée seule sur une vraie décision ; mémoire rappelée avant, verdict retenu ; 11 sous-agents, conseillers sur Sonnet ; version complète |
-| 03/12 | « Fais un plan pour que le cerveau soit le meilleur sur tous les aspects d'un déménagement » | Bloc G, étapes 24 à 28 (23 à 27 dans sa PR). Tes réponses : ton déménagement de logement, dans moins d'un mois, locataire vers locataire, même ville, avec activité pro à domicile, véhicule, à plusieurs, sans enfant ni animal (corrigé le même jour) ; les quatre aspects ; le plan seulement |
-| 03/12 | « Go étape 23 » | Étape 24 du déménagement faite (cerveau 8.47.0) : skill `demenagement`, la 25e, table de 54 démarches, rétroplanning daté, `brain todo -p`, ligne « +N échéances » au démarrage. Tes dates et le détail de ton logement restent hors de ce dépôt, qui est public |
-| 03/12 | « Go étape 24 » | Étape 25 du déménagement faite (cerveau 8.48.0) : qui prévenir (`organismes.csv`), lettres à compléter, état des lieux par logement, départ d'un logement-foyer ; 20 démarches et 14 organismes sur fiches officielles lues |
-| 03/12 | « Go étape 25 » | Étape 26 du déménagement faite (cerveau 8.49.0) : inventaire et volume, utilitaire et trajets, box, cartons au marqueur, « où est… », devis à volume égal, jour J. Tes réponses : meubles en partie au foyer, un box, utilitaire à choisir, étiquettes au marqueur |
-| 03/12 | « Go étape 26 » | Étape 27 du déménagement faite (cerveau 8.50.0) : budget prévu et réel, qui doit combien à qui au centime, activité à part ; aides posées en questions avec leur fiche (aide au logement, FSL, Loca-Pass, Visale, chèque énergie, prime). Tes réponses : prises en compte hors du dépôt |
-| 03/12 | « Fusionne tout les chose de claude et comite » | Les huit PR ouvertes réunies (#53 à #60) : le 29/02 d'une année bissextile, `test_temps` indépendant du calendrier, le rappel plus juste, la recherche filtrée, le conseil et le déménagement. Quatre « étape 23 » renumérotées : conseil 23 (déjà dans `main`), déménagement 24 à 28, rappel 29, khoj 30 à 36 (Bloc H) ; une version par étape faite, jusqu'à 8.52.0 |
+| 03/12 | « Fais un plan pour que le cerveau soit le meilleur sur tous les aspects d'un déménagement » | Bloc G, étapes 25 à 29 (23 à 27 dans sa PR). Tes réponses : ton déménagement de logement, dans moins d'un mois, locataire vers locataire, même ville, avec activité pro à domicile, véhicule, à plusieurs, sans enfant ni animal (corrigé le même jour) ; les quatre aspects ; le plan seulement |
+| 03/12 | « Go étape 23 » | Étape 25 du déménagement faite (cerveau 8.48.0) : skill `demenagement`, la 25e, table de 54 démarches, rétroplanning daté, `brain todo -p`, ligne « +N échéances » au démarrage. Tes dates et le détail de ton logement restent hors de ce dépôt, qui est public |
+| 03/12 | « Go étape 24 » | Étape 26 du déménagement faite (cerveau 8.49.0) : qui prévenir (`organismes.csv`), lettres à compléter, état des lieux par logement, départ d'un logement-foyer ; 20 démarches et 14 organismes sur fiches officielles lues |
+| 03/12 | « Go étape 25 » | Étape 27 du déménagement faite (cerveau 8.50.0) : inventaire et volume, utilitaire et trajets, box, cartons au marqueur, « où est… », devis à volume égal, jour J. Tes réponses : meubles en partie au foyer, un box, utilitaire à choisir, étiquettes au marqueur |
+| 03/12 | « Go étape 26 » | Étape 28 du déménagement faite (cerveau 8.51.0) : budget prévu et réel, qui doit combien à qui au centime, activité à part ; aides posées en questions avec leur fiche (aide au logement, FSL, Loca-Pass, Visale, chèque énergie, prime). Tes réponses : prises en compte hors du dépôt |
+| 03/12 | « Fusionne tout les chose de claude et comite » | Les huit PR ouvertes réunies (#53 à #60) : le 29/02 d'une année bissextile, `test_temps` indépendant du calendrier, le rappel plus juste, la recherche filtrée, le conseil et le déménagement. Quatre « étape 23 » renumérotées : conseil 23 et rappel 24 (déjà dans `main`), déménagement 25 à 29, khoj 30 à 36 (Bloc H) ; une version par étape faite, jusqu'à 8.52.0 |
 
 ## 2. Comment l'audit a été fait, et ses limites
 
@@ -1298,237 +1298,10 @@ l'original, conseillers et relecteurs sur Sonnet, président sur le modèle de l
 - Tests : `test_skills_regroupees` (288), `test_declencheurs` (69 demandes, 46 phrases voisines, aucun faux
   déclenchement).
 
-### Bloc G — Le déménagement (plugin, étapes 24 à 28)
+### Le rappel plus juste (plugin, étape 24)
 
-Ta demande du 03/12 : « fais un plan pour que le cerveau soit le meilleur sur tous les aspects d'un déménagement ».
-Tes réponses du 03/12 : un déménagement de logement, le tien ; dans moins d'un mois ; locataire vers locataire ; même
-ville ou tout près ; avec une activité pro à domicile, un véhicule, et à plusieurs ; sans enfant ni animal (ta
-correction du 03/12). Les quatre aspects comptent : calendrier et rappels, démarches et contrats, logistique et
-inventaire, budget et aides. Résultat demandé d'abord : ce bloc dans le plan ; puis ton « go étape 23 » le 03/12.
-Chaque étape suivante attend ton GO. Tes dates et le détail de ton logement ne sont pas écrits ici : ce dépôt est
-public, ils vont dans ton dossier du déménagement, sur ton PC.
-
-**Ce que le cerveau a déjà** (lu dans le code le 03/12) :
-- des à-faire datés : `brain add -t todo --due "dans 2 semaines"`, `brain todo` trié par échéance (⚠️ en retard, ⏰ à
-  3 jours), `brain done` ;
-- au démarrage, la section « ⏰ Échéances » : les à-faire dus dans les 7 jours (`due.days_ahead`), 6 au plus ;
-- le temps : `--depuis`, `--jusqu` et `supersede` ferment un fait à sa date (l'ancienne adresse, l'ancien contrat) ;
-- la vie privée : le domaine « perso » ne part jamais dans le cerveau commun (`commun_prive.py`) ;
-- la skill factures-recus pour ranger les justificatifs, cuisine-moi pour être interrogé avant de décider.
-
-**Ce qui manque** :
-1. Rien ne fabrique le rétroplanning : la liste des tâches datées d'après ta date et ta situation.
-2. Le démarrage montre 6 échéances et ne dit pas qu'il y en a d'autres ; la dernière semaine en compte plus.
-3. Aucune liste des démarches avec leur délai, leur preuve à garder et leur source officielle.
-4. Aucun outil pour l'inventaire, le volume, les cartons et la comparaison des devis.
-5. Aucun budget prévu et réel, ni partage des dépenses entre plusieurs personnes.
-6. Aucune skill : « je déménage » ne déclenche rien.
-
-**« Le meilleur », mesuré** (chaque ligne devient un test) :
-- *rien d'oublié* : pour 8 situations types écrites à la main (dont la tienne), la liste produite contient toutes les
-  démarches attendues et aucune hors sujet ; chaque démarche des listes publiques (service-public.gouv.fr, La Poste)
-  est dans la liste du cerveau ou écartée avec sa raison ;
-- *dates justes* : calculées par un script, jamais par le modèle ; une date déjà passée est dite en retard ;
-- *sourcé* : chaque délai et chaque montant porte sa source officielle et la date de lecture ; au-delà de 12 mois le
-  script le signale « à relire » ;
-- *au bon moment* : ce qui est dû revient au démarrage, sans allonger le texte du démarrage dans le cas courant ;
-- *privé* : rien ne sort du PC ; souvenirs en domaine « perso », `--commun non`, sans adresse ni montant ;
-- *budgets tenus* : liste des skills sous 5 000 caractères (4 760 après l'étape 24), hooks sous 150 ms, rappel à 58 sur 62.
-
-**Choix de construction** :
-- Un « dossier du déménagement » sur ton PC, hors de `~/.claude`, en CSV qui s'ouvrent dans Excel (point-virgule,
-  virgule décimale, comme factures-recus) : `plan.csv`, `organismes.csv`, `inventaire.csv`, `cartons.csv`,
-  `devis.csv`, `budget.csv`.
-- Dans le cerveau : un projet « déménagement » (ce dossier), les à-faire datés et tes décisions. Ni l'inventaire ni
-  les montants : 200 objets en souvenirs feraient baisser le rappel pour tout le reste.
-- Aucun nouveau champ dans `graph.json` : pas de migration, rien à ajouter au mode wiki.
-- Bibliothèque standard, aucun réseau. Le cerveau prépare, tu envoies : aucune lettre, résiliation ou demande d'aide
-  ne part sans toi.
-- Écarté : résilier ou souscrire à ta place, relever des prix de déménageurs sur des sites, inventer un prix de
-  marché, donner un conseil juridique (l'ADIL de ton département renseigne gratuitement).
-
-**Étape 24 — Le rétroplanning en à-faire datés** : **faite le 03/12** (cerveau 8.47.0, PR #53 ; la première, parce
-que tu pars dans moins d'un mois). Ce qui est livré, et les écarts avec ce qui était prévu ci-dessous :
-- `skills/demenagement/` : `SKILL.md`, `scripts/demenagement.py` (`plan`, `fait`, `a-faire`, `controle`),
-  `references/demarches.json` (54 démarches ; 7 fiches officielles lues le 03/12, dont F31300 pour l'assurance du
-  locataire et F36250 pour l'adresse d'une entreprise individuelle). 9 démarches portent une de ces sources, 45 sont
-  des usages : le script le dit à chaque plan (« sans source officielle lue »), et `controle` signale une lecture de
-  plus de 12 mois.
-- Une échéance est la date conseillée, ou aujourd'hui si elle est passée, jamais au-delà de la date limite ; une
-  limite déjà passée reste affichée telle quelle, « date limite passée ». Relancé, le plan garde ce qui est fait et
-  ce qui est posé ; une démarche qui ne te concerne plus est marquée « retirée », pas effacée.
-- `brain todo -p <projet>` ; au démarrage, au-delà de 6 échéances : « … +N échéances : `todo` ».
-- Écarts : les déclencheurs « changement d'adresse » et « état des lieux » seuls partaient sur une adresse de
-  livraison ou un autre sujet ; ils sont devenus des tournures entières (« déclarer mon changement d'adresse »,
-  « état des lieux de sortie »…). Les essais du script sont dans `tests/test_demenagement.py` (73 vérifications),
-  `test_scripts_skills` ne change pas. La liste des skills fait 4 760 caractères : il en reste 240.
-- Limites connues : « déménager ma boutique sur Shopify » sort en « peut-être » ; « mon voisin déménage » déclenche
-  la skill. La table ne connaît que la France ; un départ de propriétaire (vente) n'a que les démarches communes.
-
-Ce qui était prévu :
-1. Skill `demenagement`, la 24e : description qui dit quand s'en servir ; déclencheurs (« je déménage », « mon
-   déménagement », « changement d'adresse », « état des lieux »…) ; phrases négatives (« déménager le cerveau sur un
-   autre PC » → `brain backup`, « migrer ma boutique », « déménager un serveur »).
-2. `scripts/demenagement.py plan --date JJ/MM/AAAA` avec ta situation (statut, distance, véhicule, activité pro,
-   enfants, animaux, à plusieurs) → `plan.csv` : tâche, date conseillée, date limite, pour qui, preuve à garder,
-   source. Les tâches viennent d'une table `references/demarches.json`, pas du modèle.
-3. Mode « moins d'un mois » : une tâche dont la date conseillée est passée sort en tête, « à faire tout de suite »,
-   triée par date limite (délai légal, puis délai du fournisseur : internet d'abord).
-4. Mise en à-faire : les commandes `brain add -t todo --due … --id demenagement-…` sont montrées, puis lancées après
-   ton « oui ». Relancé après un changement de date, le plan déplace les à-faire sans doublon (identifiants fixes).
-5. Démarrage : au-delà de 6 échéances, une ligne « + N autres : `brain todo` », les retards d'abord ; `brain todo -p
-   <projet>` pour ne voir que le déménagement.
-- Tests : nouveau `tests/test_demenagement.py` (situations types, dates, mode urgent, relance sans doublon) ;
-  `test_skills_regroupees` (24 skills, liste sous 5 000) ; `test_declencheurs` (3 demandes, 2 phrases voisines) ;
-  `test_scripts_skills` ; `test_demarrage` et `test_consommation` (texte du démarrage pas plus long avec 6 échéances
-  ou moins).
-
-**Étape 25 — Démarches et contrats** : **faite le 03/12** (cerveau 8.48.0, PR #53). Ce qui est livré, et les écarts
-avec ce qui était prévu ci-dessous :
-- `scripts/demarches.py` (nouveau module, chargé seulement par ses commandes) et quatre commandes de plus :
-  `organismes` (écrit `organismes.csv` : 31 organismes, une ligne par adulte pour ce qui est personnel ; ton nom
-  d'organisme, tes lignes ajoutées et ce qui est fait sont gardés d'une fois sur l'autre ; « en une seule démarche en
-  ligne » regroupe ce que prévient le service de changement d'adresse), `demarches` (ce qui reste, les retards
-  d'abord, sans rien réécrire), `lettre` et `etat-des-lieux`. `fait` accepte aussi les lignes d'`organismes.csv`.
-- Écart : un nouveau cas de départ, **le logement-foyer** (foyer de jeunes travailleurs, résidence sociale) :
-  préavis de 8 jours compté de la réception (F2018), dépôt rendu sous 15 jours dans un foyer conventionné
-  (art. R353-159 du CCH, Légifrance) ; pas de bailleur, d'état des lieux de bail ni de compteur à son nom.
-- Lettres dans `assets/lettres/` : congé du bail (préavis et motif écrits par le script), congé du foyer,
-  résiliation d'un contrat, changement d'adresse. Dates calculées (« doit être reçue le … au plus tard »), le reste
-  entre `[À COMPLÉTER : …]`, jamais réécrite sans `--refaire`, rien n'est envoyé.
-- Écart : un fichier d'état des lieux **par logement** (`--logement ancien|nouveau`), entrée et sortie côte à côte
-  pour la même pièce ; `--ecarts` liste ce qui s'est abîmé entre les deux.
-- Sources lues le 03/12 : 20 des 57 démarches et 14 des 31 organismes. Nouvelles fiches : F2018, F10827 (prévenir
-  l'assureur, résiliation sans frais 1 mois après), F31270 (10 jours pour compléter l'état des lieux d'entrée),
-  F33671, F33902 (pas de congé légal pour déménager), F23509 (jusqu'à 2 mois pour le stationnement du camion), R11193
-  (ce que prévient le service en ligne, à la place d'A18901), F827, F383, F22486, F34240, F2160 ; le meublé, 1 mois
-  (F1168). Les autres lignes portent `"usage": true`, et `controle` refuse une ligne qui n'a ni l'un ni l'autre.
-- Reste non vérifié : le délai pour l'assurance auto (seulement déduit du code des assurances, L113-2), la CFE
-  après un déménagement d'activité, la réexpédition et l'énergie (sources hors `.gouv.fr` : laposte.fr,
-  energie-info.fr), le cas d'une société. Deux fiches lues ont une date de vérification ancienne : F36250 (01/2024)
-  et F23509 (12/2024).
-- Tests : `tests/test_demarches.py` (67 vérifications : tables, situation de foyer, `organismes.csv` gardé, lettres
-  sans donnée d'exemple, état des lieux) ; `test_declencheurs` (2 demandes et 1 phrase voisine de plus).
-  `test_demenagement` garde ses 8 situations.
-
-Ce qui était prévu : `organismes.csv` : organisme, qui (chacun de vous a les siens),
-quoi, quand, fait le, preuve. `demenagement.py demarches` dit ce qui reste et ce qui est en retard. Pour ta situation :
-- *Logement quitté* : congé et préavis — 1 mois en zone tendue si la lettre le dit, 3 mois sinon (service-public.gouv.fr
-  F1168, lu le 03/12) ; état des lieux de sortie (liste pièce par pièce, photos datées) ; relevés des compteurs ;
-  remise des clés ; dépôt de garantie rendu sous 1 mois au plus quand l'état des lieux de sortie est conforme à celui
-  d'entrée (F31269, lu le 03/12) : un à-faire de relance est posé à cette date.
-- *Logement d'arrivée* : bail, assurance habitation avant la remise des clés, état des lieux d'entrée, énergie, eau,
-  internet (le délai le plus long : lancé en premier).
-- *Adresse* : le service « Je change de coordonnées » de service-public.gouv.fr prévient plus de 30 organismes en une
-  démarche (A18901, lu le 03/12) ; le reste un par un (banque, assurances, mutuelle, employeur, abonnements) ;
-  réexpédition du courrier.
-- *Véhicule* : adresse du certificat d'immatriculation dans le mois qui suit (F12118, lu le 03/12) ; assurance auto ;
-  stationnement.
-- *Activité pro à domicile* : adresse de l'entreprise, URSSAF, impôts, banque pro, mentions légales et CGV des
-  boutiques, adresse de retour des colis (lien avec la skill ecommerce, référence 10). Lu le 03/12 (F36250) : une
-  entreprise individuelle déclare sa nouvelle adresse sur le guichet des formalités des entreprises ; le délai et le
-  cas d'une société restent à lire à l'étape, selon la forme de ton activité.
-- *Enfants et animaux* (pas ton cas, mais la skill sert à d'autres) : école, crèche, périscolaire, médecin ; fichier
-  d'identification de l'animal, vétérinaire. À vérifier à l'étape.
-- Modèles de lettres dans `assets/` (congé, résiliation, changement d'adresse), à trous ; listes d'état des lieux
-  d'entrée et de sortie, comparables.
-- Tests : chaque ligne de `demarches.json` a une source et une date de lecture ; 8 situations types ; aucune lettre
-  ne contient une donnée d'exemple laissée en place.
-
-**Étape 26 — Logistique et inventaire** : **faite le 03/12** (cerveau 8.49.0, PR #53). Tes réponses du 03/12 :
-meubles en partie au foyer, un box, utilitaire à choisir d'après le volume, étiquettes au marqueur. Ce qui est
-livré, et les écarts avec ce qui était prévu ci-dessous :
-- `scripts/logistique.py` (nouveau module) et six commandes : `inventaire` (les objets à compter dans chaque pièce, le
-  volume marge comprise, l'utilitaire et le nombre de trajets), `carton`, `cartons`, `ou`, `devis`, `jour-j`.
-- `references/volumes.json` : 52 objets avec leurs autres noms, les objets proposés pour 12 pièces, la marge (20 %),
-  les tailles d'utilitaire (3 à 20 m³), le rythme de chargement. Ce sont des usages, sans source officielle :
-  l'inventaire et le jour J le disent, et `controle` vérifie la table (volume positif, aucun nom pour deux objets).
-- Écart : deux sorts de plus, « rester » (ce qui appartient au foyer ou au bailleur) et « acheter » (à trouver pour
-  le logement vide, à faire livrer à partir du jour des clés), et un lieu « box » : trajets logement → nouveau, box
-  → nouveau, logement → box. Un départ de foyer vers un logement vide rappelle ce qui manque le premier soir.
-- Écart : pas d'étiquettes à imprimer (ta réponse : au marqueur). `carton` et `cartons` disent quoi écrire :
-  numéro, pièce, FRAGILE, PRO ; jamais le contenu, qui reste dans le fichier. `ou` cherche sans accents ni pluriels.
-- `devis` : un déménageur se compare à volume égal (±15 % de l'inventaire), un utilitaire par sa contenance (trop
-  petit : le nombre de trajets) ; un prix manquant reste « à demander ».
-- `jour-j` : déroulé au quart d'heure (retrait et retour de l'utilitaire, chargement, trajet, déchargement, pause
-  repas, état des lieux et clés), qui fait quoi, écrit dans `jour-j.txt` ; un trajet d'une autre région se demande.
-- Tests : `tests/test_logistique.py` (40 vérifications : table, mots, volumes exacts, utilitaire, sorts, cartons,
-  recherche, devis, jour J).
-
-Ce qui était prévu :
-1. `inventaire.csv` pièce par pièce, avec le sort de chaque objet (garder, vendre, donner, jeter) → volume estimé
-   d'après une table de volumes types, marge annoncée ; nombre de cartons ; taille de l'utilitaire ou nombre de
-   trajets (même ville : plusieurs trajets possibles).
-2. `devis.csv` : déménageurs comparés à volume égal (prix, formule, assurance, acompte, date), et face à « utilitaire
-   et amis » (location, kilomètres, carburant, matériel). Les prix sont ceux de tes devis, jamais estimés.
-3. `cartons.csv` : numéro, pièce d'arrivée, contenu, fragile, à qui, perso ou pro. Étiquettes à imprimer (page HTML).
-   `demenagement.py ou grille-pain` → « carton 12, cuisine ». Cartons « premier soir », enfants, animaux, et le stock
-   de la boutique à part, pour continuer d'expédier.
-4. Jour J : déroulé heure par heure, qui fait quoi, garde des enfants et des animaux, stationnement, clés.
-- Tests : volumes et arrondis, comparaison à volume égal, recherche sans accents ni pluriels, étiquettes sans donnée
-  privée en dehors du numéro et de la pièce.
-
-**Étape 27 — Budget et aides** : **faite le 03/12** (cerveau 8.50.0, PR #53). Tes réponses du 03/12 (à deux, les
-parts, les aides déjà demandées, l'activité à part) sont prises en compte, hors de ce dépôt. Ce qui est livré, et les écarts avec ce qui était prévu ci-dessous :
-- `scripts/budget.py` (nouveau module), deux commandes. `budget` : `budget.csv` d'après la situation (24 postes dans
-  `references/budget.json`, dont le double loyer compté en jours, l'activité marquée « pro » et le dépôt rendu en
-  rentrée) ; aucun montant inventé ; totaux au centime, écarts prévu-réel du plus gros dépassement aux économies,
-  montant illisible dit (code 1). `--parts "Prénom 50, Prénom 50"` (gardées) : qui doit combien à qui, au centime,
-  en virements les moins nombreux ; « offert » (cadeau d'un proche) et l'activité hors du partage.
-- `aides` : `aides.csv` (statut possible, à vérifier ou écartée ; date ; fiche ; ce que tu notes : demandée le,
-  réponse, montant reçu, qui revient dans le budget). Les conditions inconnues (âge, emploi, difficultés à payer,
-  chèque énergie) deviennent des questions avec leur option (`plan --moins-30`, `--non-salarie`…) : une aide n'entre
-  dans le plan qu'une fois ses conditions dites vraies. `controle` refuse une aide sans fiche lue ni organisme, et
-  toute condition mal écrite.
-- Aides de la table, fiches lues le 03/12 : aide au logement (nouvelle demande pour le nouveau logement, F827) ; prime
-  de déménagement (F2008) ; FSL, par une assistante sociale, prêt ou subvention selon le département (F1334, aucun
-  délai écrit : aucun inventé) ; avance Loca-Pass, au plus tard 2 mois après l'entrée, 1 200 € au plus (F18490 :
-  salarié du privé, ou moins de 30 ans en alternance, en recherche d'emploi ou en emploi non permanent) ; garantie
-  Visale, avant la signature du bail (F33453 : pas en logement social pour un moins de 30 ans qui n'est ni étudiant
-  ni alternant ; salarié de plus de 30 ans : logement privé) ; chèque énergie, pas de frais de mise en service
-  (F33667).
-- Écarts : les étudiants ne sont pas encore une condition (Loca-Pass et Visale leur sont ouverts) ; Mobili-Jeune et
-  l'aide mobilité d'Action Logement ne sont décrites que sur actionlogement.fr, pas sur une fiche officielle : hors
-  de la table. Pour l'activité, la micro-entreprise a un abattement forfaitaire (F23267) : les frais réels du
-  déménagement ne se déduisent pas, ils sont seulement séparés.
-- Fusion de `main` le 03/12 (PR #54, la skill conseil, elle aussi « étape 23 » de son côté) : 25 skills. Leur liste
-  passait à 5 016 caractères ; la description du déménagement est raccourcie (« dates, démarches, cartons, budget,
-  aides »), la liste fait 4 996 caractères sous la limite de 5 000, inchangée. Il n'en reste que 4 : la prochaine
-  skill demandera de raccourcir d'autres descriptions.
-- Tests : `tests/test_budget.py` (32 vérifications, dont 11 664 situations où aucune aide n'est proposée hors de ses
-  conditions et où une condition dite fausse écarte l'aide).
-
-Ce qui était prévu :
-1. `budget.csv` : prévu et réel par poste (déménageur ou utilitaire, cartons, double loyer, dépôts de garantie,
-   compteurs, internet, réexpédition, ménage, garde) ; qui a payé → ce que chacun doit à l'autre. Calculs par le
-   script.
-2. Justificatifs rangés par factures-recus ; une dépense de l'activité et une dépense perso ne se mélangent pas.
-3. Aides : des questions d'éligibilité, jamais une promesse. Prime de déménagement : au moins 3 enfants à charge,
-   demande dans les 6 mois qui suivent (F2008, lu le 03/12). Aides au logement à mettre à jour, Action Logement, FSL :
-   à vérifier à l'étape. Chaque aide possible devient un à-faire avec sa date limite.
-- Tests : soldes entre 2 et 4 personnes, écart prévu-réel, aucune aide proposée hors de ses conditions.
-
-**Étape 28 — Après, et la preuve** (S à M, 8.53.0).
-1. De J+1 à J+60 : ce qui a un délai après le déménagement (certificat d'immatriculation, dépôt de garantie, prime) ;
-   `demenagement.py bilan` : fait, en retard, prévu contre réel.
-2. Mémoire à jour : les souvenirs qui portent l'ancienne adresse ou un ancien contrat sont listés, et remplacés après
-   ton accord avec leur date (`supersede`).
-3. Clôture : projet archivé, ce qui a servi gardé en un souvenir, les CSV restent sur ton PC.
-4. La preuve : le contrôle des 8 situations et la comparaison avec les listes publiques, dans les tests.
-
-**Ordre** : 24, 25, 26, 27, 28. Les étapes 24 et 25 servent avant ton départ ; 26 et 27 pendant ; 28 après. Une
-version n'arrive sur ton PC qu'une fois sa PR fusionnée : si une étape n'est pas prête à temps, le rétroplanning se
-fait à la main dans une session sur ton PC, avec les commandes d'aujourd'hui (`brain add -t todo --due`).
-
-**Ce qu'il me faut encore de toi** : tes réponses du 03/12 (date, remises de clés, logement, congé, activité,
-transport, meubles, box, parts, aides) sont prises en compte, hors de ce dépôt. Pour l'étape 28 : ce que deviennent
-le box et son contenu après le déménagement, et si les souvenirs du cerveau qui portent l'ancienne adresse peuvent être
-remplacés d'un coup ou un par un. Décisions : E23 à E26 au §10.
-
-### Le rappel plus juste (plugin, étape 29)
-
-**Étape 29 — Rappel plus juste** (les points faibles de `brain bench` : faux rappels, questions larges, deux souvenirs
-à la fois, classement de `brain q`). **Faite le 03/12** (cerveau 8.51.0).
+**Étape 24 — Rappel plus juste** (les points faibles de `brain bench` : faux rappels, questions larges, deux souvenirs
+à la fois, classement de `brain q`). **Faite le 03/12** (cerveau 8.47.0, PR #60).
 - Mesuré d'abord. Le cerveau que `brain bench` lit ici (594 souvenirs) est le cerveau d'essai de `test_rappel`
   copié trois fois, mot pour mot (identifiants -2 et -3, projets boutique-2…). Pas de mesure sur ton vrai cerveau :
   il est sur ton PC.
@@ -1584,6 +1357,233 @@ remplacés d'un coup ou un par un. Décisions : E23 à E26 au §10.
     aujourd'hui (étiquette, importance) compte comme écrit aujourd'hui.
 - Au passage : le hook du cerveau a refusé une commande Python qui aurait ajouté cette ligne au banc (« cerveau
   lancé par une expansion… : refusé (ADR-077) »), puis un `rm -rf` dans le dossier temporaire. Non contournés.
+
+### Bloc G — Le déménagement (plugin, étapes 25 à 29)
+
+Ta demande du 03/12 : « fais un plan pour que le cerveau soit le meilleur sur tous les aspects d'un déménagement ».
+Tes réponses du 03/12 : un déménagement de logement, le tien ; dans moins d'un mois ; locataire vers locataire ; même
+ville ou tout près ; avec une activité pro à domicile, un véhicule, et à plusieurs ; sans enfant ni animal (ta
+correction du 03/12). Les quatre aspects comptent : calendrier et rappels, démarches et contrats, logistique et
+inventaire, budget et aides. Résultat demandé d'abord : ce bloc dans le plan ; puis ton « go étape 23 » le 03/12.
+Chaque étape suivante attend ton GO. Tes dates et le détail de ton logement ne sont pas écrits ici : ce dépôt est
+public, ils vont dans ton dossier du déménagement, sur ton PC.
+
+**Ce que le cerveau a déjà** (lu dans le code le 03/12) :
+- des à-faire datés : `brain add -t todo --due "dans 2 semaines"`, `brain todo` trié par échéance (⚠️ en retard, ⏰ à
+  3 jours), `brain done` ;
+- au démarrage, la section « ⏰ Échéances » : les à-faire dus dans les 7 jours (`due.days_ahead`), 6 au plus ;
+- le temps : `--depuis`, `--jusqu` et `supersede` ferment un fait à sa date (l'ancienne adresse, l'ancien contrat) ;
+- la vie privée : le domaine « perso » ne part jamais dans le cerveau commun (`commun_prive.py`) ;
+- la skill factures-recus pour ranger les justificatifs, cuisine-moi pour être interrogé avant de décider.
+
+**Ce qui manque** :
+1. Rien ne fabrique le rétroplanning : la liste des tâches datées d'après ta date et ta situation.
+2. Le démarrage montre 6 échéances et ne dit pas qu'il y en a d'autres ; la dernière semaine en compte plus.
+3. Aucune liste des démarches avec leur délai, leur preuve à garder et leur source officielle.
+4. Aucun outil pour l'inventaire, le volume, les cartons et la comparaison des devis.
+5. Aucun budget prévu et réel, ni partage des dépenses entre plusieurs personnes.
+6. Aucune skill : « je déménage » ne déclenche rien.
+
+**« Le meilleur », mesuré** (chaque ligne devient un test) :
+- *rien d'oublié* : pour 8 situations types écrites à la main (dont la tienne), la liste produite contient toutes les
+  démarches attendues et aucune hors sujet ; chaque démarche des listes publiques (service-public.gouv.fr, La Poste)
+  est dans la liste du cerveau ou écartée avec sa raison ;
+- *dates justes* : calculées par un script, jamais par le modèle ; une date déjà passée est dite en retard ;
+- *sourcé* : chaque délai et chaque montant porte sa source officielle et la date de lecture ; au-delà de 12 mois le
+  script le signale « à relire » ;
+- *au bon moment* : ce qui est dû revient au démarrage, sans allonger le texte du démarrage dans le cas courant ;
+- *privé* : rien ne sort du PC ; souvenirs en domaine « perso », `--commun non`, sans adresse ni montant ;
+- *budgets tenus* : liste des skills sous 5 000 caractères (4 760 après l'étape 25), hooks sous 150 ms, rappel à 58 sur 62.
+
+**Choix de construction** :
+- Un « dossier du déménagement » sur ton PC, hors de `~/.claude`, en CSV qui s'ouvrent dans Excel (point-virgule,
+  virgule décimale, comme factures-recus) : `plan.csv`, `organismes.csv`, `inventaire.csv`, `cartons.csv`,
+  `devis.csv`, `budget.csv`.
+- Dans le cerveau : un projet « déménagement » (ce dossier), les à-faire datés et tes décisions. Ni l'inventaire ni
+  les montants : 200 objets en souvenirs feraient baisser le rappel pour tout le reste.
+- Aucun nouveau champ dans `graph.json` : pas de migration, rien à ajouter au mode wiki.
+- Bibliothèque standard, aucun réseau. Le cerveau prépare, tu envoies : aucune lettre, résiliation ou demande d'aide
+  ne part sans toi.
+- Écarté : résilier ou souscrire à ta place, relever des prix de déménageurs sur des sites, inventer un prix de
+  marché, donner un conseil juridique (l'ADIL de ton département renseigne gratuitement).
+
+**Étape 25 — Le rétroplanning en à-faire datés** : **faite le 03/12** (cerveau 8.48.0, PR #53 ; la première, parce
+que tu pars dans moins d'un mois). Ce qui est livré, et les écarts avec ce qui était prévu ci-dessous :
+- `skills/demenagement/` : `SKILL.md`, `scripts/demenagement.py` (`plan`, `fait`, `a-faire`, `controle`),
+  `references/demarches.json` (54 démarches ; 7 fiches officielles lues le 03/12, dont F31300 pour l'assurance du
+  locataire et F36250 pour l'adresse d'une entreprise individuelle). 9 démarches portent une de ces sources, 45 sont
+  des usages : le script le dit à chaque plan (« sans source officielle lue »), et `controle` signale une lecture de
+  plus de 12 mois.
+- Une échéance est la date conseillée, ou aujourd'hui si elle est passée, jamais au-delà de la date limite ; une
+  limite déjà passée reste affichée telle quelle, « date limite passée ». Relancé, le plan garde ce qui est fait et
+  ce qui est posé ; une démarche qui ne te concerne plus est marquée « retirée », pas effacée.
+- `brain todo -p <projet>` ; au démarrage, au-delà de 6 échéances : « … +N échéances : `todo` ».
+- Écarts : les déclencheurs « changement d'adresse » et « état des lieux » seuls partaient sur une adresse de
+  livraison ou un autre sujet ; ils sont devenus des tournures entières (« déclarer mon changement d'adresse »,
+  « état des lieux de sortie »…). Les essais du script sont dans `tests/test_demenagement.py` (73 vérifications),
+  `test_scripts_skills` ne change pas. La liste des skills fait 4 760 caractères : il en reste 240.
+- Limites connues : « déménager ma boutique sur Shopify » sort en « peut-être » ; « mon voisin déménage » déclenche
+  la skill. La table ne connaît que la France ; un départ de propriétaire (vente) n'a que les démarches communes.
+
+Ce qui était prévu :
+1. Skill `demenagement`, la 24e : description qui dit quand s'en servir ; déclencheurs (« je déménage », « mon
+   déménagement », « changement d'adresse », « état des lieux »…) ; phrases négatives (« déménager le cerveau sur un
+   autre PC » → `brain backup`, « migrer ma boutique », « déménager un serveur »).
+2. `scripts/demenagement.py plan --date JJ/MM/AAAA` avec ta situation (statut, distance, véhicule, activité pro,
+   enfants, animaux, à plusieurs) → `plan.csv` : tâche, date conseillée, date limite, pour qui, preuve à garder,
+   source. Les tâches viennent d'une table `references/demarches.json`, pas du modèle.
+3. Mode « moins d'un mois » : une tâche dont la date conseillée est passée sort en tête, « à faire tout de suite »,
+   triée par date limite (délai légal, puis délai du fournisseur : internet d'abord).
+4. Mise en à-faire : les commandes `brain add -t todo --due … --id demenagement-…` sont montrées, puis lancées après
+   ton « oui ». Relancé après un changement de date, le plan déplace les à-faire sans doublon (identifiants fixes).
+5. Démarrage : au-delà de 6 échéances, une ligne « + N autres : `brain todo` », les retards d'abord ; `brain todo -p
+   <projet>` pour ne voir que le déménagement.
+- Tests : nouveau `tests/test_demenagement.py` (situations types, dates, mode urgent, relance sans doublon) ;
+  `test_skills_regroupees` (24 skills, liste sous 5 000) ; `test_declencheurs` (3 demandes, 2 phrases voisines) ;
+  `test_scripts_skills` ; `test_demarrage` et `test_consommation` (texte du démarrage pas plus long avec 6 échéances
+  ou moins).
+
+**Étape 26 — Démarches et contrats** : **faite le 03/12** (cerveau 8.49.0, PR #53). Ce qui est livré, et les écarts
+avec ce qui était prévu ci-dessous :
+- `scripts/demarches.py` (nouveau module, chargé seulement par ses commandes) et quatre commandes de plus :
+  `organismes` (écrit `organismes.csv` : 31 organismes, une ligne par adulte pour ce qui est personnel ; ton nom
+  d'organisme, tes lignes ajoutées et ce qui est fait sont gardés d'une fois sur l'autre ; « en une seule démarche en
+  ligne » regroupe ce que prévient le service de changement d'adresse), `demarches` (ce qui reste, les retards
+  d'abord, sans rien réécrire), `lettre` et `etat-des-lieux`. `fait` accepte aussi les lignes d'`organismes.csv`.
+- Écart : un nouveau cas de départ, **le logement-foyer** (foyer de jeunes travailleurs, résidence sociale) :
+  préavis de 8 jours compté de la réception (F2018), dépôt rendu sous 15 jours dans un foyer conventionné
+  (art. R353-159 du CCH, Légifrance) ; pas de bailleur, d'état des lieux de bail ni de compteur à son nom.
+- Lettres dans `assets/lettres/` : congé du bail (préavis et motif écrits par le script), congé du foyer,
+  résiliation d'un contrat, changement d'adresse. Dates calculées (« doit être reçue le … au plus tard »), le reste
+  entre `[À COMPLÉTER : …]`, jamais réécrite sans `--refaire`, rien n'est envoyé.
+- Écart : un fichier d'état des lieux **par logement** (`--logement ancien|nouveau`), entrée et sortie côte à côte
+  pour la même pièce ; `--ecarts` liste ce qui s'est abîmé entre les deux.
+- Sources lues le 03/12 : 20 des 57 démarches et 14 des 31 organismes. Nouvelles fiches : F2018, F10827 (prévenir
+  l'assureur, résiliation sans frais 1 mois après), F31270 (10 jours pour compléter l'état des lieux d'entrée),
+  F33671, F33902 (pas de congé légal pour déménager), F23509 (jusqu'à 2 mois pour le stationnement du camion), R11193
+  (ce que prévient le service en ligne, à la place d'A18901), F827, F383, F22486, F34240, F2160 ; le meublé, 1 mois
+  (F1168). Les autres lignes portent `"usage": true`, et `controle` refuse une ligne qui n'a ni l'un ni l'autre.
+- Reste non vérifié : le délai pour l'assurance auto (seulement déduit du code des assurances, L113-2), la CFE
+  après un déménagement d'activité, la réexpédition et l'énergie (sources hors `.gouv.fr` : laposte.fr,
+  energie-info.fr), le cas d'une société. Deux fiches lues ont une date de vérification ancienne : F36250 (01/2024)
+  et F23509 (12/2024).
+- Tests : `tests/test_demarches.py` (67 vérifications : tables, situation de foyer, `organismes.csv` gardé, lettres
+  sans donnée d'exemple, état des lieux) ; `test_declencheurs` (2 demandes et 1 phrase voisine de plus).
+  `test_demenagement` garde ses 8 situations.
+
+Ce qui était prévu : `organismes.csv` : organisme, qui (chacun de vous a les siens),
+quoi, quand, fait le, preuve. `demenagement.py demarches` dit ce qui reste et ce qui est en retard. Pour ta situation :
+- *Logement quitté* : congé et préavis — 1 mois en zone tendue si la lettre le dit, 3 mois sinon (service-public.gouv.fr
+  F1168, lu le 03/12) ; état des lieux de sortie (liste pièce par pièce, photos datées) ; relevés des compteurs ;
+  remise des clés ; dépôt de garantie rendu sous 1 mois au plus quand l'état des lieux de sortie est conforme à celui
+  d'entrée (F31269, lu le 03/12) : un à-faire de relance est posé à cette date.
+- *Logement d'arrivée* : bail, assurance habitation avant la remise des clés, état des lieux d'entrée, énergie, eau,
+  internet (le délai le plus long : lancé en premier).
+- *Adresse* : le service « Je change de coordonnées » de service-public.gouv.fr prévient plus de 30 organismes en une
+  démarche (A18901, lu le 03/12) ; le reste un par un (banque, assurances, mutuelle, employeur, abonnements) ;
+  réexpédition du courrier.
+- *Véhicule* : adresse du certificat d'immatriculation dans le mois qui suit (F12118, lu le 03/12) ; assurance auto ;
+  stationnement.
+- *Activité pro à domicile* : adresse de l'entreprise, URSSAF, impôts, banque pro, mentions légales et CGV des
+  boutiques, adresse de retour des colis (lien avec la skill ecommerce, référence 10). Lu le 03/12 (F36250) : une
+  entreprise individuelle déclare sa nouvelle adresse sur le guichet des formalités des entreprises ; le délai et le
+  cas d'une société restent à lire à l'étape, selon la forme de ton activité.
+- *Enfants et animaux* (pas ton cas, mais la skill sert à d'autres) : école, crèche, périscolaire, médecin ; fichier
+  d'identification de l'animal, vétérinaire. À vérifier à l'étape.
+- Modèles de lettres dans `assets/` (congé, résiliation, changement d'adresse), à trous ; listes d'état des lieux
+  d'entrée et de sortie, comparables.
+- Tests : chaque ligne de `demarches.json` a une source et une date de lecture ; 8 situations types ; aucune lettre
+  ne contient une donnée d'exemple laissée en place.
+
+**Étape 27 — Logistique et inventaire** : **faite le 03/12** (cerveau 8.50.0, PR #53). Tes réponses du 03/12 :
+meubles en partie au foyer, un box, utilitaire à choisir d'après le volume, étiquettes au marqueur. Ce qui est
+livré, et les écarts avec ce qui était prévu ci-dessous :
+- `scripts/logistique.py` (nouveau module) et six commandes : `inventaire` (les objets à compter dans chaque pièce, le
+  volume marge comprise, l'utilitaire et le nombre de trajets), `carton`, `cartons`, `ou`, `devis`, `jour-j`.
+- `references/volumes.json` : 52 objets avec leurs autres noms, les objets proposés pour 12 pièces, la marge (20 %),
+  les tailles d'utilitaire (3 à 20 m³), le rythme de chargement. Ce sont des usages, sans source officielle :
+  l'inventaire et le jour J le disent, et `controle` vérifie la table (volume positif, aucun nom pour deux objets).
+- Écart : deux sorts de plus, « rester » (ce qui appartient au foyer ou au bailleur) et « acheter » (à trouver pour
+  le logement vide, à faire livrer à partir du jour des clés), et un lieu « box » : trajets logement → nouveau, box
+  → nouveau, logement → box. Un départ de foyer vers un logement vide rappelle ce qui manque le premier soir.
+- Écart : pas d'étiquettes à imprimer (ta réponse : au marqueur). `carton` et `cartons` disent quoi écrire :
+  numéro, pièce, FRAGILE, PRO ; jamais le contenu, qui reste dans le fichier. `ou` cherche sans accents ni pluriels.
+- `devis` : un déménageur se compare à volume égal (±15 % de l'inventaire), un utilitaire par sa contenance (trop
+  petit : le nombre de trajets) ; un prix manquant reste « à demander ».
+- `jour-j` : déroulé au quart d'heure (retrait et retour de l'utilitaire, chargement, trajet, déchargement, pause
+  repas, état des lieux et clés), qui fait quoi, écrit dans `jour-j.txt` ; un trajet d'une autre région se demande.
+- Tests : `tests/test_logistique.py` (40 vérifications : table, mots, volumes exacts, utilitaire, sorts, cartons,
+  recherche, devis, jour J).
+
+Ce qui était prévu :
+1. `inventaire.csv` pièce par pièce, avec le sort de chaque objet (garder, vendre, donner, jeter) → volume estimé
+   d'après une table de volumes types, marge annoncée ; nombre de cartons ; taille de l'utilitaire ou nombre de
+   trajets (même ville : plusieurs trajets possibles).
+2. `devis.csv` : déménageurs comparés à volume égal (prix, formule, assurance, acompte, date), et face à « utilitaire
+   et amis » (location, kilomètres, carburant, matériel). Les prix sont ceux de tes devis, jamais estimés.
+3. `cartons.csv` : numéro, pièce d'arrivée, contenu, fragile, à qui, perso ou pro. Étiquettes à imprimer (page HTML).
+   `demenagement.py ou grille-pain` → « carton 12, cuisine ». Cartons « premier soir », enfants, animaux, et le stock
+   de la boutique à part, pour continuer d'expédier.
+4. Jour J : déroulé heure par heure, qui fait quoi, garde des enfants et des animaux, stationnement, clés.
+- Tests : volumes et arrondis, comparaison à volume égal, recherche sans accents ni pluriels, étiquettes sans donnée
+  privée en dehors du numéro et de la pièce.
+
+**Étape 28 — Budget et aides** : **faite le 03/12** (cerveau 8.51.0, PR #53). Tes réponses du 03/12 (à deux, les
+parts, les aides déjà demandées, l'activité à part) sont prises en compte, hors de ce dépôt. Ce qui est livré, et les écarts avec ce qui était prévu ci-dessous :
+- `scripts/budget.py` (nouveau module), deux commandes. `budget` : `budget.csv` d'après la situation (24 postes dans
+  `references/budget.json`, dont le double loyer compté en jours, l'activité marquée « pro » et le dépôt rendu en
+  rentrée) ; aucun montant inventé ; totaux au centime, écarts prévu-réel du plus gros dépassement aux économies,
+  montant illisible dit (code 1). `--parts "Prénom 50, Prénom 50"` (gardées) : qui doit combien à qui, au centime,
+  en virements les moins nombreux ; « offert » (cadeau d'un proche) et l'activité hors du partage.
+- `aides` : `aides.csv` (statut possible, à vérifier ou écartée ; date ; fiche ; ce que tu notes : demandée le,
+  réponse, montant reçu, qui revient dans le budget). Les conditions inconnues (âge, emploi, difficultés à payer,
+  chèque énergie) deviennent des questions avec leur option (`plan --moins-30`, `--non-salarie`…) : une aide n'entre
+  dans le plan qu'une fois ses conditions dites vraies. `controle` refuse une aide sans fiche lue ni organisme, et
+  toute condition mal écrite.
+- Aides de la table, fiches lues le 03/12 : aide au logement (nouvelle demande pour le nouveau logement, F827) ; prime
+  de déménagement (F2008) ; FSL, par une assistante sociale, prêt ou subvention selon le département (F1334, aucun
+  délai écrit : aucun inventé) ; avance Loca-Pass, au plus tard 2 mois après l'entrée, 1 200 € au plus (F18490 :
+  salarié du privé, ou moins de 30 ans en alternance, en recherche d'emploi ou en emploi non permanent) ; garantie
+  Visale, avant la signature du bail (F33453 : pas en logement social pour un moins de 30 ans qui n'est ni étudiant
+  ni alternant ; salarié de plus de 30 ans : logement privé) ; chèque énergie, pas de frais de mise en service
+  (F33667).
+- Écarts : les étudiants ne sont pas encore une condition (Loca-Pass et Visale leur sont ouverts) ; Mobili-Jeune et
+  l'aide mobilité d'Action Logement ne sont décrites que sur actionlogement.fr, pas sur une fiche officielle : hors
+  de la table. Pour l'activité, la micro-entreprise a un abattement forfaitaire (F23267) : les frais réels du
+  déménagement ne se déduisent pas, ils sont seulement séparés.
+- Fusion de `main` le 03/12 (PR #54, la skill conseil, elle aussi « étape 23 » de son côté) : 25 skills. Leur liste
+  passait à 5 016 caractères ; la description du déménagement est raccourcie (« dates, démarches, cartons, budget,
+  aides »), la liste fait 4 996 caractères sous la limite de 5 000, inchangée. Il n'en reste que 4 : la prochaine
+  skill demandera de raccourcir d'autres descriptions.
+- Tests : `tests/test_budget.py` (32 vérifications, dont 11 664 situations où aucune aide n'est proposée hors de ses
+  conditions et où une condition dite fausse écarte l'aide).
+
+Ce qui était prévu :
+1. `budget.csv` : prévu et réel par poste (déménageur ou utilitaire, cartons, double loyer, dépôts de garantie,
+   compteurs, internet, réexpédition, ménage, garde) ; qui a payé → ce que chacun doit à l'autre. Calculs par le
+   script.
+2. Justificatifs rangés par factures-recus ; une dépense de l'activité et une dépense perso ne se mélangent pas.
+3. Aides : des questions d'éligibilité, jamais une promesse. Prime de déménagement : au moins 3 enfants à charge,
+   demande dans les 6 mois qui suivent (F2008, lu le 03/12). Aides au logement à mettre à jour, Action Logement, FSL :
+   à vérifier à l'étape. Chaque aide possible devient un à-faire avec sa date limite.
+- Tests : soldes entre 2 et 4 personnes, écart prévu-réel, aucune aide proposée hors de ses conditions.
+
+**Étape 29 — Après, et la preuve** (S à M, 8.53.0).
+1. De J+1 à J+60 : ce qui a un délai après le déménagement (certificat d'immatriculation, dépôt de garantie, prime) ;
+   `demenagement.py bilan` : fait, en retard, prévu contre réel.
+2. Mémoire à jour : les souvenirs qui portent l'ancienne adresse ou un ancien contrat sont listés, et remplacés après
+   ton accord avec leur date (`supersede`).
+3. Clôture : projet archivé, ce qui a servi gardé en un souvenir, les CSV restent sur ton PC.
+4. La preuve : le contrôle des 8 situations et la comparaison avec les listes publiques, dans les tests.
+
+**Ordre** : 25, 26, 27, 28, 29. Les étapes 25 et 26 servent avant ton départ ; 27 et 28 pendant ; 29 après. Une
+version n'arrive sur ton PC qu'une fois sa PR fusionnée : si une étape n'est pas prête à temps, le rétroplanning se
+fait à la main dans une session sur ton PC, avec les commandes d'aujourd'hui (`brain add -t todo --due`).
+
+**Ce qu'il me faut encore de toi** : tes réponses du 03/12 (date, remises de clés, logement, congé, activité,
+transport, meubles, box, parts, aides) sont prises en compte, hors de ce dépôt. Pour l'étape 29 : ce que deviennent
+le box et son contenu après le déménagement, et si les souvenirs du cerveau qui portent l'ancienne adresse peuvent être
+remplacés d'un coup ou un par un. Décisions : E23 à E26 au §10.
 
 ### Bloc H — Ce qu'apporte khoj (plugin, étapes 30 à 36)
 
@@ -1987,7 +1987,7 @@ Chaque étape est indépendante des blocs B à D.
 | E23 | Où ranger le dossier du déménagement (Bloc G) | Dans tes documents, hors de `~/.claude`, un dossier par déménagement ; il entre dans ta sauvegarde habituelle |
 | E24 | La skill `demenagement` se déclenche seule, ou sur demande | **Appliquée le 03/12 telle que recommandée** (ton « go étape 23 ») : seule. Sa ligne coûte 199 caractères ; avec la skill conseil, il en reste 4 dans la liste. À toi de dire si tu la veux sur demande seulement |
 | E25 | Ce que le cerveau garde en mémoire du déménagement | Les à-faire datés et tes décisions ; pas l'inventaire, pas les montants, pas les adresses |
-| E26 | Déménageurs ou utilitaire avec des amis | À trancher sur tes devis (étape 26) ; le rétroplanning de l'étape 24 prévoit les deux |
+| E26 | Déménageurs ou utilitaire avec des amis | À trancher sur tes devis (étape 27) ; le rétroplanning de l'étape 25 prévoit les deux |
 | E27 | Outil MCP des passages du wiki (étape 31) | Un seul outil `wiki_lire` dans le groupe wiki, listé seulement si `mcp.groupes` le demande : la liste par défaut ne bouge pas |
 | E28 | Pages proches : dans la page ou sur demande seulement (étape 32) | Dans le bloc généré du bas de page, recalculé pour les pages changées. Sinon chaque rêve toucherait des centaines de pages dans git |
 | E29 | Ce que voit une persona (étape 36) | Ses souvenirs, ton profil et tes préférences générales, jamais « perso » sans demande ; ses souvenirs restent hors du rappel principal |

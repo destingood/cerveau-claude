@@ -17,7 +17,7 @@ dans l'en-tête `metadata.triggers`, hors de la liste des skills que Claude Code
   factures-recus, et l'auditeur de skills tierces dans securite ; chaque description dit QUAND s'en servir (« Quand… »,
   « Avant… »), jamais la marche à suivre ; chaque skill adaptée cite son auteur, sa licence et son adresse, avec la
   licence à côté ; la liste des 23 skills tient toujours dans le même plafond (5 000 caractères) ;
-- étape 24 du Bloc G (déménagement) : la skill demenagement, son script et sa table des démarches ; « je déménage »
+- étape 25 du Bloc G (déménagement) : la skill demenagement, son script et sa table des démarches ; « je déménage »
   y mène, « je déménage mes fichiers » non ;
 - étape 23 (le conseil) : cinq avis indépendants, relecture anonyme, verdict, branchés sur la mémoire
   (rappel avant, verdict retenu) ; écrite de zéro, source sans licence citée sans son texte ; le mot « conseil » seul
@@ -73,7 +73,7 @@ KEPT = ["brain", "obsidian", "ecommerce", "fortnite", "carriere-commerciale", "y
         "spec-kit", "rea", "automaton", "logo-design", "public-apis"]
 NEW18 = ["cuisine-moi", "passation", "preuve-avant-fini", "apprendre-en-livrant", "factures-recus"]  # étape 18
 KEPT += NEW18
-KEPT += ["demenagement", "conseil"]  # le déménagement (étape 24, Bloc G) et le conseil (étape 23)
+KEPT += ["demenagement", "conseil"]  # le déménagement (étape 25, Bloc G) et le conseil (étape 23)
 MANUAL = {"spec-kit", "rea", "automaton", "cuisine-moi", "passation"}
 COUNT = 25  # 18 de l'étape 5, les 5 skills de l'étape 18 (l'auditeur entre dans securite), demenagement, conseil
 EXPECTED = set(GROUPS) | set(KEPT)
@@ -277,7 +277,7 @@ ROUTES = [  # (message, skill attendue) : demandes du plan, anciens noms de skil
     ("fais un tableau pour mon comptable", "cerveau:factures-recus"),
     ("tire au sort le gagnant du concours instagram", "cerveau:ecommerce"),
     ("analyse mon appel de vente d'hier", "cerveau:carriere-commerciale"),
-    # étapes 24 (déménagement) et 23 (conseil)
+    # étapes 25 (déménagement) et 23 (conseil)
     ("je déménage le 14, fais-moi le planning", "cerveau:demenagement"),
     ("prépare la checklist de mon déménagement", "cerveau:demenagement"),
     ("comment récupérer mon dépôt de garantie ?", "cerveau:demenagement"),

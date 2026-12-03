@@ -1,4 +1,4 @@
-"""Le déménagement, la logistique (Bloc G du plan, étape 26), lancée comme l'utilisateur la lance.
+"""Le déménagement, la logistique (Bloc G du plan, étape 27), lancée comme l'utilisateur la lance.
 
 - la table des volumes : des volumes positifs, aucun nom qui désigne deux objets, des pièces qui ne citent que des objets
   connus ; les mots se comparent sans accents ni pluriels, le nom le plus précis gagne ;

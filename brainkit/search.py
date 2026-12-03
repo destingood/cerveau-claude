@@ -699,7 +699,7 @@ def _fuse(brain, query, bm25, limit, project, types, include_archived, only_proj
             tab = noms.table(brain, use_cache)
             ents = {n["id"]: tab.get(n["id"], noms.NONE)[1] for n in brain.nodes.values()
                     if eligible(n) or n["id"] in ranked}
-            # Rareté d'un nom : comptée en souvenirs distincts, des jumeaux (copies mot pour mot) n'en font qu'un (étape 29)
+            # Rareté d'un nom : comptée en souvenirs distincts, des jumeaux (copies mot pour mot) n'en font qu'un (étape 24)
             who, twin, held = {}, {}, {}
             for i, es in ents.items():
                 if es:
