@@ -1,4 +1,4 @@
-"""La recherche filtrée (étape 23 du plan, d'après `search_filter/` de khoj) : `+mot`, `-mot`, `+"phrase"`, périodes
+"""La recherche filtrée (étape 24 du plan, d'après `search_filter/` de khoj) : `+mot`, `-mot`, `+"phrase"`, périodes
 (`depuis:`, `apres:`, `avant:`, `jusqu:`, `le:`, `pendant:`, `dt>=` à la manière de khoj) à leur granularité naturelle,
 croisées, vides ; `projet:`, `type:`, `page:` ; un filtre mal écrit dit, jamais ignoré ; dans `brain q` (mots en
 `-…` sur la ligne de commande compris, filtres seuls : les plus récents d'abord) et dans `memory_search`, dont la liste

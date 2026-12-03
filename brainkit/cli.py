@@ -517,7 +517,7 @@ def build_parser():
 
 
 def _words_last(parser, argv):
-    """`brain q facture -remboursement -k 5` : « -remboursement » est un filtre (étape 23), pas une option. Pour `q`,
+    """`brain q facture -remboursement -k 5` : « -remboursement » est un filtre (étape 24), pas une option. Pour `q`,
     les options connues (et leur valeur) passent devant, les mots après « -- », dans leur ordre."""
     if not argv or argv[0].startswith("-") or "--" in argv:
         return argv

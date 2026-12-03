@@ -54,7 +54,7 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
    « A remplace B » avec date de fin, PageRank, vue 3D avec curseur. Il reste quatre manques, donc quatre
    étapes (10 à 13) : les réglages Claude Code du dépôt, le temps dans le modèle de données, le rappel et
    les piliers, la vue 3D rejouable. Les quatre étapes sont faites le 24/11, sur Opus 5.5 (cerveau 8.36.0) : le Bloc E est terminé.
-9. **Ce qu'apporte khoj** (03/12, Bloc G du §9), sept étapes, de 23 à 29, à faire sur Opus 5.5 :
+9. **Ce qu'apporte khoj** (03/12, Bloc G du §9), sept étapes, de 24 à 30, à faire sur Opus 5.5 :
    - la recherche filtrée (`+mot`, `-mot`, `depuis:octobre`, `projet:`) ;
    - le wiki interrogeable par passages (`brain doc cherche | grep | voir | ls`) ;
    - les pages proches et les modifications proposées avec leur diff ;
@@ -100,8 +100,9 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
 | 28/11 | « Fusionne et continue le plan » (PR #40) | Bloc B, étape B4 : bac à sable borné (B282), 263 cas candidats à valider (B62), banc d'évals dans Claude Code (ADR-074). Tes réponses : les trois, B282 d'abord ; une page à cocher pour valider les cas ; un autre modèle Claude juge |
 | 28/11 | « Fusionne et continue le plan », « fusion et continue, publie et committe tout » | PR #41 et #42 fusionnées ; détecteur d'injection corrigé (ton choix) ; B353, la Porte live (ton GO sur le plan) ; juge des évals : Sonnet ; sessions d'essai archivées |
 | 01/12 | « Fusionne et continue le plan » (PR #43, #44) | Reste de B353 (ton choix), PR #44 fusionnée ; puis suites du banc d'évals (ton choix) : B366, B368 seconde moitié, recherche B367 |
-| 03/12 | « khoj : prends tout ce qui est bien, adapte-le à mon cerveau et fais le plan pour Opus » | Bloc G, étapes 23 à 29. Tes réponses : tout ; documents = le wiki et le coffre ; automatisations sans modèle |
-| 03/12 | Une règle pour ne plus redemander chaque commande PowerShell ; puis « GO étape 23 » | Règle « Commandes à donner à l'utilisateur » dans le `CLAUDE.md` (PowerShell 5.1) ; étape 23 faite (8.46.0) |
+| 03/12 | « Intègre ça au cerveau » (skill llm-council, github.com/aiwithremy/claude-skills-llm-council) | Étape 23 (8.46.0) : la skill conseil, cinq avis, relecture anonyme, verdict. Tes réponses : lancée seule sur une vraie décision ; mémoire rappelée avant, verdict retenu ; 11 sous-agents, conseillers sur Sonnet ; version complète |
+| 03/12 | « khoj : prends tout ce qui est bien, adapte-le à mon cerveau et fais le plan pour Opus » | Bloc G, étapes 24 à 30. Tes réponses : tout ; documents = le wiki et le coffre ; automatisations sans modèle |
+| 03/12 | Une règle pour ne plus redemander chaque commande PowerShell ; puis « GO étape 23 » (la recherche filtrée, renumérotée 24) | Règle « Commandes à donner à l'utilisateur » dans le `CLAUDE.md` (PowerShell 5.1) ; étape 24 faite (8.47.0) |
 
 ## 2. Comment l'audit a été fait, et ses limites
 
@@ -1256,7 +1257,29 @@ oublier une session, rappel plus varié, recherche par nom plus rapide = points 
   l'entrée dans graph.json, lecteur et écrivain 8.44.0, compteurs, fichier d'attente illisible. Pas essayé sous
   Windows (verrous de fichiers : repli sur la réécriture de graph.json).
 
-### Bloc G — Ce qu'apporte khoj (plugin, étapes 23 à 29)
+**Étape 23 — Le conseil** (ta demande du 03/12 : intégrer la skill llm-council,
+github.com/aiwithremy/claude-skills-llm-council). **Faite le 03/12** (cerveau 8.46.0). Tes réponses : Claude la
+lance seul sur une vraie décision ; la mémoire est rappelée avant et le verdict retenu ; les 11 sous-agents de
+l'original, conseillers et relecteurs sur Sonnet, président sur le modèle de la session ; une version complète.
+- Skill `conseil` (`/cerveau:conseil`), la 24ᵉ : cinq conseillers indépendants lancés ensemble (Contradicteur, Premiers
+  principes, Expansionniste, Regard neuf, Exécutant), cinq relectures anonymes (lettres dans un ordre tiré au
+  hasard), un président qui rend le verdict en six parties. La sixième, « ce qui ferait changer d'avis », est un
+  ajout du cerveau.
+- Mémoire : `brain q` avant de cadrer la question (contexte du projet, anciens verdicts) ; à la fin, la
+  recommandation retenue en décision, étiquetée `conseil`, privée (`--commun non`), annulable (`brain rm`), l'ancien
+  verdict remplacé (`--replaces`). Aucun secret dans la question envoyée aux sous-agents.
+- Écrite de zéro, comme factures-recus : le dépôt n'a pas de licence. Idées seulement, Ole Lehmann et Andrej Karpathy
+  cités, aucun texte recopié. Le dépôt de Karpathy n'a pas été lu (un hook du dépôt a refusé son clonage) : sa
+  méthode est décrite de mémoire.
+- Le mot « conseil » seul ne déclenche rien (« donne-moi un conseil », « conseil municipal ») : le nom de la skill
+  ne compte que cité comme une skill (`/cerveau:conseil`, « lance conseil »), comme pour `recherche` et `design`.
+- 24 skills, liste de 4 797 caractères (3 951 montrés au modèle), sous la limite de 5 000, inchangée.
+- Pas fait : un essai du conseil avec un vrai modèle (aucun test ne lance de sous-agent) ; à essayer sur une vraie
+  décision.
+- Tests : `test_skills_regroupees` (288), `test_declencheurs` (69 demandes, 46 phrases voisines, aucun faux
+  déclenchement).
+
+### Bloc G — Ce qu'apporte khoj (plugin, étapes 24 à 30)
 
 Ta demande du 03/12 : « https://github.com/khoj-ai/khoj : prends tout ce qui est bien, adapte-le à mon cerveau et fais
 le plan pour Opus ». Un agent a lu le code de khoj le 03/12 (version 2.0.0-beta.28, dernier commit du 02/08/2026),
@@ -1264,8 +1287,12 @@ sans rien lancer. Chaque idée ci-dessous cite le fichier de khoj d'où elle vie
 quatre groupes et les quatre petits plus) ; documents interrogeables = **le wiki et le coffre seulement** ;
 automatisations **sans modèle**.
 
+**Numérotation.** Le bloc portait d'abord les étapes 23 à 29. La skill conseil, fusionnée avant lui
+(PR #54), a pris l'étape 23 et la version 8.46.0 : le 03/12, chaque étape du bloc a avancé d'un numéro et d'une
+version.
+
 **Pour reprendre** (toi, puis le modèle qui exécute) : passe la session sur Opus 5.5 (sélecteur de modèle, ou `/model`),
-puis écris `GO étape 23`. Une étape par PR, chacune après ton GO. Le modèle lit ce bloc, les décisions E23 à E27 du §10
+puis écris `GO étape 24`. Une étape par PR, chacune après ton GO. Le modèle lit ce bloc, les décisions E23 à E27 du §10
 et les fichiers cités dans l'étape. Si un point reste flou, il écrit un complément de plan, puis il code. Le code de khoj
 est sous **AGPL-3.0** : on reprend ses idées, jamais son code ni le texte de ses prompts. Le cerveau est rédigé en
 français, de zéro.
@@ -1313,11 +1340,11 @@ aucune étape.
 La skill `/brain` et le README sont générés (`install.write_brain_skill`, `publish.readme`) : on change le code qui les
 écrit.
 
-**Étape 23 — La recherche filtrée** (cerveau 8.46.0) : **faite le 03/12**. Vient de `search_filter/` de khoj (`date_filter.py`,
+**Étape 24 — La recherche filtrée** (cerveau 8.47.0) : **faite le 03/12**. Vient de `search_filter/` de khoj (`date_filter.py`,
 `word_filter.py`, `file_filter.py`). Taille S-M.
 
 1. *Une syntaxe de filtres dans la question*, pour `brain q`, `memory_search` (dans le texte de `query` : aucun
-   paramètre de plus) et `brain doc cherche` (étape 24). Les filtres sont retirés de la question avant le classement
+   paramètre de plus) et `brain doc cherche` (étape 25). Les filtres sont retirés de la question avant le classement
    BM25, comme khoj le fait avant l'embedding (`helpers.py:1518`).
 
    | Filtre | Effet |
@@ -1358,7 +1385,7 @@ La skill `/brain` et le README sont générés (`install.write_brain_skill`, `pu
   Puis `test_rappel` (58/62), `test_consommation`, `test_serveur_mcp`.
 - Fini quand : `brain q "facture +amazon depuis:octobre -remboursement"` rend ce qu'il doit sur un cerveau d'essai, et
   `memory_search` accepte la même question.
-- ✅ Fait le 03/12 (cerveau 8.46.0), dans un nouveau module `brainkit/filtres.py` (300 lignes) :
+- ✅ Fait le 03/12 (cerveau 8.47.0), dans un nouveau module `brainkit/filtres.py` (300 lignes) :
   - *La syntaxe du plan*, plus `apres:` et `jusqu:` pour aller avec `avant:` et `depuis:`.
     - `après:` et `jusqu'à:` s'écrivent aussi avec leurs accents.
     - `type:` se cumule.
@@ -1390,10 +1417,10 @@ La skill `/brain` et le README sont générés (`install.write_brain_skill`, `pu
   - Tests : nouveau `tests/test_filtres.py` (68 vérifications). `test_rappel` inchangé (58/62).
   - Trouvé en vérifiant, sans lien avec l'étape : un cas de `test_temps` échoue les jours où « il y a 2 jours »
     tombe le 01/12 ou après. Ce cas pose un début au 01/12, puis une fin deux jours avant aujourd'hui ; le 03/12, la
-    fin n'est plus avant le début. L'échec se produit aussi sans cette étape. Le test n'est pas modifié sans ton
-    accord.
+    fin n'est plus avant le début. L'échec se produit aussi sans cette étape. Corrigé dans `main` par la PR #54 (la
+    fin est la veille du début enregistré), reçu ici par la fusion de `main`.
 
-**Étape 24 — Le wiki interrogeable par passages** (cerveau 8.47.0). Vient de `markdown_to_entries.py`,
+**Étape 25 — Le wiki interrogeable par passages** (cerveau 8.48.0). Vient de `markdown_to_entries.py`,
 `text_to_entries.py` et des outils `regex_search_files`, `view_file` et `list_files` de khoj (`helpers.py:3267`,
 `utils/helpers.py:490`). Taille M.
 
@@ -1414,7 +1441,7 @@ d'un bloc. Le but : Claude lit le bon passage, avec sa ligne, au lieu du fichier
    - index BM25 (`search.Index`) gardé dans `state/passages.bin` (marshal), comme `noms.bin` ;
    - refait par la veille (`brain auto`) et à la fin de session wiki, jamais dans un hook de message.
 3. *Quatre commandes* :
-   - `brain doc cherche "…"` : passages classés, avec les filtres de l'étape 23 ;
+   - `brain doc cherche "…"` : passages classés, avec les filtres de l'étape 24 ;
    - `brain doc grep <motif> [--page …] [-C n]` : format `fichier:ligne: texte`, au plus 1 000 lignes, et « affine le
      motif ou la page » au-delà ;
    - `brain doc voir <page> [--lignes 120-170]` : 50 lignes au plus par appel ;
@@ -1444,7 +1471,7 @@ d'un bloc. Le but : Claude lit le bon passage, avec sa ligne, au lieu du fichier
 - Fini quand : sur le wiki d'essai, le bon passage est dans les 5 premiers pour 18 questions sur 20 au moins. La
   réindexation d'un wiki de 500 pages où une seule a changé prend moins d'une seconde.
 
-**Étape 25 — Pages proches et modifications proposées** (cerveau 8.48.0). Vient de la vue « Similar Documents » et des
+**Étape 26 — Pages proches et modifications proposées** (cerveau 8.49.0). Vient de la vue « Similar Documents » et des
 modifications proposées (`<khoj_edit>`) du module Obsidian de khoj (`similar_view.ts`, `interact_with_files.ts`).
 Taille M.
 
@@ -1475,7 +1502,7 @@ Taille M.
 - Fini quand : aucune page écrite à la main n'est changée sans ton accord (vérifié sur un wiki d'essai après un rêve, un
   `regroupe --appliquer` et une ingestion).
 
-**Étape 26 — Le rappel « récent + pertinent », mesuré** (cerveau 8.49.0). Vient de `pull_memories` et `search_memories`
+**Étape 27 — Le rappel « récent + pertinent », mesuré** (cerveau 8.50.0). Vient de `pull_memories` et `search_memories`
 de khoj (`adapters/__init__.py:2292`). Taille S. Livrée seulement si la mesure la confirme, comme les piliers de
 l'étape 12.
 
@@ -1505,11 +1532,11 @@ l'étape 12.
 - Tests : `test_rappel`, `test_demarrage`, `test_consommation`, `test_hooks_situations` (session automatique : pas de
   rappel de mémoriser).
 
-**Étape 27 — Une recherche approfondie plus rigoureuse** (skill `recherche`, cerveau 8.50.0). Vient de la boucle de
+**Étape 28 — Une recherche approfondie plus rigoureuse** (skill `recherche`, cerveau 8.51.0). Vient de la boucle de
 recherche de khoj (`routers/research.py`, prompts `extract_questions` et `plan_function_execution`). Taille S-M.
 
 1. *Une question éclatée en 3 à 5 requêtes*, une notion par requête, sous plusieurs angles (qui, quoi, où, quand,
-   pourquoi, comment). Les dates vont dans des filtres (étape 23), pas dans les mots.
+   pourquoi, comment). Les dates vont dans des filtres (étape 24), pas dans les mots.
 2. *Des itérations bornées* : 5 au plus. Par itération : 7 recherches dans le cerveau et le wiki, 3 recherches web et
    2 pages lues au plus. Chaque consigne donnée à un sous-agent (éclaireur) tient seule : il ne sait que ce qu'on lui
    écrit.
@@ -1530,7 +1557,7 @@ recherche de khoj (`routers/research.py`, prompts `extract_questions` et `plan_f
   - `test_declencheurs` (aucun faux déclenchement de plus) ;
   - la liste des skills sous 5 000 caractères.
 
-**Étape 28 — La veille sur demande, sans modèle** (cerveau 8.51.0). Vient des automatisations de khoj : une phrase en
+**Étape 29 — La veille sur demande, sans modèle** (cerveau 8.52.0). Vient des automatisations de khoj : une phrase en
 langage courant devient une tâche planifiée (`crontime_prompt`), avec le filtre « faut-il vraiment prévenir ? »
 (`to_notify_or_not`). Ici, tout est déterministe : aucun modèle (ta réponse du 03/12). Taille M-L.
 
@@ -1584,7 +1611,7 @@ langage courant devient une tâche planifiée (`crontime_prompt`), avec le filtr
 - Fini quand : une règle « page web » posée sur le serveur de test prévient une fois après un changement, et ne dit rien
   sans changement.
 
-**Étape 29 — Les personas** (cerveau 8.52.0). Vient des agents de khoj (`models/__init__.py:248`) : des consignes, des
+**Étape 30 — Les personas** (cerveau 8.53.0). Vient des agents de khoj (`models/__init__.py:248`) : des consignes, des
 outils permis, un savoir et une mémoire propres. Taille M-L.
 
 1. *Créer une persona* : `brain persona cree <nom> --consignes "…" --savoir <pages ou dossier du wiki | projet>
@@ -1618,10 +1645,10 @@ outils permis, un savoir et une mémoire propres. Taille M-L.
   Puis `test_wiki` (aller-retour), `test_rappel`, `test_protection`.
 
 **Ordre proposé** (E27) :
-1. 23, la recherche filtrée, petite et sûre, qui sert aux étapes 24 et 27.
-2. 24, puis 25.
-3. 26 et 27, dans l'ordre que tu veux.
-4. 28, puis 29, les deux plus grosses.
+1. 24, la recherche filtrée, petite et sûre, qui sert aux étapes 25 et 28.
+2. 25, puis 26.
+3. 27 et 28, dans l'ordre que tu veux.
+4. 29, puis 30, les deux plus grosses.
 
 Chaque étape est indépendante des blocs B à D.
 
@@ -1650,11 +1677,11 @@ Chaque étape est indépendante des blocs B à D.
 | E19 | Liste des domaines, pour l'axe « domaine » (étape 11) | **Appliquée le 24/11 telle que recommandée**, proposée et non imposée (le `--domaine` libre existait déjà). Sept domaines portés par le projet : code, business, contenu, finance, infra, recherche, perso. À toi de corriger la liste |
 | E20 | Vérification en fin de tâche dans ce dépôt (étape 10) | **Appliquée le 24/11 telle que recommandée** (ton GO, sans autre consigne) : le lint et les tests des fichiers touchés ; tous les scripts (3 min 50 mesurées le 24/11 sous Linux) restent pour la CI. À changer si tu veux tout lancer |
 | E21 | Où garder un lien terminé en mode wiki (étape 11) | **Appliquée le 24/11 telle que recommandée.** Dans une propriété `anciens_liens` de la page, pour qu'il survive à une reconstruction de `graph.json` |
-| E23 | Outil MCP des passages du wiki (étape 24) | Un seul outil `wiki_lire` dans le groupe wiki, listé seulement si `mcp.groupes` le demande : la liste par défaut ne bouge pas |
-| E24 | Pages proches : dans la page ou sur demande seulement (étape 25) | Dans le bloc généré du bas de page, recalculé pour les pages changées. Sinon chaque rêve toucherait des centaines de pages dans git |
-| E25 | Ce que voit une persona (étape 29) | Ses souvenirs, ton profil et tes préférences générales, jamais « perso » sans demande ; ses souvenirs restent hors du rappel principal |
-| E26 | Où arrivent les résultats de la veille (étape 28) | Au démarrage suivant (3 lignes au plus, rien sans résultat), dans la page « Cerveau » et dans `brain veille ls`. Pas de notification Windows |
-| E27 | Ordre du Bloc G | 23, 24, 25, puis 26 et 27, puis 28 et 29 |
+| E23 | Outil MCP des passages du wiki (étape 25) | Un seul outil `wiki_lire` dans le groupe wiki, listé seulement si `mcp.groupes` le demande : la liste par défaut ne bouge pas |
+| E24 | Pages proches : dans la page ou sur demande seulement (étape 26) | Dans le bloc généré du bas de page, recalculé pour les pages changées. Sinon chaque rêve toucherait des centaines de pages dans git |
+| E25 | Ce que voit une persona (étape 30) | Ses souvenirs, ton profil et tes préférences générales, jamais « perso » sans demande ; ses souvenirs restent hors du rappel principal |
+| E26 | Où arrivent les résultats de la veille (étape 29) | Au démarrage suivant (3 lignes au plus, rien sans résultat), dans la page « Cerveau » et dans `brain veille ls`. Pas de notification Windows |
+| E27 | Ordre du Bloc G | 24, 25, 26, puis 27 et 28, puis 29 et 30 |
 | E22 | Réglages de gouvernance (étape B3) | Voir `docs/reglages-a-trancher.md`. Les réponses qui débloquent le plus : ton courtier et ses frais, ton identifiant Discord, tes dépôts et l'image des contrôles, puis l'univers paper et tes exclusions. Budgets en euros, promotion N4 et fenêtre de retour arrière : rester à `A_DEFINIR` |
 
 Toujours ouvertes depuis le plan v2 : D4 (ton nom dans l'historique public), D5 (ordre des domaines),

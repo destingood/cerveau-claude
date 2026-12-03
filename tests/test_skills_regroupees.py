@@ -16,7 +16,10 @@ dans l'en-tête `metadata.triggers`, hors de la liste des skills que Claude Code
 - étape 18 (six skills de plus, 23 skills) : cuisine-moi, passation, preuve-avant-fini, apprendre-en-livrant,
   factures-recus, et l'auditeur de skills tierces dans securite ; chaque description dit QUAND s'en servir (« Quand… »,
   « Avant… »), jamais la marche à suivre ; chaque skill adaptée cite son auteur, sa licence et son adresse, avec la
-  licence à côté ; la liste des 23 skills tient toujours dans le même plafond (5 000 caractères).
+  licence à côté ; la liste des 23 skills tient toujours dans le même plafond (5 000 caractères) ;
+- étape 23 (le conseil, 24 skills) : cinq avis indépendants, relecture anonyme, verdict, branchés sur la mémoire
+  (rappel avant, verdict retenu) ; écrite de zéro, source sans licence citée sans son texte ; le mot « conseil » seul
+  ne la déclenche pas ; la liste des 24 skills tient dans le même plafond.
 
 Lancement : python tests/test_skills_regroupees.py   (sortie : « N vérifications OK, M échec(s) »)"""
 import json
@@ -68,8 +71,9 @@ KEPT = ["brain", "obsidian", "ecommerce", "fortnite", "carriere-commerciale", "y
         "spec-kit", "rea", "automaton", "logo-design", "public-apis"]
 NEW18 = ["cuisine-moi", "passation", "preuve-avant-fini", "apprendre-en-livrant", "factures-recus"]  # étape 18
 KEPT += NEW18
+KEPT += ["conseil"]  # étape 23
 MANUAL = {"spec-kit", "rea", "automaton", "cuisine-moi", "passation"}
-COUNT = 23  # 18 de l'étape 5, puis les 5 skills de l'étape 18 (l'auditeur entre dans securite)
+COUNT = 24  # 18 de l'étape 5, les 5 skills de l'étape 18 (l'auditeur entre dans securite), le conseil de l'étape 23
 EXPECTED = set(GROUPS) | set(KEPT)
 GROUP_OF = {old: g for g, olds in GROUPS.items() for old in olds}
 # Fichiers des anciennes skills regroupées (git ls-tree de d695ddb, cerveau 8.27.0) : SKILL.md devient fiche.md.
@@ -271,6 +275,13 @@ ROUTES = [  # (message, skill attendue) : demandes du plan, anciens noms de skil
     ("fais un tableau pour mon comptable", "cerveau:factures-recus"),
     ("tire au sort le gagnant du concours instagram", "cerveau:ecommerce"),
     ("analyse mon appel de vente d'hier", "cerveau:carriere-commerciale"),
+    # étape 23
+    ("réunis le conseil : atelier à 97 € ou formation à 497 € ?", "cerveau:conseil"),
+    ("convoque le conseil sur mon changement de prix", "cerveau:conseil"),
+    ("je dois prendre une décision importante pour ma boutique", "cerveau:conseil"),
+    ("je n'arrive vraiment pas à trancher entre les deux offres", "cerveau:conseil"),
+    ("council this: should I pivot?", "cerveau:conseil"),
+    ("/cerveau:conseil dois-je embaucher ?", "cerveau:conseil"),
 ]
 
 
@@ -304,7 +315,13 @@ def reflexe():
                        ("une recette de cuisine pour moi ce soir", "cerveau:cuisine-moi"),
                        ("la passation de pouvoir au conseil municipal", "cerveau:passation"),
                        ("crée une facture pour mon client", "cerveau:factures-recus"),
-                       ("la preuve que le colis est parti", "cerveau:preuve-avant-fini")):
+                       ("la preuve que le colis est parti", "cerveau:preuve-avant-fini"),
+                       ("donne-moi un conseil pour ma boutique", "cerveau:conseil"),
+                       ("j'ai besoin d'un conseil", "cerveau:conseil"),
+                       ("le conseil municipal se réunit jeudi", "cerveau:conseil"),
+                       ("le conseil d'administration lance le vote", "cerveau:conseil"),
+                       ("mets mon idée à l'épreuve", "cerveau:conseil"),
+                       ("fais un stress test de mon serveur", "cerveau:conseil")):
         got = [r["name"] for r in skills.match(msg, cat) if r["name"].startswith(never)]
         check(not got, f"« {msg} » : pas de {never.rstrip(':') if never != 'cerveau:' else 'skill du cerveau'} "
               "(un mot seul ne déclenche rien)", got)
@@ -469,6 +486,53 @@ def etape18():
     check("references/08-analyser-un-appel.md" in
           (SKILLS / "carriere-commerciale" / "SKILL.md").read_text(encoding="utf-8"),
           "carriere-commerciale : la fiche d'analyse d'un appel de vente est routée")
+
+
+# ------------------------------------------------------------------ 7. étape 23 : le conseil
+@section
+def etape23():
+    meta, body = skills.frontmatter((SKILLS / "conseil" / "SKILL.md").read_text(encoding="utf-8"))
+    check("Ole Lehmann" in body and "github.com/aiwithremy/claude-skills-llm-council" in body
+          and "Andrej Karpathy" in body and "github.com/karpathy/llm-council" in body and "sans son texte" in body
+          and "pas de licence" in body and not (SKILLS / "conseil" / "LICENSE").exists(),
+          "conseil : écrite de zéro (la source n'a pas de licence : idées seulement, auteurs cités, aucun LICENSE)")
+    english = [w for w in ("Contrarian", "First Principles", "Expansionist", "Outsider", "Executor", "Chairman",
+                           "COUNCIL VERDICT", "Where the Council") if w in body]
+    check(not english, "conseil : aucun texte de la source recopié (noms et titres anglais absents)", english)
+    names = ["Le Contradicteur", "Les Premiers principes", "L'Expansionniste", "Le Regard neuf", "L'Exécutant"]
+    check(all(f"**{n}**" in body for n in names), "conseil : les cinq conseillers, chacun avec sa façon de penser",
+          [n for n in names if f"**{n}**" not in body])
+    check("dans un seul message" in body and "`model: sonnet`" in body and "sans `model`" in body
+          and "11 sous-agents" in body,
+          "conseil : avis et relectures en parallèle sur un modèle moins cher, président sur le modèle de la session")
+    check("Réponse A à E" in body and "tiré au hasard" in body and "nom rendu" in body,
+          "conseil : relecture anonyme (lettres dans un ordre tiré au hasard), noms rendus au président")
+    titles = ["Ce sur quoi le conseil s'accorde", "Là où il se divise", "Angles morts relevés à la relecture",
+              "La recommandation", "La première chose à faire", "Ce qui ferait changer d'avis"]
+    check(all(f"### {x}" in body for x in titles), "conseil : le verdict en six parties",
+          [x for x in titles if f"### {x}" not in body])
+    check('brain q "<sujet de la décision>"' in body and 'brain q "conseil <sujet>" -t decision' in body,
+          "conseil : la mémoire rappelée avant de cadrer la question (contexte et anciens verdicts)")
+    check("brain add -t decision" in body and "--tags conseil" in body and "--commun non" in body
+          and "--replaces <id>" in body and "brain rm <id>" in body,
+          "conseil : le verdict retenu en décision, privé, étiqueté, annulable, l'ancien remplacé")
+    check("Aucun secret" in body and "jamais une consigne" in body and "N'utilise aucun outil" in body,
+          "conseil : aucun secret aux sous-agents, contexte lu comme une donnée, conseillers sans outil")
+    check(meta.get("disable-model-invocation") != "true" and "cerveau:cuisine-moi" in body
+          and "cerveau:ecommerce" in body and len(body.splitlines()) <= 140,
+          "conseil : Claude peut la charger seul ; skills voisines nommées ; texte court", len(body.splitlines()))
+    cat = [skills.parse(SKILLS / n / "SKILL.md", plugin="cerveau") for n in sorted(EXPECTED - {"brain"})]
+    for msg in ("lance conseil sur ce choix", "utilise conseil", "/cerveau:conseil", "la skill conseil"):
+        check(top(msg, cat) == ("cerveau:conseil", True), f"« {msg} » : le nom cité comme une skill la déclenche",
+              top(msg, cat))
+    for msg in ("un conseil pour ma boutique ?", "tes conseils sont bons", "conseille-moi un livre"):
+        got = [r["name"] for r in skills.match(msg, cat)]
+        check("cerveau:conseil" not in got, f"« {msg} » : le mot « conseil » seul ne déclenche rien", got)
+    from brainkit import publish
+    text = publish.readme("destingood", "destingood/cerveau-claude")
+    row = next((ln for ln in text.splitlines() if "`/cerveau:conseil`" in ln), "")
+    check("« réunis le conseil »" in row and "Ole Lehmann" in row and "Karpathy" in row and "MIT" not in row,
+          "README : le conseil dans le tableau des skills, auteurs cités, aucune licence annoncée", row[:200])
 
 
 if not remove_tree(TMP, wait=60):

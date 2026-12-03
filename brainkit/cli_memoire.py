@@ -25,7 +25,7 @@ def cmd_q(a):
     from .store import confidence
     common.LAZY = True  # analyse du graphe : celle en cache, même périmée (refaite en arrière-plan), jamais 1 à 4 s ici
     from . import filtres
-    text, flt = filtres.parse(" ".join(a.text))  # +mot, -mot, depuis:…, projet:…, type:… (étape 23 du plan)
+    text, flt = filtres.parse(" ".join(a.text))  # +mot, -mot, depuis:…, projet:…, type:… (étape 24 du plan)
     if flt.errors:
         die("; ".join(flt.errors) + f" — {filtres.SYNTAXE}")
     ftypes = types_of(flt.types) if flt.types else None
