@@ -69,6 +69,7 @@ projets de l'utilisateur. Plan unique, plugin compris : `plateforme/docs/plans/p
   - pas de `&&` ni de `||`, que PowerShell 5.1 refuse ;
   - `;` entre deux commandes ;
   - `if ($?) { … }` quand la seconde dépend de la première ;
-  - des chemins complets à partir de `$env:USERPROFILE`.
+  - des chemins complets à partir de `$env:USERPROFILE` ;
+  - `npm.cmd` et `npx.cmd` au lieu de `npm` et `npx`, que la stratégie d'exécution des scripts peut refuser.
 - Son clone du dépôt : `$env:USERPROFILE\cerveau-claude` tant qu'il n'a pas donné un autre dossier ; s'il est
   absent, la commande le clone d'abord.
