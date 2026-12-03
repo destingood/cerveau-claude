@@ -59,3 +59,16 @@ projets de l'utilisateur. Plan unique, plugin compris : `plateforme/docs/plans/p
   plan (« faite le … »), un commit, puis `python brain.py publish`. Sur place, il refait les fichiers générés, les
   essaie dans un bac à sable, puis fait le commit « cerveau x.y.z » et le tag. Jamais `--push` sans l'accord de
   l'utilisateur. Les utilisateurs reçoivent la version quand la PR est fusionnée dans `main`.
+
+## Commandes à donner à l'utilisateur
+
+- D'abord, lancer soi-même ce qui peut tourner dans la session. L'utilisateur ne reçoit que ce qui doit tourner sur
+  son PC : son cerveau, Windows, ou une action qu'un hook lui réserve (par exemple B229).
+- Il les lance dans Windows PowerShell 5.1, ouvert dans le dossier système. Chaque commande est écrite pour
+  PowerShell 5.1, dans un bloc `powershell`, et marche telle quelle de n'importe quel dossier :
+  - pas de `&&` ni de `||`, que PowerShell 5.1 refuse ;
+  - `;` entre deux commandes ;
+  - `if ($?) { … }` quand la seconde dépend de la première ;
+  - des chemins complets à partir de `$env:USERPROFILE`.
+- Son clone du dépôt : `$env:USERPROFILE\cerveau-claude` tant qu'il n'a pas donné un autre dossier ; s'il est
+  absent, la commande le clone d'abord.
