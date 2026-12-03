@@ -26,7 +26,7 @@ projets de l'utilisateur. Plan unique, plugin compris : `plateforme/docs/plans/p
   wiki `test_wiki`, `test_wiki_conflits` · vue 3D `test_vue3d` · réglages `test_page_reglages` ·
   skills `test_skills_regroupees`, `test_scripts_skills`, `test_declencheurs` · regrouper `test_regroupe` · pertes `test_pertes` ·
   partage `test_partage`, `test_echange`, `test_commun` · e-commerce `test_ecommerce`, `test_boutique` ·
-  temps `test_temps`, `test_justesse` · sessions et journal des textes `test_oubli_session` · « retiens que… » rapide `test_retiens_vite` · protection `test_protection` · serveur MCP `test_serveur_mcp`.
+  temps `test_temps`, `test_justesse` · filtres de la recherche `test_filtres` · sessions et journal des textes `test_oubli_session` · « retiens que… » rapide `test_retiens_vite` · protection `test_protection` · serveur MCP `test_serveur_mcp`.
 
 ## Règles
 
@@ -59,3 +59,17 @@ projets de l'utilisateur. Plan unique, plugin compris : `plateforme/docs/plans/p
   plan (« faite le … »), un commit, puis `python brain.py publish`. Sur place, il refait les fichiers générés, les
   essaie dans un bac à sable, puis fait le commit « cerveau x.y.z » et le tag. Jamais `--push` sans l'accord de
   l'utilisateur. Les utilisateurs reçoivent la version quand la PR est fusionnée dans `main`.
+
+## Commandes à donner à l'utilisateur
+
+- D'abord, lancer soi-même ce qui peut tourner dans la session. L'utilisateur ne reçoit que ce qui doit tourner sur
+  son PC : son cerveau, Windows, ou une action qu'un hook lui réserve (par exemple B229).
+- Il les lance dans Windows PowerShell 5.1, ouvert dans le dossier système. Chaque commande est écrite pour
+  PowerShell 5.1, dans un bloc `powershell`, et marche telle quelle de n'importe quel dossier :
+  - pas de `&&` ni de `||`, que PowerShell 5.1 refuse ;
+  - `;` entre deux commandes ;
+  - `if ($?) { … }` quand la seconde dépend de la première ;
+  - des chemins complets à partir de `$env:USERPROFILE` ;
+  - `npm.cmd` et `npx.cmd` au lieu de `npm` et `npx`, que la stratégie d'exécution des scripts peut refuser.
+- Son clone du dépôt : `$env:USERPROFILE\cerveau-claude` tant qu'il n'a pas donné un autre dossier ; s'il est
+  absent, la commande le clone d'abord.
