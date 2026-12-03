@@ -1582,9 +1582,6 @@ remplacés d'un coup ou un par un. Décisions : E23 à E26 au §10.
     la règle des messages courts a maintenant son test (« je fais un plan en trois parties » ne rappelle rien).
   - Reste ouvert : la règle du jour lit la date réelle, pas celle d'un rejeu (`before`) ; un souvenir modifié
     aujourd'hui (étiquette, importance) compte comme écrit aujourd'hui.
-- Corrigé au passage : une vérification de `test_temps` (« edit --jusqu avant le --depuis déjà posé ») échouait du
-  1er au 3 décembre, même sans ces changements, car « il y a 2 jours » tombait sur le début de la promo du test
-  (01/12) ou après. Elle donne maintenant la veille du début enregistré.
 - Au passage : le hook du cerveau a refusé une commande Python qui aurait ajouté cette ligne au banc (« cerveau
   lancé par une expansion… : refusé (ADR-077) »), puis un `rm -rf` dans le dossier temporaire. Non contournés.
 
