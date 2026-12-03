@@ -200,7 +200,8 @@ def _nearest(month, day, today):
     """Jour/mois sans année → l'occurrence la plus proche d'aujourd'hui (passée ou future)."""
     best = None
     for y in (today.year - 1, today.year, today.year + 1):
-        d = _mk(y, month, min(day, 28) if month == 2 and day > 28 else day)
+        # Le 29/02 d'une année bissextile est gardé tel quel ; une année sans 29/02, c'est le 28/02.
+        d = _mk(y, month, day) or (_mk(y, month, 28) if month == 2 and day > 28 else None)
         if d and (best is None or abs((d - today).days) < abs((best - today).days)):
             best = d
     return best

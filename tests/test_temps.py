@@ -56,10 +56,8 @@ def ago(days):
 
 
 def later(days):
-    """La date dans `days` jours, écrite « JJ/MM » comme la taperait l'utilisateur, et son ISO. Un 29/02 devient le
-    01/03 : sans année, `dates._nearest` lit « 29/02 » comme le 28/02, même une année bissextile."""
+    """La date dans `days` jours, écrite « JJ/MM » comme la taperait l'utilisateur, et son ISO."""
     d = TODAY + dt.timedelta(days=days)
-    d += dt.timedelta(days=1) if (d.month, d.day) == (2, 29) else dt.timedelta(0)
     return f"{d.day:02d}/{d.month:02d}", d.isoformat()
 
 
@@ -73,6 +71,11 @@ check(dates.parse("01/09", T, nearest=True) == "2026-09-01" and dates.parse("01/
       "« depuis le 01/09 » dit le 24/11 : le 01/09 passé (une échéance, elle, reste la prochaine)")
 check(dates.parse("20/12", T, nearest=True) == "2026-12-20" and dates.parse("30/02", T, nearest=True) is None,
       "date la plus proche : un début à venir reste possible, une date impossible est refusée")
+check(dates.parse("29/02", dt.date(2028, 2, 26), nearest=True) == "2028-02-29"
+      and dates.parse("29/02", dt.date(2028, 3, 10), nearest=True) == "2028-02-29",
+      "« depuis le 29/02 » une année bissextile : le 29/02, pas le 28/02")
+check(dates.parse("29/02", dt.date(2027, 3, 1), nearest=True) == "2027-02-28",
+      "« depuis le 29/02 » une année sans 29/02 : le 28/02 le plus proche")
 
 # ------------------------------------------------------------------ 2. un graphe de la 8.33.0 se charge sans être réécrit
 home = TMP / "brain"
