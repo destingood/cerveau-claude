@@ -70,6 +70,10 @@ check(dates.parse("29/02", dt.date(2028, 2, 26), nearest=True) == "2028-02-29"
       "date la plus proche : le 29/02 d'une année bissextile est gardé, pas ramené au 28")
 check(dates.parse("29/02", dt.date(2027, 3, 1), nearest=True) == "2027-02-28",
       "date la plus proche : le 29/02 d'une année non bissextile devient le 28/02, sans sauter à 2028")
+check(dates.parse("29/02", dt.date(2028, 3, 5), nearest=True) == "2028-02-29"
+      and dates.parse("29/02", dt.date(2026, 3, 5), nearest=True) == "2026-02-28",
+      "« depuis le 29/02 » : le 29/02 une année bissextile, le 28/02 sinon",
+      [dates.parse("29/02", dt.date(y, 3, 5), nearest=True) for y in (2028, 2026)])
 
 # ------------------------------------------------------------------ 2. un graphe de la 8.33.0 se charge sans être réécrit
 home = TMP / "brain"
@@ -90,11 +94,15 @@ check(c == 0 and c2 == 0 and "valable depuis le 01/03/2026" in out and "niveau d
 check((home / "graph.json").read_bytes() == before, "graphe 8.33.0 : lu sans être réécrit (rien n'est migré)")
 
 # ------------------------------------------------------------------ 3. début, fin, niveau, domaine
-c, out = brain("add", "-t", "fact", "-T", "Promo de Noël", "-b", "Remise de 10 % sur tout.", "-p", "none",
-               "--depuis", "01/12", "--jusqu", "31/12", "--niveau", "procédure", "--id", "promo")
+# Dates sans année, prises par rapport à aujourd'hui : un début fixe (« 01/12 ») tombe dans le passé une partie de
+# l'année, et le refus d'une fin « avant le début » ne se vérifierait plus.
+PROMO_DEBUT, PROMO_FIN = TODAY + dt.timedelta(days=10), TODAY + dt.timedelta(days=40)
+c, out = brain("add", "-t", "fact", "-T", "Promo de saison", "-b", "Remise de 10 % sur tout.", "-p", "none",
+               "--depuis", PROMO_DEBUT.strftime("%d/%m"), "--jusqu", PROMO_FIN.strftime("%d/%m"),
+               "--niveau", "procédure", "--id", "promo")
 n = graph()["nodes"].get("promo", {})
-check(c == 0 and n.get("status") == "active" and (n.get("meta") or {}).get("valid_to", "").endswith("-12-31")
-      and n["meta"].get("niveau") == "procedure" and n["meta"].get("valid_from", "").endswith("-12-01"),
+check(c == 0 and n.get("status") == "active" and (n.get("meta") or {}).get("valid_to") == PROMO_FIN.isoformat()
+      and n["meta"].get("niveau") == "procedure" and n["meta"].get("valid_from") == PROMO_DEBUT.isoformat(),
       "add --depuis --jusqu --niveau : dates et niveau gardés, actif jusqu'à la fin", out + json.dumps(n))
 c, out = brain("add", "-t", "fact", "-T", "Tarif d'avant", "-b", "29 euros.", "-p", "none", "--jusqu", "hier")
 check(c != 0 and "avant le début" in out and "Tarif d'avant" not in json.dumps(graph()),
