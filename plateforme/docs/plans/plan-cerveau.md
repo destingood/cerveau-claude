@@ -1291,10 +1291,9 @@ oublier une session, rappel plus varié, recherche par nom plus rapide = points 
   - Temporel, le cas qui manque : « qu'est-ce qui est prévu le 12/11 ? » donne d'abord un vrai souvenir qui cite
     le 12/11 (entretien Nordéa), devant la tâche plantée. C'est une réponse juste ; la changer serait régler sur le
     banc.
-  - `test_temps` échoue sur une vérification (« edit --jusqu avant le --depuis déjà posé »), aussi sans ces
-    changements : elle dépend de la date du jour (la promo du test commence le 01/12, deux jours avant le 03/12).
-  - Pas encore publiée : `python brain.py publish` refera README.md et `.claude-plugin/*.json` (encore 8.45.0) ;
-    d'ici là `test_publish` et `test_skills_regroupees` signalent ce seul écart de version.
+- Corrigé au passage : une vérification de `test_temps` (« edit --jusqu avant le --depuis déjà posé ») échouait du
+  1er au 3 décembre, même sans ces changements, car « il y a 2 jours » tombait sur le début de la promo du test
+  (01/12) ou après. Elle donne maintenant la veille du début enregistré.
 - Au passage : le hook du cerveau a refusé une commande Python qui aurait ajouté cette ligne au banc (« cerveau
   lancé par une expansion… : refusé (ADR-077) »), puis un `rm -rf` dans le dossier temporaire. Non contournés.
 
