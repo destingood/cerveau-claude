@@ -1250,6 +1250,54 @@ oublier une session, rappel plus varié, recherche par nom plus rapide = points 
   l'entrée dans graph.json, lecteur et écrivain 8.44.0, compteurs, fichier d'attente illisible. Pas essayé sous
   Windows (verrous de fichiers : repli sur la réécriture de graph.json).
 
+**Étape 23 — Rappel plus juste** (les points faibles de `brain bench` : faux rappels, questions larges, deux souvenirs
+à la fois, classement de `brain q`). **Faite le 03/12** (cerveau 8.46.0).
+- Mesuré d'abord. Le cerveau que `brain bench` lit ici (594 souvenirs) est le cerveau d'essai de `test_rappel`
+  copié trois fois, mot pour mot (identifiants -2 et -3, projets boutique-2…). Pas de mesure sur ton vrai cerveau :
+  il est sur ton PC.
+- Faux rappels. Les trois cas qui restaient avaient tous leurs mots dans le souvenir, mais répondaient à autre
+  chose : « le prix du bitcoin aujourd'hui » → ton prix de revient du bitcoin ; « un export Excel en CSV » → la
+  tâche fiscale crypto qui parle de CSV ; un exposé d'enfant « en trois parties » → « préparer trois exemples ».
+  Deux règles du filtre du rappel (`search_filtre.py`) :
+  - une question sur le monde et pas sur toi (ni je, mon, on, nos…) qui demande « aujourd'hui » ne reçoit qu'un
+    souvenir écrit aujourd'hui ; une question sur « un, une » chose veut un souvenir dont le titre ou les mots-clés
+    nomment le sujet ;
+  - un nombre écrit en lettres ne compte comme mot trouvé qu'avec le mot qu'il compte (« deux pertes » trouve
+    toujours « après deux pertes d'affilée »).
+  Seuls ces trois rappels changent sur les 62 questions et les 8 longs messages ; les bons rappels sont les mêmes.
+- Copies mot pour mot. Trois calculs les comptaient comme des preuves distinctes : une requête précise de `q`
+  semblait vague (son score partagé entre trois copies) et recevait une fiche en tête ; TextRank des fiches citait
+  les phrases identiques des copies entre elles (fiche Sakura : 1 ligne du sujet sur 8) et une tâche copiée sortait
+  trois fois ; le second saut de `q` voyait un nom partagé par A, B et les copies d'un troisième souvenir comme
+  courant. `common.twin_key` (CRC-32 et longueurs du titre et du texte) regroupe les copies dans ces trois endroits
+  (`fiches.VERSION` 2 : le cache se refait, aucun souvenir réécrit). Rien ne change sur un cerveau sans copies.
+- Banc, avant → après : faux rappels des questions naturelles 2/38 → 0/38, « trois phrases » 1/16 → 0/16,
+  abstention 2/8 → 0/8 ; fiche du bon sujet en tête 2/5 → 5/5 (5,0 souvenirs du sujet, 81 %, ≈175 tokens) ; fiches à
+  tort 99/600 → 0/600 ; deux souvenirs 2/4 → 3/4. Inchangés : hit@3 58/62, hit@1 56, trois phrases 8/8, mise à jour
+  12/12 et 0/8, temporel 83 %, rappel sur les titres 100 %, tokens (625 fixes, 1 580 hors projet, 2 101 à 2 160 par
+  projet). Vitesse : démarrage 158 → 143 ms, message 77 → 93 ms, fin 39 → 39 ms ; l'écart du message est du bruit
+  (deux arbres lancés en alternance, 15 mesures : 88 à 107 ms avant, 95 à 97 ms après).
+- Tests : `test_rappel` plafonds abaissés aux nouvelles valeurs (faux rappels 0, longs messages 0). Nouveau
+  `test_rappel_juste` (21), avec des questions absentes du banc : questions sur le monde, nombres seuls, les mêmes
+  sujets demandés à la première personne, et un cerveau d'essai triplé (fiches, nouveau sujet large, nouvelle paire
+  à deux sauts).
+- Reste ouvert :
+  - `q` hit@1 reste à 33 % : trois copies identiques sans projet pour départager, le plafond est 1 sur 3. Sur le
+    cerveau d'essai seul : 198/198. La ligne du banc qui compte une copie comme juste a été refusée par le hook du
+    cerveau (ci-dessous), donc pas ajoutée.
+  - Deux souvenirs, le cas qui manque (hōjicha, atelier Sato) : Sato est dans 4 souvenirs distincts, et « cet été »
+    ↔ « août » demande de savoir quels mois forment l'été. Les plages de saisons ont été essayées puis écartées :
+    trop de bruit.
+  - Temporel, le cas qui manque : « qu'est-ce qui est prévu le 12/11 ? » donne d'abord un vrai souvenir qui cite
+    le 12/11 (entretien Nordéa), devant la tâche plantée. C'est une réponse juste ; la changer serait régler sur le
+    banc.
+  - `test_temps` échoue sur une vérification (« edit --jusqu avant le --depuis déjà posé »), aussi sans ces
+    changements : elle dépend de la date du jour (la promo du test commence le 01/12, deux jours avant le 03/12).
+  - Pas encore publiée : `python brain.py publish` refera README.md et `.claude-plugin/*.json` (encore 8.45.0) ;
+    d'ici là `test_publish` et `test_skills_regroupees` signalent ce seul écart de version.
+- Au passage : le hook du cerveau a refusé une commande Python qui aurait ajouté cette ligne au banc (« cerveau
+  lancé par une expansion… : refusé (ADR-077) »), puis un `rm -rf` dans le dossier temporaire. Non contournés.
+
 ## 10. Décisions demandées
 
 | # | Décision | Ma recommandation |
