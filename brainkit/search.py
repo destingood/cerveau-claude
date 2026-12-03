@@ -902,4 +902,4 @@ def dated_recall(brain, raw, query, project=None, today=None, limit=3, use_cache
 
 
 # Filtre du rappel : dans search_filtre.py (découpage de l'étape 12), réexporté ici sous les mêmes noms.
-from .search_filtre import (LONG_BODY, LONG_COV, NEAR, _near, WORD, FILLER, drop_filler, _head_hit, accept_recall, recall_refusal, LONG_NQ, LONG_SCORE, AT_START, _long_refusal, _short_refusal)  # noqa: E402,F401
+from .search_filtre import (LONG_BODY, LONG_COV, NEAR, _near, WORD, FILLER, drop_filler, _head_hit, accept_recall, recall_refusal, LONG_NQ, LONG_SCORE, AT_START, _long_refusal, _short_refusal, world_question, _world_refusal, _lone_numbers)  # noqa: E402,F401
