@@ -1291,6 +1291,20 @@ oublier une session, rappel plus varié, recherche par nom plus rapide = points 
   - Temporel, le cas qui manque : « qu'est-ce qui est prévu le 12/11 ? » donne d'abord un vrai souvenir qui cite
     le 12/11 (entretien Nordéa), devant la tâche plantée. C'est une réponse juste ; la changer serait régler sur le
     banc.
+- Relecture indépendante, trois défauts corrigés (chacun avec un test de `test_rappel_juste` qui échoue sans lui ; banc
+  inchangé) :
+  - « aujourd'hui » veut souvent dire « en ce moment » : « quel est le seuil de livraison gratuite aujourd'hui ? »
+    ne rappelait plus rien. Une question du jour posée depuis le dossier du projet du souvenir, et qui nomme au moins
+    2 mots sur 3 de son titre, le rappelle de nouveau ; « le prix de l'action Hermès aujourd'hui » (hors projet) et
+    « le prix du bitcoin aujourd'hui » (2 mots sur 4 de « Bitcoin : prix de revient moyen ») ne rappellent toujours
+    rien. « I », « us », « mine », un appel à la mémoire (« tu te souviens », « t'as noté »), « un peu » et « un pour
+    cent » ne font plus une question sur le monde.
+  - Une chose quelconque, mais tout le message retrouvé tel quel dans le souvenir : rappelé (« le minimum de commande
+    chez un grossiste de thé ? » → Marukyu, dont le texte dit « grossiste de thé »).
+  - Le nombre en lettres : le mot qu'il compte peut venir avant lui dans le message (« pertes : deux d'affilée ») ;
+    la règle des messages courts a maintenant son test (« je fais un plan en trois parties » ne rappelle rien).
+  - Reste ouvert : la règle du jour lit la date réelle, pas celle d'un rejeu (`before`) ; un souvenir modifié
+    aujourd'hui (étiquette, importance) compte comme écrit aujourd'hui.
 - Corrigé au passage : une vérification de `test_temps` (« edit --jusqu avant le --depuis déjà posé ») échouait du
   1er au 3 décembre, même sans ces changements, car « il y a 2 jours » tombait sur le début de la promo du test
   (01/12) ou après. Elle donne maintenant la veille du début enregistré.
