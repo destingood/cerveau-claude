@@ -24,7 +24,11 @@ def cmd_q(a):
     from . import common, filesearch
     from .store import confidence
     common.LAZY = True  # analyse du graphe : celle en cache, même périmée (refaite en arrière-plan), jamais 1 à 4 s ici
-    text = " ".join(a.text)
+    from . import filtres
+    text, flt = filtres.parse(" ".join(a.text))  # +mot, -mot, depuis:…, projet:…, type:… (étape 30 du plan)
+    if flt.errors:
+        die("; ".join(flt.errors) + f" — {filtres.SYNTAXE}")
+    ftypes = types_of(flt.types) if flt.types else None
     if a.at:
         from . import dates, history
         day = dates.parse(a.at, nearest=True)  # « --at 15/10 » : le 15/10 le plus proche, pas celui de l'an prochain
@@ -37,8 +41,12 @@ def cmd_q(a):
             data = temps.state_on(Brain.load().data, day)
         b = Brain(data)
         import datetime as _dt
-        res = search.search_memories(b, text, limit=a.k, include_archived=False, expand=False, use_cache=False,
-                                     fuse=True, today=_dt.date.fromisoformat(day))
+        if flt:
+            print(f"Filtres : {flt.describe()}")
+            res = filtres.search(b, text, flt, a.k, types=ftypes, today=_dt.date.fromisoformat(day))
+        else:
+            res = search.search_memories(b, text, limit=a.k, include_archived=False, expand=False, use_cache=False,
+                                         fuse=True, today=_dt.date.fromisoformat(day))
         print(f"🕰️ Le cerveau tel qu'il était le {fmt_date(day)} " + (
             f"(reconstruit d'après les dates ; le texte des souvenirs est celui d'aujourd'hui — {label}) :" if rebuilt
             else f"(source : {label}, à 30 min près) :"))
@@ -54,10 +62,20 @@ def cmd_q(a):
     if a.project is None:
         proj = b.project_for_path(os.getcwd())
     types = types_of(a.type)
-    res = search.search_memories(b, text, limit=a.k, project=proj["id"] if proj else None, types=types,
-                                 include_archived=a.archived, only_project=a.only, expand=False, fuse=True)
+    if flt:
+        if flt.pages and not (b.data.get("wiki") or {}).get("files"):
+            die("page:… ne sert qu'en mode wiki (chemin d'une page) — sans wiki, filtre par projet:… ou type:…")
+        if flt.project:
+            proj, _ = project_arg(b, flt.project)
+        types = [t for t in types if t in ftypes] if types and ftypes else (types or ftypes)
+        print(f"Filtres : {flt.describe()}")
+        res = filtres.search(b, text, flt, a.k, project=proj["id"] if proj else None, types=types,
+                             include_archived=a.archived, only_project=a.only or bool(flt.project))
+    else:
+        res = search.search_memories(b, text, limit=a.k, project=proj["id"] if proj else None, types=types,
+                                     include_archived=a.archived, only_project=a.only, expand=False, fuse=True)
     fiche = res.pop(0) if res and res[0].get("via") == "fiche" else None  # question large : la fiche d'abord
-    if res and not a.no_graph:  # traversée façon graphify : voisins explicites puis déduits des meilleurs résultats
+    if res and not a.no_graph and not flt:  # avec des filtres : seulement ce qui les passe  # traversée façon graphify : voisins explicites puis déduits des meilleurs résultats
         try:
             from . import graph
             res += graph.expand(b, graph.ensure(b), res, {r["node"]["id"] for r in res}, limit=3, types=types)
@@ -104,8 +122,12 @@ def cmd_q(a):
                 line += "  ≈ à vérifier"
             print(line)
         bump_hits([r["node"]["id"] for r in res if not r.get("via") or "texte" in r["via"]][:5])
+    elif flt:
+        print("Aucun souvenir dans cette période." if flt.empty_period else "Aucun souvenir ne passe ces filtres.")
     elif not fiche:
         print("Aucun souvenir correspondant.")
+    if flt:  # observations, sessions et fichiers ne savent pas lire les filtres : rien plutôt qu'à côté
+        return
     try:
         from . import observations
         seen = observations.search(text, 3, project=proj["id"] if proj else None)
@@ -679,11 +701,14 @@ def cmd_todo(a):
     from . import dates
     b = Brain.load()
     items = []
+    project = getattr(a, "project", None)
     for n in b.active(("todo",)):
+        if project and n.get("project") != project:
+            continue
         d = dates.due_of(n)
         items.append((dates.days_until(d) if d else 10 ** 6, n, d))
     if not items:
-        print("Aucune tâche en cours.")
+        print("Aucune tâche en cours" + (f" dans le projet `{project}`." if project else "."))
         return
     items.sort(key=lambda x: (x[0], x[1].get("created") or ""))
     print(f"À faire ({len(items)}) — terminer : `brain done <id>` · dater : `brain edit <id> --due 10/11`")

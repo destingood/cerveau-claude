@@ -1,0 +1,21 @@
+[À COMPLÉTER : prénom et nom]
+[À COMPLÉTER : adresse du logement quitté]
+[À COMPLÉTER : numéro de client ou de contrat]
+
+{{destinataire}}
+
+[À COMPLÉTER : ville], le {{aujourdhui}}
+
+Objet : résiliation de mon contrat pour cause de déménagement
+
+Madame, Monsieur,
+
+Je quitte le logement situé [À COMPLÉTER : adresse du logement quitté] et je vous demande de résilier le contrat [À COMPLÉTER : nature du contrat, par exemple électricité, gaz, eau, internet, assurance habitation] n° [À COMPLÉTER : numéro de client ou de contrat] à la date du {{sortie}}.
+
+[À COMPLÉTER : pour un compteur, l'index relevé le jour du départ ; pour du matériel prêté, la façon dont il sera rendu ; sinon, retirer ce paragraphe]
+
+Je vous remercie de m'envoyer la confirmation de la résiliation et la facture de clôture à ma nouvelle adresse : [À COMPLÉTER : nouvelle adresse].
+
+Je vous prie d'agréer, Madame, Monsieur, mes salutations distinguées.
+
+[À COMPLÉTER : signature]

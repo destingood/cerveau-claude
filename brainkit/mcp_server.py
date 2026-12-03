@@ -21,10 +21,10 @@ TYPES = ["user", "feedback", "project", "decision", "fact", "learning", "referen
 PAGE = {"type": "integer", "description": "suite d'un résultat coupé"}  # outils de lecture : la suite d'un long résultat
 TOOLS = [
     {"name": "memory_search",
-     "description": "Chercher dans la mémoire de l'utilisateur (souvenirs, observations, sessions passées) ; tolère "
-                    "fautes et synonymes. AVANT de lui redemander une information.",
+     "description": "Chercher dans la mémoire de l'utilisateur (souvenirs, observations, sessions) ; tolère fautes "
+                    "et synonymes. AVANT de lui redemander.",
      "inputSchema": {"type": "object", "properties": {
-         "query": {"type": "string", "description": "mots clés ou question"},
+         "query": {"type": "string", "description": "question ; filtres +mot -mot depuis:… avant:…"},
          "limit": {"type": "integer", "description": "défaut 6, 30 au plus"},
          "project": {"type": "string", "description": "id ou nom"},
          "at": {"type": "string", "description": "état à une date passée"}, "page": PAGE},

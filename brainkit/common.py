@@ -670,7 +670,7 @@ _FOLD.update({ord("œ"): "oe", ord("Œ"): "oe", ord("æ"): "ae", ord("Æ"): "ae"
 
 def twin_key(n) -> tuple:
     """Souvenirs jumeaux : même titre et même contenu, mot pour mot (copies d'un import, d'un cerveau commun, d'un projet
-    dupliqué). La recherche les compte pour une seule preuve (étape 23) : trois copies d'un souvenir ne font ni un nom
+    dupliqué). La recherche les compte pour une seule preuve (étape 24) : trois copies d'un souvenir ne font ni un nom
     « courant » (deuxième saut de `q`), ni une question « vague » (leur score partagé en trois), ni une phrase « centrale »
     de fiche. CRC-32 et longueurs, comme mots.digest."""
     import zlib

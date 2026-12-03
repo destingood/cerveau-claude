@@ -1,0 +1,23 @@
+{
+  "_lire": "Les lignes d'un état des lieux, pour que celui d'entrée et celui de sortie se comparent élément par élément. pieces.defaut vaut pour toute pièce ; une pièce dont le nom commence par une autre clé reçoit en plus les éléments de cette clé. logement : ce qui ne tient pas à une pièce (clés, compteurs). C'est une liste d'usage, à adapter au logement : l'état des lieux qui fait foi est celui signé avec le bailleur.",
+  "pieces": {
+    "defaut": ["Murs", "Sol", "Plafond", "Porte et serrure", "Fenêtres, vitres et volets", "Prises et interrupteurs",
+               "Éclairage", "Chauffage", "Placards et rangements"],
+    "cuisine": ["Évier et robinetterie", "Plan de travail", "Plaques de cuisson et four", "Hotte et ventilation",
+                "Réfrigérateur", "Meubles de cuisine"],
+    "kitchenette": ["Évier et robinetterie", "Plaques de cuisson", "Réfrigérateur", "Meubles de cuisine"],
+    "salle d'eau": ["Lavabo et robinetterie", "Douche", "Joints et faïence", "Ventilation", "Miroir et meubles"],
+    "salle de bain": ["Lavabo et robinetterie", "Baignoire ou douche", "Joints et faïence", "Ventilation",
+                      "Miroir et meubles"],
+    "wc": ["Cuvette et abattant", "Chasse d'eau", "Ventilation"],
+    "toilettes": ["Cuvette et abattant", "Chasse d'eau", "Ventilation"],
+    "balcon": ["Garde-corps", "Évacuation de l'eau"],
+    "terrasse": ["Garde-corps", "Évacuation de l'eau"],
+    "cave": ["Porte et serrure de la cave"],
+    "garage": ["Porte de garage et télécommande"]
+  },
+  "logement": ["Clés, badges et télécommandes remis (nombre)", "Boîte aux lettres", "Sonnette et interphone",
+               "Détecteur de fumée", "Compteur d'électricité (index)", "Compteur de gaz (index)",
+               "Compteur d'eau froide (index)", "Compteur d'eau chaude (index)",
+               "Chaudière ou chauffe-eau (dernier entretien)"]
+}

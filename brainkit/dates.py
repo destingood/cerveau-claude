@@ -197,10 +197,11 @@ _IN_MONTH = re.compile(r"\b(?:en|au mois d['e]|mois d['e]|d['e])\s*(" + _MONTH_R
 
 
 def _nearest(month, day, today):
-    """Jour/mois sans année → l'occurrence la plus proche d'aujourd'hui (passée ou future)."""
+    """Jour/mois sans année → l'occurrence la plus proche d'aujourd'hui (passée ou future). Un 29/02 reste le 29
+    les années bissextiles et devient le 28/02 les autres, pour ne pas sauter jusqu'à une année bissextile lointaine."""
     best = None
     for y in (today.year - 1, today.year, today.year + 1):
-        d = _mk(y, month, min(day, 28) if month == 2 and day > 28 else day)
+        d = _mk(y, month, day) or (_mk(y, 2, 28) if month == 2 and day > 28 else None)
         if d and (best is None or abs((d - today).days) < abs((best - today).days)):
             best = d
     return best

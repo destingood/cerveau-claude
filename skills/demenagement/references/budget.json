@@ -1,0 +1,29 @@
+{
+  "_lire": "Les postes du budget d'un déménagement, proposés selon la situation (si : conditions toutes vraies ; sauf : aucune vraie ; mêmes conditions que demarches.json). Aucun montant : les montants viennent des devis, des factures et des relevés de l'utilisateur. categorie « rentrée » : une somme qui revient (dépôt de garantie rendu, aide reçue), retirée du coût. pro : une dépense de l'activité, suivie à part et jamais partagée entre les personnes.",
+  "postes": [
+    {"id": "utilitaire", "poste": "Location de l'utilitaire", "categorie": "transport", "si": ["utilitaire"]},
+    {"id": "carburant", "poste": "Carburant, kilomètres et péages", "categorie": "transport", "si": ["utilitaire"]},
+    {"id": "demenageur", "poste": "Déménageur (acompte et solde)", "categorie": "transport", "si": ["demenageur"]},
+    {"id": "materiel", "poste": "Cartons, adhésif, couvertures, location d'un diable", "categorie": "transport"},
+    {"id": "repas-aides", "poste": "Repas et boissons de ceux qui aident", "categorie": "transport", "si": ["utilitaire"]},
+    {"id": "stationnement", "poste": "Autorisation de stationnement du camion", "categorie": "transport"},
+    {"id": "depot-nouveau", "poste": "Dépôt de garantie du nouveau logement", "categorie": "logement", "si": ["arrivee_locataire"]},
+    {"id": "premier-loyer", "poste": "Premier loyer et charges", "categorie": "logement", "si": ["arrivee_locataire"]},
+    {"id": "double-loyer", "poste": "Loyer ou redevance de l'ancien logement pendant le chevauchement", "categorie": "logement", "si": ["depart_loue"]},
+    {"id": "frais-dossier", "poste": "Frais d'agence, de dossier ou d'état des lieux", "categorie": "logement", "si": ["arrivee_locataire"]},
+    {"id": "assurance", "poste": "Assurance habitation du nouveau logement", "categorie": "logement", "si": ["arrivee_locataire"]},
+    {"id": "energie", "poste": "Mise en service de l'électricité et du gaz", "categorie": "logement"},
+    {"id": "internet", "poste": "Internet : frais d'accès, de résiliation ou de matériel", "categorie": "logement"},
+    {"id": "menage", "poste": "Ménage et petites réparations du logement quitté", "categorie": "logement", "si": ["depart_loue"]},
+    {"id": "equipement", "poste": "Équipement du logement vide : luminaires, rideaux, électroménager, lit", "categorie": "équipement", "si": ["depart_foyer"]},
+    {"id": "equipement-premier", "poste": "Équipement du premier logement : luminaires, rideaux, électroménager, lit", "categorie": "équipement", "si": ["premier_logement"]},
+    {"id": "reexpedition", "poste": "Réexpédition du courrier", "categorie": "démarches"},
+    {"id": "dechetterie", "poste": "Encombrants, déchetterie, débarras", "categorie": "démarches"},
+    {"id": "carte-grise", "poste": "Changement d'adresse de la carte grise (si un tiers s'en charge)", "categorie": "démarches", "si": ["vehicule"]},
+    {"id": "garde-enfants", "poste": "Garde des enfants le jour J", "categorie": "famille", "si": ["enfants"]},
+    {"id": "garde-animal", "poste": "Garde de l'animal le jour J", "categorie": "famille", "si": ["animaux"]},
+    {"id": "pro-transport", "poste": "Activité : transport du stock et du matériel", "categorie": "activité", "si": ["pro"], "pro": true},
+    {"id": "pro-adresse", "poste": "Activité : nouvelle adresse (cartes, tampons, site, formalités)", "categorie": "activité", "si": ["pro"], "pro": true},
+    {"id": "depot-rendu", "poste": "Dépôt de garantie rendu par l'ancien logement", "categorie": "rentrée", "si": ["depart_loue"]}
+  ]
+}

@@ -74,7 +74,7 @@ def recall_refusal(r, min_cov, min_score=0.0, query=None) -> str:
     return f"{why} ; message long : {other}" if other else ""
 
 
-# Question sur le monde, pas sur l'utilisateur (étape 23) : aucun mot ne le désigne (« je », « mon », « on », « nos »…),
+# Question sur le monde, pas sur l'utilisateur (étape 24) : aucun mot ne le désigne (« je », « mon », « on », « nos »…),
 # et elle porte sur le jour présent (« le prix du bitcoin aujourd'hui ») ou sur une chose quelconque, avec un article
 # indéfini (« un export Excel en CSV », « un abonnement Netflix »). Le cerveau ne sait pas l'actualité : un souvenir
 # n'y répond que s'il date du jour même. Une chose quelconque : seulement un souvenir dont le titre ou les mots-clés
@@ -147,7 +147,7 @@ AT_START = ("feedback", "user")
 
 # Un nombre en lettres (« deux », « trois ») ne dit rien du sujet tout seul, seulement avec ce qu'il compte : « deux
 # pertes » retrouve « Après deux pertes consécutives », mais « un plan en trois parties » ne retrouve pas « préparer
-# trois exemples chiffrés » (étape 23). Il compte donc comme mot retrouvé quand un des deux mots qui l'entourent dans
+# trois exemples chiffrés » (étape 24). Il compte donc comme mot retrouvé quand un des deux mots qui l'entourent dans
 # le message (avant ou après) le suit dans le souvenir. Les petits nombres en chiffres sont déjà retirés de la requête
 # (hooks.NUM_NOISE).
 NUMBER_WORDS = frozenset("deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize vingt "
