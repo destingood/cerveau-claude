@@ -99,6 +99,7 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
 | 03/12 | « Go étape 24 » | Étape 24 faite (cerveau 8.47.0) : qui prévenir (`organismes.csv`), lettres à compléter, état des lieux par logement, départ d'un logement-foyer ; 20 démarches et 14 organismes sur fiches officielles lues |
 | 03/12 | « Go étape 25 » | Étape 25 faite (cerveau 8.48.0) : inventaire et volume, utilitaire et trajets, box, cartons au marqueur, « où est… », devis à volume égal, jour J. Tes réponses : meubles en partie au foyer, un box, utilitaire à choisir, étiquettes au marqueur |
 | 03/12 | « Go étape 26 » | Étape 26 faite (cerveau 8.49.0) : budget prévu et réel, qui doit combien à qui au centime, activité à part ; aides posées en questions avec leur fiche (aide au logement, FSL, Loca-Pass, Visale, chèque énergie, prime). Tes réponses : prises en compte hors du dépôt |
+| 03/12 | « Intègre ça au cerveau » (skill llm-council, github.com/aiwithremy/claude-skills-llm-council) | Étape 23 (8.46.0) : la skill conseil, cinq avis, relecture anonyme, verdict. Tes réponses : lancée seule sur une vraie décision ; mémoire rappelée avant, verdict retenu ; 11 sous-agents, conseillers sur Sonnet ; version complète |
 
 ## 2. Comment l'audit a été fait, et ses limites
 
@@ -1446,6 +1447,10 @@ parts, les aides déjà demandées, l'activité à part) sont prises en compte, 
   l'aide mobilité d'Action Logement ne sont décrites que sur actionlogement.fr, pas sur une fiche officielle : hors
   de la table. Pour l'activité, la micro-entreprise a un abattement forfaitaire (F23267) : les frais réels du
   déménagement ne se déduisent pas, ils sont seulement séparés.
+- Fusion de `main` le 03/12 (PR #54, la skill conseil, elle aussi « étape 23 » de son côté) : 25 skills. Leur liste
+  passait à 5 016 caractères ; la description du déménagement est raccourcie (« dates, démarches, cartons, budget,
+  aides »), la liste fait 4 996 caractères sous la limite de 5 000, inchangée. Il n'en reste que 4 : la prochaine
+  skill demandera de raccourcir d'autres descriptions.
 - Tests : `tests/test_budget.py` (32 vérifications, dont 11 664 situations où aucune aide n'est proposée hors de ses
   conditions et où une condition dite fausse écarte l'aide).
 
@@ -1475,6 +1480,27 @@ fait à la main dans une session sur ton PC, avec les commandes d'aujourd'hui (`
 transport, meubles, box, parts, aides) sont prises en compte, hors de ce dépôt. Pour l'étape 27 : ce que deviennent
 le box et son contenu après le déménagement, et si les souvenirs du cerveau qui portent l'ancienne adresse peuvent être
 remplacés d'un coup ou un par un. Décisions : E23 à E26 au §10.
+**Étape 23 — Le conseil** (ta demande du 03/12 : intégrer la skill llm-council,
+github.com/aiwithremy/claude-skills-llm-council). **Faite le 03/12** (cerveau 8.46.0). Tes réponses : Claude la
+lance seul sur une vraie décision ; la mémoire est rappelée avant et le verdict retenu ; les 11 sous-agents de
+l'original, conseillers et relecteurs sur Sonnet, président sur le modèle de la session ; une version complète.
+- Skill `conseil` (`/cerveau:conseil`), la 24ᵉ : cinq conseillers indépendants lancés ensemble (Contradicteur, Premiers
+  principes, Expansionniste, Regard neuf, Exécutant), cinq relectures anonymes (lettres dans un ordre tiré au
+  hasard), un président qui rend le verdict en six parties. La sixième, « ce qui ferait changer d'avis », est un
+  ajout du cerveau.
+- Mémoire : `brain q` avant de cadrer la question (contexte du projet, anciens verdicts) ; à la fin, la
+  recommandation retenue en décision, étiquetée `conseil`, privée (`--commun non`), annulable (`brain rm`), l'ancien
+  verdict remplacé (`--replaces`). Aucun secret dans la question envoyée aux sous-agents.
+- Écrite de zéro, comme factures-recus : le dépôt n'a pas de licence. Idées seulement, Ole Lehmann et Andrej Karpathy
+  cités, aucun texte recopié. Le dépôt de Karpathy n'a pas été lu (un hook du dépôt a refusé son clonage) : sa
+  méthode est décrite de mémoire.
+- Le mot « conseil » seul ne déclenche rien (« donne-moi un conseil », « conseil municipal ») : le nom de la skill
+  ne compte que cité comme une skill (`/cerveau:conseil`, « lance conseil »), comme pour `recherche` et `design`.
+- 24 skills, liste de 4 797 caractères (3 951 montrés au modèle), sous la limite de 5 000, inchangée.
+- Pas fait : un essai du conseil avec un vrai modèle (aucun test ne lance de sous-agent) ; à essayer sur une vraie
+  décision.
+- Tests : `test_skills_regroupees` (288), `test_declencheurs` (69 demandes, 46 phrases voisines, aucun faux
+  déclenchement).
 
 ## 10. Décisions demandées
 
@@ -1503,7 +1529,7 @@ remplacés d'un coup ou un par un. Décisions : E23 à E26 au §10.
 | E21 | Où garder un lien terminé en mode wiki (étape 11) | **Appliquée le 24/11 telle que recommandée.** Dans une propriété `anciens_liens` de la page, pour qu'il survive à une reconstruction de `graph.json` |
 | E22 | Réglages de gouvernance (étape B3) | Voir `docs/reglages-a-trancher.md`. Les réponses qui débloquent le plus : ton courtier et ses frais, ton identifiant Discord, tes dépôts et l'image des contrôles, puis l'univers paper et tes exclusions. Budgets en euros, promotion N4 et fenêtre de retour arrière : rester à `A_DEFINIR` |
 | E23 | Où ranger le dossier du déménagement (Bloc G) | Dans tes documents, hors de `~/.claude`, un dossier par déménagement ; il entre dans ta sauvegarde habituelle |
-| E24 | La skill `demenagement` se déclenche seule, ou sur demande | **Appliquée le 03/12 telle que recommandée** (ton « go étape 23 ») : seule. Sa ligne coûte 219 caractères, il en reste 240 dans la liste. À toi de dire si tu la veux sur demande seulement |
+| E24 | La skill `demenagement` se déclenche seule, ou sur demande | **Appliquée le 03/12 telle que recommandée** (ton « go étape 23 ») : seule. Sa ligne coûte 199 caractères ; avec la skill conseil, il en reste 4 dans la liste. À toi de dire si tu la veux sur demande seulement |
 | E25 | Ce que le cerveau garde en mémoire du déménagement | Les à-faire datés et tes décisions ; pas l'inventaire, pas les montants, pas les adresses |
 | E26 | Déménageurs ou utilitaire avec des amis | À trancher sur tes devis (étape 25) ; le rétroplanning de l'étape 23 prévoit les deux |
 
