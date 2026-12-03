@@ -90,6 +90,7 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
 | 28/11 | « Fusionne et continue le plan » (PR #40) | Bloc B, étape B4 : bac à sable borné (B282), 263 cas candidats à valider (B62), banc d'évals dans Claude Code (ADR-074). Tes réponses : les trois, B282 d'abord ; une page à cocher pour valider les cas ; un autre modèle Claude juge |
 | 28/11 | « Fusionne et continue le plan », « fusion et continue, publie et committe tout » | PR #41 et #42 fusionnées ; détecteur d'injection corrigé (ton choix) ; B353, la Porte live (ton GO sur le plan) ; juge des évals : Sonnet ; sessions d'essai archivées |
 | 01/12 | « Fusionne et continue le plan » (PR #43, #44) | Reste de B353 (ton choix), PR #44 fusionnée ; puis suites du banc d'évals (ton choix) : B366, B368 seconde moitié, recherche B367 |
+| 03/12 | « Intègre ça au cerveau » (skill llm-council, github.com/aiwithremy/claude-skills-llm-council) | Étape 23 (8.46.0) : la skill conseil, cinq avis, relecture anonyme, verdict. Tes réponses : lancée seule sur une vraie décision ; mémoire rappelée avant, verdict retenu ; 11 sous-agents, conseillers sur Sonnet ; version complète |
 
 ## 2. Comment l'audit a été fait, et ses limites
 
@@ -1250,8 +1251,30 @@ oublier une session, rappel plus varié, recherche par nom plus rapide = points 
   l'entrée dans graph.json, lecteur et écrivain 8.44.0, compteurs, fichier d'attente illisible. Pas essayé sous
   Windows (verrous de fichiers : repli sur la réécriture de graph.json).
 
-**Étape 23 — Rappel plus juste** (les points faibles de `brain bench` : faux rappels, questions larges, deux souvenirs
-à la fois, classement de `brain q`). **Faite le 03/12** (cerveau 8.46.0).
+**Étape 23 — Le conseil** (ta demande du 03/12 : intégrer la skill llm-council,
+github.com/aiwithremy/claude-skills-llm-council). **Faite le 03/12** (cerveau 8.46.0). Tes réponses : Claude la
+lance seul sur une vraie décision ; la mémoire est rappelée avant et le verdict retenu ; les 11 sous-agents de
+l'original, conseillers et relecteurs sur Sonnet, président sur le modèle de la session ; une version complète.
+- Skill `conseil` (`/cerveau:conseil`), la 24ᵉ : cinq conseillers indépendants lancés ensemble (Contradicteur, Premiers
+  principes, Expansionniste, Regard neuf, Exécutant), cinq relectures anonymes (lettres dans un ordre tiré au
+  hasard), un président qui rend le verdict en six parties. La sixième, « ce qui ferait changer d'avis », est un
+  ajout du cerveau.
+- Mémoire : `brain q` avant de cadrer la question (contexte du projet, anciens verdicts) ; à la fin, la
+  recommandation retenue en décision, étiquetée `conseil`, privée (`--commun non`), annulable (`brain rm`), l'ancien
+  verdict remplacé (`--replaces`). Aucun secret dans la question envoyée aux sous-agents.
+- Écrite de zéro, comme factures-recus : le dépôt n'a pas de licence. Idées seulement, Ole Lehmann et Andrej Karpathy
+  cités, aucun texte recopié. Le dépôt de Karpathy n'a pas été lu (un hook du dépôt a refusé son clonage) : sa
+  méthode est décrite de mémoire.
+- Le mot « conseil » seul ne déclenche rien (« donne-moi un conseil », « conseil municipal ») : le nom de la skill
+  ne compte que cité comme une skill (`/cerveau:conseil`, « lance conseil »), comme pour `recherche` et `design`.
+- 24 skills, liste de 4 797 caractères (3 951 montrés au modèle), sous la limite de 5 000, inchangée.
+- Pas fait : un essai du conseil avec un vrai modèle (aucun test ne lance de sous-agent) ; à essayer sur une vraie
+  décision.
+- Tests : `test_skills_regroupees` (288), `test_declencheurs` (69 demandes, 46 phrases voisines, aucun faux
+  déclenchement).
+
+**Étape 24 — Rappel plus juste** (les points faibles de `brain bench` : faux rappels, questions larges, deux souvenirs
+à la fois, classement de `brain q`). **Faite le 03/12** (cerveau 8.47.0).
 - Mesuré d'abord. Le cerveau que `brain bench` lit ici (594 souvenirs) est le cerveau d'essai de `test_rappel`
   copié trois fois, mot pour mot (identifiants -2 et -3, projets boutique-2…). Pas de mesure sur ton vrai cerveau :
   il est sur ton PC.
@@ -1305,11 +1328,11 @@ oublier une session, rappel plus varié, recherche par nom plus rapide = points 
     la règle des messages courts a maintenant son test (« je fais un plan en trois parties » ne rappelle rien).
   - Reste ouvert : la règle du jour lit la date réelle, pas celle d'un rejeu (`before`) ; un souvenir modifié
     aujourd'hui (étiquette, importance) compte comme écrit aujourd'hui.
-- Corrigé au passage : une vérification de `test_temps` (« edit --jusqu avant le --depuis déjà posé ») échouait du
-  1er au 3 décembre, même sans ces changements, car « il y a 2 jours » tombait sur le début de la promo du test
-  (01/12) ou après. Elle donne maintenant la veille du début enregistré.
 - Au passage : le hook du cerveau a refusé une commande Python qui aurait ajouté cette ligne au banc (« cerveau
   lancé par une expansion… : refusé (ADR-077) »), puis un `rm -rf` dans le dossier temporaire. Non contournés.
+- Faite en même temps que l'étape 23 (le conseil, PR #54, publiée en 8.46.0 sur `main`) : renumérotée 24 et publiée
+  en 8.47.0 à la fusion. La vérification de `test_temps` qui dépendait de la date (« edit --jusqu avant le --depuis
+  déjà posé ») a été corrigée des deux côtés de la même façon ; la version de `main` est gardée.
 
 ## 10. Décisions demandées
 
