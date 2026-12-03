@@ -55,6 +55,14 @@ def ago(days):
     return (TODAY - dt.timedelta(days=days)).isoformat()
 
 
+def later(days):
+    """La date dans `days` jours, écrite « JJ/MM » comme la taperait l'utilisateur, et son ISO. Un 29/02 devient le
+    01/03 : sans année, `dates._nearest` lit « 29/02 » comme le 28/02, même une année bissextile."""
+    d = TODAY + dt.timedelta(days=days)
+    d += dt.timedelta(days=1) if (d.month, d.day) == (2, 29) else dt.timedelta(0)
+    return f"{d.day:02d}/{d.month:02d}", d.isoformat()
+
+
 def graph(home=None):
     return json.loads(((home or TMP / "brain") / "graph.json").read_text(encoding="utf-8"))
 
@@ -85,11 +93,14 @@ check(c == 0 and c2 == 0 and "valable depuis le 01/03/2026" in out and "niveau d
 check((home / "graph.json").read_bytes() == before, "graphe 8.33.0 : lu sans être réécrit (rien n'est migré)")
 
 # ------------------------------------------------------------------ 3. début, fin, niveau, domaine
+# Dates relatives au jour : un début dans 3 jours reste après toute fin passée (l'`edit --jusqu ago(2)` plus bas),
+# et une fin dans 30 jours reste à venir à l'entretien, quel que soit le jour du calendrier.
+(PROMO_DEBUT, PROMO_DEBUT_ISO), (PROMO_FIN, PROMO_FIN_ISO) = later(3), later(30)
 c, out = brain("add", "-t", "fact", "-T", "Promo de Noël", "-b", "Remise de 10 % sur tout.", "-p", "none",
-               "--depuis", "01/12", "--jusqu", "31/12", "--niveau", "procédure", "--id", "promo")
+               "--depuis", PROMO_DEBUT, "--jusqu", PROMO_FIN, "--niveau", "procédure", "--id", "promo")
 n = graph()["nodes"].get("promo", {})
-check(c == 0 and n.get("status") == "active" and (n.get("meta") or {}).get("valid_to", "").endswith("-12-31")
-      and n["meta"].get("niveau") == "procedure" and n["meta"].get("valid_from", "").endswith("-12-01"),
+check(c == 0 and n.get("status") == "active" and (n.get("meta") or {}).get("valid_to") == PROMO_FIN_ISO
+      and n["meta"].get("niveau") == "procedure" and n["meta"].get("valid_from") == PROMO_DEBUT_ISO,
       "add --depuis --jusqu --niveau : dates et niveau gardés, actif jusqu'à la fin", out + json.dumps(n))
 c, out = brain("add", "-t", "fact", "-T", "Tarif d'avant", "-b", "29 euros.", "-p", "none", "--jusqu", "hier")
 check(c != 0 and "avant le début" in out and "Tarif d'avant" not in json.dumps(graph()),
