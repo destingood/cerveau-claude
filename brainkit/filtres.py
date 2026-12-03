@@ -2,7 +2,7 @@
 `memory_search`.
 
     +mot  +"mot de passe"     le souvenir doit le contenir (accents, casse et pluriels neutralisés)
-    -mot  -"…"                il ne doit pas le contenir
+    -mot  -"…"                il ne doit pas le contenir (en tête de question, `-mot` reste un mot : `-"mot"`)
     depuis:01/09  apres:…  avant:"la semaine dernière"  jusqu:…  le:15/12  pendant:octobre      période
     dt>=…  dt>…  dt<…  dt<=…  dt=…  dt:…                 les mêmes, à la manière de khoj
     projet:boutique   type:decision,fact   page:"Sources/*"   (page : chemin d'une page du wiki, motif * ?)
@@ -152,8 +152,17 @@ def date_range(value, today=None):
     return rng
 
 
+_LEAD_DASH = re.compile(r"\s*(-[^\W\d_][^\s\"']*)")
+
+
 def parse(query, today=None):
-    """Question → (question sans ses filtres, Filtres). Rien à analyser sans filtre (repérage par une expression)."""
+    """Question → (question sans ses filtres, Filtres). Rien à analyser sans filtre (repérage par une expression).
+    Un `-mot` sans guillemets en tête de question reste un mot (« -rf efface » : souvent une option de commande, et
+    `brain q -rf` garde son conseil « brain q -- -rf ») ; pour exclure dès le début : `-"mot"`."""
+    lead = _LEAD_DASH.match(query or "")
+    if lead:
+        rest, f = parse(query[lead.end():], today)
+        return " ".join(f"{lead.group(1)} {rest}".split()), f
     f = Filtres()
     if not has_filters(query):
         return query, f

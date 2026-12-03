@@ -1366,6 +1366,8 @@ La skill `/brain` et le README sont générés (`install.write_brain_skill`, `pu
       (« +art » ne trouve pas « partie »), y compris dans les mots-clés du souvenir.
     - `+"phrase"` veut les mots dans cet ordre.
     - Ne sont pas des filtres : « e-mail », « -20 % », « - liste », « mon projet: la boutique ».
+    - Un `-mot` sans guillemets en tête de question reste un mot : « -rf efface » cherche la commande, et
+      `brain q -rf` garde son conseil « brain q -- -rf » (`test_erreurs`). Pour exclure dès le début : `-"mot"`.
   - *Les dates* :
     - un mois chiffré (`10/2025`, `2025-10`) vaut tout le mois ;
     - « cette année » et « l'an dernier » valent toute l'année ;
@@ -1385,7 +1387,7 @@ La skill `/brain` et le README sont générés (`install.write_brain_skill`, `pu
   - *Écart avec le plan, point 4* : le rappel automatique ne lit **aucun** filtre, même écrit. Du code ou des
     journaux collés dans un message (`type:module`, `-Wall`, `depuis:`) le restreindraient à tort, et le banc du
     rappel ne couvre pas ce cas. Le rappel reste inchangé.
-  - Tests : nouveau `tests/test_filtres.py` (64 vérifications). `test_rappel` inchangé (58/62).
+  - Tests : nouveau `tests/test_filtres.py` (68 vérifications). `test_rappel` inchangé (58/62).
   - Trouvé en vérifiant, sans lien avec l'étape : un cas de `test_temps` échoue les jours où « il y a 2 jours »
     tombe le 01/12 ou après. Ce cas pose un début au 01/12, puis une fin deux jours avant aujourd'hui ; le 03/12, la
     fin n'est plus avant le début. L'échec se produit aussi sans cette étape. Le test n'est pas modifié sans ton

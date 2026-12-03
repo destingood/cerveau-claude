@@ -539,8 +539,8 @@ def _words_last(parser, argv):
         else:
             words.append(x)
         i += 1
-    if not any(w.startswith("-") for w in words):
-        return argv
+    if not any(w.startswith("-") for w in words) or all(w.startswith("-") for w in words):
+        return argv  # « brain q -rf » seul : le conseil d'argparse (« brain q -- -rf ») reste
     return [argv[0], *opts, "--", *words]
 
 

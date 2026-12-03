@@ -97,6 +97,15 @@ for q in ("un e-mail de -20% - liste C++ et 3-4 jours", "le prix : 12 €", "mon
     rest, f = lu(q)
     check(not f and not f.errors and rest == q, f"pas un filtre : « {q} »", (rest, f.describe(), f.errors))
 check(not filtres.has_filters("combien on a vendu le mois dernier ?"), "question sans filtre : rien à analyser")
+rest, f = lu("-rf efface le dossier")
+check(rest == "-rf efface le dossier" and not f, "-mot en tête de question : un mot (« -rf efface »), pas un filtre",
+      (rest, f.describe()))
+rest, f = lu('-"remboursement" facture -carte')
+check(rest == "facture" and [r for r, _ in f.must_not] == ["remboursement", "carte"],
+      "en tête, -\"mot\" exclut ; plus loin, -mot aussi", (rest, f.must_not))
+rest, f = lu("-rf depuis:2025 -tout")
+check(rest == "-rf" and [r for r, _ in f.must_not] == ["tout"] and f.dated, "le mot de tête gardé, le reste filtré",
+      (rest, f.must_not))
 
 # ------------------------------------------------------------------ 2. le juge, sur des souvenirs
 class _B:
@@ -117,7 +126,8 @@ def garde(q, n, brain=None):
 
 n = node("a", "Factures de l'été", "Payées à Amazon, remboursement en cours")
 check(garde("+facture +ete", n), "+mot : pluriel et accents neutralisés (factures, été)")
-check(not garde("-remboursement", n), "-mot écarte le souvenir qui le contient")
+check(not garde("factures -remboursement", n) and not garde('-"remboursement"', n),
+      "-mot (après un mot) et -\"mot\" écartent le souvenir qui le contient")
 check(garde('+"payées à amazon"', n) and not garde('+"amazon payées"', n), "+\"phrase\" : les mots dans cet ordre")
 check(not garde("+art", node("b", "La partie")), "+mot : un mot entier, pas un bout de mot")
 check(garde("+clavier", node("c", "Achat", meta={"keys": "clavier, souris"})), "+mot cherche aussi les mots-clés")
@@ -178,6 +188,8 @@ c, out = brain("q", 'page:"Sources/*"')
 check(c != 0 and "mode wiki" in out, "page: sans wiki : dit qu'il ne sert qu'en mode wiki", out)
 c, out = brain("q", "projet:inexistant facture")
 check(c != 0 and "projet introuvable" in out, "projet: inconnu : dit", out)
+c, out = brain("q", "-rf")
+check(c == 2 and "brain q -- -rf" in out, "brain q -rf seul : le conseil « brain q -- -rf » d'avant", out)
 c, out = brain("q", "facture amazon")
 check(c == 0 and "Filtres" not in out and ids["Facture Amazon octobre"] in out, "sans filtre : `q` comme avant", out)
 
