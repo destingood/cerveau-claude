@@ -4,7 +4,6 @@ file is written. Offers and profile are fictional; no test opens a socket."""
 
 from __future__ import annotations
 
-import sys
 from datetime import UTC, datetime
 from email import message_from_bytes
 from email.policy import default
@@ -255,27 +254,6 @@ def test_an_erase_stopped_before_anything_went_is_the_system_error(
     with pytest.raises(PermissionError):
         erase(home)
     assert (home / APPLICATIONS_FILE).is_file()
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="symbolic links need a privilege on Windows")
-def test_the_erase_never_follows_a_junction(
-    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A Windows junction is no symbolic link to ``is_symlink``: played here by a link that only
-    ``is_junction`` reports. The erase removes it, never what it leads to, and counts nothing
-    behind it."""
-    elsewhere = tmp_path / "ailleurs"
-    (elsewhere / "cand-x").mkdir(parents=True)
-    (elsewhere / "cand-x" / "candidature.eml").write_bytes(b"garde-moi")
-    junction = home / APPLICATIONS_DIR
-    junction.parent.mkdir(parents=True, exist_ok=True)
-    junction.symlink_to(elsewhere, target_is_directory=True)
-    monkeypatch.setattr(Path, "is_symlink", lambda self: False)
-    monkeypatch.setattr(Path, "is_junction", lambda self: self == junction, raising=False)
-    assert erase(home) == Purged(offres=0, candidatures=0, courriels=0)
-    monkeypatch.undo()
-    assert not junction.is_symlink() and not junction.exists()
-    assert (elsewhere / "cand-x" / "candidature.eml").read_bytes() == b"garde-moi"
 
 
 def test_the_erase_counts_no_e_mail_behind_a_junction(

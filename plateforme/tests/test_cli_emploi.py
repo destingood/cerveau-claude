@@ -298,3 +298,21 @@ def test_an_erase_stopped_half_way_is_journaled(
             "courriels": 1,
         }
     ]
+
+
+def test_an_erase_refused_by_the_storage_says_why_and_journals_nothing(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A link in place of var/ or var/emploi/ (a junction on Windows): the refusal is shown as is,
+    names no path, and nothing is journaled; runs on every system (the symlink test above is
+    skipped on Windows)."""
+    from plugins.emploi.storage import LINK_REFUSED, StorageError
+
+    def refuse(_home: Path) -> Purged:
+        raise StorageError(LINK_REFUSED)
+
+    monkeypatch.setattr(cli_emploi, "erase", refuse)
+    result = runner.invoke(app, ["emploi", "effacer", "--confirmer"])
+    assert result.exit_code == 1
+    assert LINK_REFUSED in result.output and str(home) not in result.output
+    assert _erasures(home) == []

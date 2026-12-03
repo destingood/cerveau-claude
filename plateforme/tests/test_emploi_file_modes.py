@@ -138,3 +138,29 @@ def test_the_purge_never_follows_a_link_in_place_of_an_applications_folder(
     assert str(elsewhere) not in shown and str(home) not in shown
     assert (elsewhere / "garde.eml").read_bytes() == b"garde-moi"
     assert ApplicationStore(home).get(key) is not None  # nothing purged past the link
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symbolic links need a privilege on Windows")
+def test_the_erase_never_follows_a_junction(
+    home: Path,  # noqa: F811
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review of PR3: a Windows junction is no symbolic link to ``is_symlink``: played here by a
+    link that only ``is_junction`` reports. The erase removes it, never what it leads to, and
+    counts nothing behind it."""
+    from plugins.emploi.applications import APPLICATIONS_DIR
+    from plugins.emploi.retention import Purged, erase
+
+    elsewhere = tmp_path_factory.mktemp("ailleurs")
+    (elsewhere / "cand-x").mkdir()
+    (elsewhere / "cand-x" / "candidature.eml").write_bytes(b"garde-moi")
+    junction = home / APPLICATIONS_DIR
+    junction.parent.mkdir(parents=True, exist_ok=True)
+    junction.symlink_to(elsewhere, target_is_directory=True)
+    monkeypatch.setattr(Path, "is_symlink", lambda self: False)
+    monkeypatch.setattr(Path, "is_junction", lambda self: self == junction, raising=False)
+    assert erase(home) == Purged(offres=0, candidatures=0, courriels=0)
+    monkeypatch.undo()
+    assert not junction.is_symlink() and not junction.exists()
+    assert (elsewhere / "cand-x" / "candidature.eml").read_bytes() == b"garde-moi"
