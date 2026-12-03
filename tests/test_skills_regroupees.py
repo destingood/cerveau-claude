@@ -16,7 +16,9 @@ dans l'en-tête `metadata.triggers`, hors de la liste des skills que Claude Code
 - étape 18 (six skills de plus, 23 skills) : cuisine-moi, passation, preuve-avant-fini, apprendre-en-livrant,
   factures-recus, et l'auditeur de skills tierces dans securite ; chaque description dit QUAND s'en servir (« Quand… »,
   « Avant… »), jamais la marche à suivre ; chaque skill adaptée cite son auteur, sa licence et son adresse, avec la
-  licence à côté ; la liste des 23 skills tient toujours dans le même plafond (5 000 caractères).
+  licence à côté ; la liste des 23 skills tient toujours dans le même plafond (5 000 caractères) ;
+- étape 23 (déménagement, 24 skills) : la skill demenagement, son script et sa table des démarches ; « je déménage »
+  y mène, « je déménage mes fichiers » non ; la liste des 24 skills reste sous le même plafond.
 
 Lancement : python tests/test_skills_regroupees.py   (sortie : « N vérifications OK, M échec(s) »)"""
 import json
@@ -68,8 +70,9 @@ KEPT = ["brain", "obsidian", "ecommerce", "fortnite", "carriere-commerciale", "y
         "spec-kit", "rea", "automaton", "logo-design", "public-apis"]
 NEW18 = ["cuisine-moi", "passation", "preuve-avant-fini", "apprendre-en-livrant", "factures-recus"]  # étape 18
 KEPT += NEW18
+KEPT += ["demenagement"]  # étape 23
 MANUAL = {"spec-kit", "rea", "automaton", "cuisine-moi", "passation"}
-COUNT = 23  # 18 de l'étape 5, puis les 5 skills de l'étape 18 (l'auditeur entre dans securite)
+COUNT = 24  # 18 de l'étape 5, les 5 skills de l'étape 18 (l'auditeur entre dans securite), demenagement (étape 23)
 EXPECTED = set(GROUPS) | set(KEPT)
 GROUP_OF = {old: g for g, olds in GROUPS.items() for old in olds}
 # Fichiers des anciennes skills regroupées (git ls-tree de d695ddb, cerveau 8.27.0) : SKILL.md devient fiche.md.
@@ -271,6 +274,11 @@ ROUTES = [  # (message, skill attendue) : demandes du plan, anciens noms de skil
     ("fais un tableau pour mon comptable", "cerveau:factures-recus"),
     ("tire au sort le gagnant du concours instagram", "cerveau:ecommerce"),
     ("analyse mon appel de vente d'hier", "cerveau:carriere-commerciale"),
+    # étape 23
+    ("je déménage le 14, fais-moi le planning", "cerveau:demenagement"),
+    ("prépare la checklist de mon déménagement", "cerveau:demenagement"),
+    ("comment récupérer mon dépôt de garantie ?", "cerveau:demenagement"),
+    ("on change d'appartement le mois prochain", "cerveau:demenagement"),
 ]
 
 
@@ -304,7 +312,10 @@ def reflexe():
                        ("une recette de cuisine pour moi ce soir", "cerveau:cuisine-moi"),
                        ("la passation de pouvoir au conseil municipal", "cerveau:passation"),
                        ("crée une facture pour mon client", "cerveau:factures-recus"),
-                       ("la preuve que le colis est parti", "cerveau:preuve-avant-fini")):
+                       ("la preuve que le colis est parti", "cerveau:preuve-avant-fini"),
+                       ("je déménage mes fichiers sur un autre disque", "cerveau:demenagement"),
+                       ("déménage le cerveau sur mon nouveau PC", "cerveau:demenagement"),
+                       ("change l'adresse de livraison de la commande 12", "cerveau:demenagement")):
         got = [r["name"] for r in skills.match(msg, cat) if r["name"].startswith(never)]
         check(not got, f"« {msg} » : pas de {never.rstrip(':') if never != 'cerveau:' else 'skill du cerveau'} "
               "(un mot seul ne déclenche rien)", got)
@@ -462,7 +473,7 @@ def etape18():
           and (CODE / "brainkit" / "skills_audit.py").is_file(),
           "securite : l'auditeur de skills tierces lié depuis la skill, son script et son moteur présents")
     for name, script in (("ecommerce", "scripts/tirage.py"), ("carriere-commerciale", "scripts/appel.py"),
-                         ("factures-recus", "scripts/factures.py")):
+                         ("factures-recus", "scripts/factures.py"), ("demenagement", "scripts/demenagement.py")):
         body = (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
         check(script.rsplit("/", 1)[-1] in body and (SKILLS / name / script).is_file(),
               f"{name} : {script} présenté par la skill et présent")

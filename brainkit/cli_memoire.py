@@ -679,11 +679,14 @@ def cmd_todo(a):
     from . import dates
     b = Brain.load()
     items = []
+    project = getattr(a, "project", None)
     for n in b.active(("todo",)):
+        if project and n.get("project") != project:
+            continue
         d = dates.due_of(n)
         items.append((dates.days_until(d) if d else 10 ** 6, n, d))
     if not items:
-        print("Aucune tâche en cours.")
+        print("Aucune tâche en cours" + (f" dans le projet `{project}`." if project else "."))
         return
     items.sort(key=lambda x: (x[0], x[1].get("created") or ""))
     print(f"À faire ({len(items)}) — terminer : `brain done <id>` · dater : `brain edit <id> --due 10/11`")

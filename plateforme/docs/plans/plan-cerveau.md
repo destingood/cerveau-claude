@@ -56,7 +56,8 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
    les piliers, la vue 3D rejouable. Les quatre étapes sont faites le 24/11, sur Opus 5.5 (cerveau 8.36.0) : le Bloc E est terminé.
 9. **Le déménagement** (03/12, Bloc G du §9). Tu déménages dans moins d'un mois. Cinq étapes (23 à 27) : le
    rétroplanning en à-faire datés, les démarches et contrats, la logistique et l'inventaire, le budget et les aides,
-   l'après. Rien n'est codé : chaque étape attend ton GO, et l'étape 23 a besoin de ta date.
+   l'après. L'étape 23 est faite (03/12, cerveau 8.46.0) : la skill `demenagement` et son rétroplanning. Les étapes
+   24 à 27 attendent chacune ton GO.
 
 ## 1. Ce que tu as demandé
 
@@ -93,7 +94,8 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
 | 28/11 | « Fusionne et continue le plan » (PR #40) | Bloc B, étape B4 : bac à sable borné (B282), 263 cas candidats à valider (B62), banc d'évals dans Claude Code (ADR-074). Tes réponses : les trois, B282 d'abord ; une page à cocher pour valider les cas ; un autre modèle Claude juge |
 | 28/11 | « Fusionne et continue le plan », « fusion et continue, publie et committe tout » | PR #41 et #42 fusionnées ; détecteur d'injection corrigé (ton choix) ; B353, la Porte live (ton GO sur le plan) ; juge des évals : Sonnet ; sessions d'essai archivées |
 | 01/12 | « Fusionne et continue le plan » (PR #43, #44) | Reste de B353 (ton choix), PR #44 fusionnée ; puis suites du banc d'évals (ton choix) : B366, B368 seconde moitié, recherche B367 |
-| 03/12 | « Fais un plan pour que le cerveau soit le meilleur sur tous les aspects d'un déménagement » | Bloc G, étapes 23 à 27. Tes réponses : ton déménagement de logement, dans moins d'un mois, locataire vers locataire, même ville, avec activité pro à domicile, véhicule, enfants ou animaux, à plusieurs ; les quatre aspects ; le plan seulement |
+| 03/12 | « Fais un plan pour que le cerveau soit le meilleur sur tous les aspects d'un déménagement » | Bloc G, étapes 23 à 27. Tes réponses : ton déménagement de logement, dans moins d'un mois, locataire vers locataire, même ville, avec activité pro à domicile, véhicule, à plusieurs, sans enfant ni animal (corrigé le même jour) ; les quatre aspects ; le plan seulement |
+| 03/12 | « Go étape 23 » | Étape 23 faite (cerveau 8.46.0) : skill `demenagement`, la 24e, table de 54 démarches, rétroplanning daté, `brain todo -p`, ligne « +N échéances » au démarrage. Tes dates et le détail de ton logement restent hors de ce dépôt, qui est public |
 
 ## 2. Comment l'audit a été fait, et ses limites
 
@@ -1252,9 +1254,11 @@ oublier une session, rappel plus varié, recherche par nom plus rapide = points 
 
 Ta demande du 03/12 : « fais un plan pour que le cerveau soit le meilleur sur tous les aspects d'un déménagement ».
 Tes réponses du 03/12 : un déménagement de logement, le tien ; dans moins d'un mois ; locataire vers locataire ; même
-ville ou tout près ; avec une activité pro à domicile, un véhicule, des enfants ou des animaux, et à plusieurs. Les
-quatre aspects comptent : calendrier et rappels, démarches et contrats, logistique et inventaire, budget et aides.
-Résultat demandé : ce bloc dans le plan, sans code pour l'instant. Chaque étape attend ton GO.
+ville ou tout près ; avec une activité pro à domicile, un véhicule, et à plusieurs ; sans enfant ni animal (ta
+correction du 03/12). Les quatre aspects comptent : calendrier et rappels, démarches et contrats, logistique et
+inventaire, budget et aides. Résultat demandé d'abord : ce bloc dans le plan ; puis ton « go étape 23 » le 03/12.
+Chaque étape suivante attend ton GO. Tes dates et le détail de ton logement ne sont pas écrits ici : ce dépôt est
+public, ils vont dans ton dossier du déménagement, sur ton PC.
 
 **Ce que le cerveau a déjà** (lu dans le code le 03/12) :
 - des à-faire datés : `brain add -t todo --due "dans 2 semaines"`, `brain todo` trié par échéance (⚠️ en retard, ⏰ à
@@ -1281,7 +1285,7 @@ Résultat demandé : ce bloc dans le plan, sans code pour l'instant. Chaque éta
   script le signale « à relire » ;
 - *au bon moment* : ce qui est dû revient au démarrage, sans allonger le texte du démarrage dans le cas courant ;
 - *privé* : rien ne sort du PC ; souvenirs en domaine « perso », `--commun non`, sans adresse ni montant ;
-- *budgets tenus* : liste des skills sous 5 000 caractères (4 541 aujourd'hui), hooks sous 150 ms, rappel à 58 sur 62.
+- *budgets tenus* : liste des skills sous 5 000 caractères (4 760 après l'étape 23), hooks sous 150 ms, rappel à 58 sur 62.
 
 **Choix de construction** :
 - Un « dossier du déménagement » sur ton PC, hors de `~/.claude`, en CSV qui s'ouvrent dans Excel (point-virgule,
@@ -1295,8 +1299,25 @@ Résultat demandé : ce bloc dans le plan, sans code pour l'instant. Chaque éta
 - Écarté : résilier ou souscrire à ta place, relever des prix de déménageurs sur des sites, inventer un prix de
   marché, donner un conseil juridique (l'ADIL de ton département renseigne gratuitement).
 
-**Étape 23 — Le rétroplanning en à-faire datés** (M, cerveau 8.46.0 ; la première, parce que tu pars dans moins d'un
-mois).
+**Étape 23 — Le rétroplanning en à-faire datés** : **faite le 03/12** (cerveau 8.46.0, PR #53 ; la première, parce
+que tu pars dans moins d'un mois). Ce qui est livré, et les écarts avec ce qui était prévu ci-dessous :
+- `skills/demenagement/` : `SKILL.md`, `scripts/demenagement.py` (`plan`, `fait`, `a-faire`, `controle`),
+  `references/demarches.json` (54 démarches ; 7 fiches officielles lues le 03/12, dont F31300 pour l'assurance du
+  locataire et F36250 pour l'adresse d'une entreprise individuelle). 9 démarches portent une de ces sources, 45 sont
+  des usages : le script le dit à chaque plan (« sans source officielle lue »), et `controle` signale une lecture de
+  plus de 12 mois.
+- Une échéance est la date conseillée, ou aujourd'hui si elle est passée, jamais au-delà de la date limite ; une
+  limite déjà passée reste affichée telle quelle, « date limite passée ». Relancé, le plan garde ce qui est fait et
+  ce qui est posé ; une démarche qui ne te concerne plus est marquée « retirée », pas effacée.
+- `brain todo -p <projet>` ; au démarrage, au-delà de 6 échéances : « … +N échéances : `todo` ».
+- Écarts : les déclencheurs « changement d'adresse » et « état des lieux » seuls partaient sur une adresse de
+  livraison ou un autre sujet ; ils sont devenus des tournures entières (« déclarer mon changement d'adresse »,
+  « état des lieux de sortie »…). Les essais du script sont dans `tests/test_demenagement.py` (73 vérifications),
+  `test_scripts_skills` ne change pas. La liste des skills fait 4 760 caractères : il en reste 240.
+- Limites connues : « déménager ma boutique sur Shopify » sort en « peut-être » ; « mon voisin déménage » déclenche
+  la skill. La table ne connaît que la France ; un départ de propriétaire (vente) n'a que les démarches communes.
+
+Ce qui était prévu :
 1. Skill `demenagement`, la 24e : description qui dit quand s'en servir ; déclencheurs (« je déménage », « mon
    déménagement », « changement d'adresse », « état des lieux »…) ; phrases négatives (« déménager le cerveau sur un
    autre PC » → `brain backup`, « migrer ma boutique », « déménager un serveur »).
@@ -1328,10 +1349,11 @@ quoi, quand, fait le, preuve. `demenagement.py demarches` dit ce qui reste et ce
 - *Véhicule* : adresse du certificat d'immatriculation dans le mois qui suit (F12118, lu le 03/12) ; assurance auto ;
   stationnement.
 - *Activité pro à domicile* : adresse de l'entreprise, URSSAF, impôts, banque pro, mentions légales et CGV des
-  boutiques, adresse de retour des colis (lien avec la skill ecommerce, référence 10). **Non vérifié le 03/12** : la
-  recherche sur les sites officiels n'a rien rendu ; à lire sur entreprendre.service-public.gouv.fr à l'étape.
-- *Enfants et animaux* : école, crèche, périscolaire, médecin ; fichier d'identification de l'animal, vétérinaire.
-  À vérifier à l'étape.
+  boutiques, adresse de retour des colis (lien avec la skill ecommerce, référence 10). Lu le 03/12 (F36250) : une
+  entreprise individuelle déclare sa nouvelle adresse sur le guichet des formalités des entreprises ; le délai et le
+  cas d'une société restent à lire à l'étape, selon la forme de ton activité.
+- *Enfants et animaux* (pas ton cas, mais la skill sert à d'autres) : école, crèche, périscolaire, médecin ; fichier
+  d'identification de l'animal, vétérinaire. À vérifier à l'étape.
 - Modèles de lettres dans `assets/` (congé, résiliation, changement d'adresse), à trous ; listes d'état des lieux
   d'entrée et de sortie, comparables.
 - Tests : chaque ligne de `demarches.json` a une source et une date de lecture ; 8 situations types ; aucune lettre
@@ -1372,9 +1394,10 @@ quoi, quand, fait le, preuve. `demenagement.py demarches` dit ce qui reste et ce
 version n'arrive sur ton PC qu'une fois sa PR fusionnée : si une étape n'est pas prête à temps, le rétroplanning se
 fait à la main dans une session sur ton PC, avec les commandes d'aujourd'hui (`brain add -t todo --due`).
 
-**Ce qu'il me faut de toi pour l'étape 23** : la date du déménagement et celles des deux remises de clés ; si le
-congé est déjà donné, et quand ; logement vide ou meublé, en zone tendue ou non ; combien d'enfants, quels animaux ;
-la forme de ton activité (micro-entreprise ou société). Décisions : E23 à E26 au §10.
+**Ce qu'il me faut encore de toi** (tes réponses du 03/12 ont donné la date, les deux remises de clés, le type de
+logement, ni enfant ni animal) : si le congé est déjà donné, et quand ; lequel des deux logements est un logement
+social ; la forme de ton activité (micro-entreprise ou société) ; déménageurs ou utilitaire. Décisions : E23 à E26
+au §10.
 
 ## 10. Décisions demandées
 
@@ -1403,7 +1426,7 @@ la forme de ton activité (micro-entreprise ou société). Décisions : E23 à E
 | E21 | Où garder un lien terminé en mode wiki (étape 11) | **Appliquée le 24/11 telle que recommandée.** Dans une propriété `anciens_liens` de la page, pour qu'il survive à une reconstruction de `graph.json` |
 | E22 | Réglages de gouvernance (étape B3) | Voir `docs/reglages-a-trancher.md`. Les réponses qui débloquent le plus : ton courtier et ses frais, ton identifiant Discord, tes dépôts et l'image des contrôles, puis l'univers paper et tes exclusions. Budgets en euros, promotion N4 et fenêtre de retour arrière : rester à `A_DEFINIR` |
 | E23 | Où ranger le dossier du déménagement (Bloc G) | Dans tes documents, hors de `~/.claude`, un dossier par déménagement ; il entre dans ta sauvegarde habituelle |
-| E24 | La skill `demenagement` se déclenche seule, ou sur demande | Seule : sa description coûte environ 150 caractères sur les 459 qui restent dans la liste |
+| E24 | La skill `demenagement` se déclenche seule, ou sur demande | **Appliquée le 03/12 telle que recommandée** (ton « go étape 23 ») : seule. Sa ligne coûte 219 caractères, il en reste 240 dans la liste. À toi de dire si tu la veux sur demande seulement |
 | E25 | Ce que le cerveau garde en mémoire du déménagement | Les à-faire datés et tes décisions ; pas l'inventaire, pas les montants, pas les adresses |
 | E26 | Déménageurs ou utilitaire avec des amis | À trancher sur tes devis (étape 25) ; le rétroplanning de l'étape 23 prévoit les deux |
 
@@ -1449,12 +1472,14 @@ git push origin --delete cerveau-plateforme claude/clever-heisenberg-lgjfhn clau
   État de départ mesuré le 24/11 sous Linux (Python 3.13) : les 35 scripts de test passent sans échec en 3 min 50, le lint de la CI ne signale rien. Les quatre dépôts de guides et
   de skills cités dans ta synthèse n'ont pas été lus. Les piliers au démarrage (étape 12, point 3) sont une
   hypothèse, livrée seulement si le banc d'essai la confirme.
-- **Bloc G** : cinq faits lus le 03/12 sur service-public.gouv.fr (préavis F1168, dépôt de garantie F31269,
-  certificat d'immatriculation F12118, « Je change de coordonnées » A18901, prime de déménagement F2008), d'après les
-  extraits rendus par la recherche, pas les pages entières. Le reste des démarches (activité pro, école, animaux,
-  aides autres que la prime, stationnement) n'est pas vérifié : à lire à l'étape qui s'en sert. Les tailles des
-  étapes sont des estimations. La liste des skills fait 4 541 caractères (`test_skills_regroupees`, relancé le
-  03/12) : il en reste 459 sous le plafond.
+- **Bloc G** : sept faits lus le 03/12 sur service-public.gouv.fr (préavis F1168, dépôt de garantie F31269,
+  assurance du locataire F31300, certificat d'immatriculation F12118, « Je change de coordonnées » A18901, prime de
+  déménagement F2008, adresse d'une entreprise individuelle F36250), d'après les extraits rendus par la recherche,
+  pas les pages entières. Le reste des démarches (société, école, animaux, aides autres que la prime, stationnement,
+  délais des fournisseurs) n'est pas vérifié : 45 des 54 lignes de la table sont des usages, à lire à l'étape qui
+  s'en sert. L'étape 23 est essayée par ses tests et sur un cerveau d'essai, pas encore sur ton PC ni sur un vrai
+  déménagement. Les tailles des étapes 24 à 27 sont des estimations. La liste des skills fait 4 760 caractères
+  (`test_skills_regroupees`, relancé le 03/12) : il en reste 240 sous le plafond.
 
 ## Annexe — Constats techniques
 
