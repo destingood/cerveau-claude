@@ -29,6 +29,8 @@ organismes et leurs délais viennent de `references/` ; **les dates sont calcul�
 - **Une démarche en ligne** (R11193) prévient impôts, Caf, assurance maladie, retraites, France Travail, cartes
   grises ; la carte grise a 1 mois (F12118) ; l'entreprise se déclare sur le guichet des formalités (F36250).
 - **Stationnement du camion** : jusqu'à 2 mois d'instruction en mairie (F23509).
+- **Aides** : Visale se demande avant de signer le bail (F33453) ; l'avance Loca-Pass au plus tard 2 mois après
+  l'entrée (F18490) ; le FSL passe par une assistante sociale (F1334). L'organisme décide : ne jamais dire « tu l'auras ».
 
 Une ligne marquée « usage » n'a pas de règle officielle lue : le dire quand l'utilisateur s'appuie dessus.
 
@@ -47,7 +49,10 @@ Une ligne marquée « usage » n'a pas de règle officielle lue : le dire quand 
    box, vendre, donner, jeter, rester, acheter) → volume, utilitaire, trajets ; `carton <dossier> --piece cuisine
    --contenu "…"` dit quoi écrire au marqueur, `ou <dossier> grille-pain` le retrouve ; `devis <dossier>` compare
    à volume égal ; `jour-j <dossier> --aides 2` donne le déroulé. Volumes et durées sont des ordres de grandeur.
-7. **Les à-faire** : `brain proj add "<dossier>"`, puis `a-faire <dossier> --projet <id>` montre les commandes ;
+7. **L'argent** : `budget <dossier> --parts "Prénom 50, Prénom 50"` (montants des devis et factures, qui a payé,
+   « offert », pro = oui) → écarts et qui doit quoi au centime. `aides <dossier>` : les aides possibles, posées en
+   questions (`plan … --moins-30`, `--non-salarie`…) ; une aide confirmée entre dans le plan. Jamais de promesse.
+8. **Les à-faire** : `brain proj add "<dossier>"`, puis `a-faire <dossier> --projet <id>` montre les commandes ;
    **rien n'est posé avant le « oui »**, puis `a-faire <dossier> --poses`. Un changement : relancer `plan`, puis `a-faire`.
 
 ## Règles

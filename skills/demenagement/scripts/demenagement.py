@@ -7,6 +7,8 @@ Usage :
   python demenagement.py plan <dossier> --date JJ/MM/AAAA [--cles-entree DATE] [--cles-sortie DATE]
         [--depart locataire|foyer|proprietaire|premier] [--arrivee locataire|proprietaire] [--meuble] [--zone-tendue]
         [--social] [--loin] [--vehicule] [--pro] [--enfants N] [--animaux] [--personnes N]
+        [--moins-30] [--salarie] [--alternant] [--sans-emploi-stable] [--difficultes] [--cheque-energie]
+        (pour les aides ; --non-moins-30 etc. pour dire non ; sans réponse, l'aide reste une question)
         [--transport demenageur|utilitaire|indecis] [--json]
       écrit <dossier>/plan.csv et <dossier>/situation.json, et montre le plan : ce qui est en retard, ce qui est à
       faire tout de suite, puis la suite par date. Relancé avec une seule option (une nouvelle date, par exemple), il
@@ -40,6 +42,10 @@ Usage :
   python demenagement.py devis <dossier>        <dossier>/devis.csv comparé à volume égal ; un prix vient d'un devis
   python demenagement.py jour-j <dossier> [--debut 8:00] [--aides N] [--trajet MINUTES]
       le déroulé du jour J heure par heure, qui fait quoi, écrit dans <dossier>/jour-j.txt
+  python demenagement.py budget <dossier> [--parts "Prénom 50, Prénom 50"] [--json]
+      écrit ou complète <dossier>/budget.csv (prévu, réel, qui a payé, pro) : écarts, reste à payer, qui doit quoi
+  python demenagement.py aides <dossier> [--json]
+      écrit <dossier>/aides.csv : les aides possibles avec leur date, celles à vérifier avec leurs questions
   python demenagement.py controle [--json]
       contrôle les tables (démarches, organismes, lettres, état des lieux) : sources, dates de lecture, délais
 
@@ -61,7 +67,12 @@ COLS = ["id", "tache", "categorie", "pour", "conseille", "limite", "echeance", "
 DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 CHOICES = {"depart": ("locataire", "foyer", "proprietaire", "premier"), "arrivee": ("locataire", "proprietaire"),
            "transport": ("demenageur", "utilitaire", "indecis")}
-FLAGS = ("meuble", "zone_tendue", "social", "loin", "vehicule", "pro", "animaux")
+ELIGIBILITY = ("moins_30", "salarie", "alternant", "sans_emploi_stable", "difficultes", "cheque_energie")
+# ↑ pour les aides : oui, non (--non-…), ou pas encore dit (une question, jamais un oui supposé)
+FLAGS = ("meuble", "zone_tendue", "social", "loin", "vehicule", "pro", "animaux") + ELIGIBILITY
+CONDITIONS = set(FLAGS) | {"depart_locataire", "depart_foyer", "depart_proprietaire", "premier_logement", "depart_loue",
+                           "arrivee_locataire", "arrivee_proprietaire", "arrivee_prive", "preavis_1_mois",
+                           "preavis_3_mois", "enfants", "enfants3", "plusieurs", "demenageur", "utilitaire"}
 NUMBERS = ("enfants", "personnes")
 DATES = ("date", "cles_entree", "cles_sortie")
 DEFAULT = {"depart": "locataire", "arrivee": "locataire", "transport": "indecis", "personnes": 1, "enfants": 0}
@@ -137,6 +148,8 @@ def flags(sit) -> set:
     if dep in ("locataire", "foyer"):
         out.add("depart_loue")  # un état des lieux, des clés et un dépôt de garantie à récupérer
     out.add("arrivee_" + arr)
+    if arr == "locataire" and not sit.get("social"):
+        out.add("arrivee_prive")  # un logement loué du secteur privé
     if dep == "locataire" and not sit.get("meuble"):
         out.add("preavis_1_mois" if sit.get("zone_tendue") or sit.get("social") else "preavis_3_mois")
     if int(sit.get("enfants") or 0) > 0:
@@ -180,6 +193,11 @@ def load_table() -> dict:
         raise Usage(f"table des démarches illisible ({TABLE.name}) : {exc}") from None
 
 
+def groups(t) -> list:
+    """`un_de` : l'une au moins de ces conditions ; une entrée en liste demande toutes les siennes."""
+    return [[g] if isinstance(g, str) else list(g) for g in t.get("un_de", [])]
+
+
 def control(table, today) -> tuple:
     """(erreurs, à relire) de la table : un délai légal sans source lue est une erreur."""
     errors, stale, seen = [], [], set()
@@ -201,6 +219,11 @@ def control(table, today) -> tuple:
             errors.append(f"{tid} : un délai légal demande une source officielle et sa date de lecture")
         if not (src and lu) and t.get("usage") is not True:
             errors.append(f"{tid} : ni source officielle lue ni « usage » : dire d'où vient la tâche")
+        unknown = (set(t.get("si", ())) | set(t.get("sauf", ())) | {f for g in groups(t) for f in g}) - CONDITIONS
+        if unknown:
+            errors.append(f"{tid} : condition inconnue ({', '.join(sorted(unknown))}) : la ligne ne sortirait jamais")
+        if t.get("categorie") == "aides" and not (src and lu and t.get("organisme")):
+            errors.append(f"{tid} : une aide demande sa fiche officielle lue et son organisme, jamais un « usage »")
         if lu and (today - lu).days > STALE_DAYS:
             stale.append(tid)
     return errors, stale
@@ -214,6 +237,8 @@ def build(sit, today, table) -> list:
     rows = []
     for t in table["taches"]:
         if not set(t.get("si", ())) <= on or set(t.get("sauf", ())) & on:
+            continue
+        if t.get("un_de") and not any(set(g) <= on for g in groups(t)):
             continue
         base = anchors[t["repere"]]
         limit = shift(base, t["limite"]) if t.get("limite") else None
@@ -377,7 +402,7 @@ def mark_posed(rows) -> list:
 def options(args) -> tuple:
     """(positions, options) : --clé valeur pour les options à valeur, --clé seule pour les autres."""
     valued = {"date", "cles-entree", "cles-sortie", "depart", "arrivee", "enfants", "personnes", "transport", "projet",
-              "le", "aujourdhui", "pour", "pieces", "logement", "piece", "contenu", "debut", "aides", "trajet"}
+              "le", "aujourdhui", "pour", "pieces", "logement", "piece", "contenu", "debut", "aides", "trajet", "parts"}
     pos, opts, i = [], {}, 0
     while i < len(args):
         a = args[i]
@@ -467,7 +492,7 @@ def main(argv) -> int:
         emit(as_json, {"taches": n, "erreurs": errors, "a_relire": stale}, lines)
         return 1 if errors else 0
     known = ("plan", "fait", "a-faire", "organismes", "demarches", "lettre", "etat-des-lieux", "inventaire", "carton",
-             "cartons", "ou", "devis", "jour-j")
+             "cartons", "ou", "devis", "jour-j", "budget", "aides")
     if cmd not in known:
         raise Usage(f"commande inconnue : « {cmd} » ({', '.join(known)}, controle)")
     if not pos:
@@ -481,6 +506,10 @@ def main(argv) -> int:
         return more_commands().cmd_lettre(core, folder, pos, opts, today, as_json)
     if cmd == "etat-des-lieux":
         return more_commands().cmd_edl(core, folder, opts, today, as_json)
+    if cmd == "budget":
+        return more_commands("budget").cmd_budget(core, folder, opts, today, as_json)
+    if cmd == "aides":
+        return more_commands("budget").cmd_aides(core, folder, opts, today, as_json)
     logistics = more_commands("logistique") if cmd in known[7:] else None
     if cmd == "inventaire":
         return logistics.cmd_inventaire(core, folder, opts, today, as_json)

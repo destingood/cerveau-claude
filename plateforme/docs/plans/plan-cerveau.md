@@ -98,6 +98,7 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
 | 03/12 | « Go étape 23 » | Étape 23 faite (cerveau 8.46.0) : skill `demenagement`, la 24e, table de 54 démarches, rétroplanning daté, `brain todo -p`, ligne « +N échéances » au démarrage. Tes dates et le détail de ton logement restent hors de ce dépôt, qui est public |
 | 03/12 | « Go étape 24 » | Étape 24 faite (cerveau 8.47.0) : qui prévenir (`organismes.csv`), lettres à compléter, état des lieux par logement, départ d'un logement-foyer ; 20 démarches et 14 organismes sur fiches officielles lues |
 | 03/12 | « Go étape 25 » | Étape 25 faite (cerveau 8.48.0) : inventaire et volume, utilitaire et trajets, box, cartons au marqueur, « où est… », devis à volume égal, jour J. Tes réponses : meubles en partie au foyer, un box, utilitaire à choisir, étiquettes au marqueur |
+| 03/12 | « Go étape 26 » | Étape 26 faite (cerveau 8.49.0) : budget prévu et réel, qui doit combien à qui au centime, activité à part ; aides posées en questions avec leur fiche (aide au logement, FSL, Loca-Pass, Visale, chèque énergie, prime). Tes réponses : prises en compte hors du dépôt |
 
 ## 2. Comment l'audit a été fait, et ses limites
 
@@ -1422,7 +1423,33 @@ Ce qui était prévu :
 - Tests : volumes et arrondis, comparaison à volume égal, recherche sans accents ni pluriels, étiquettes sans donnée
   privée en dehors du numéro et de la pièce.
 
-**Étape 26 — Budget et aides** (S à M, 8.49.0).
+**Étape 26 — Budget et aides** : **faite le 03/12** (cerveau 8.49.0, PR #53). Tes réponses du 03/12 (à deux, les
+parts, les aides déjà demandées, l'activité à part) sont prises en compte, hors de ce dépôt. Ce qui est livré, et les écarts avec ce qui était prévu ci-dessous :
+- `scripts/budget.py` (nouveau module), deux commandes. `budget` : `budget.csv` d'après la situation (24 postes dans
+  `references/budget.json`, dont le double loyer compté en jours, l'activité marquée « pro » et le dépôt rendu en
+  rentrée) ; aucun montant inventé ; totaux au centime, écarts prévu-réel du plus gros dépassement aux économies,
+  montant illisible dit (code 1). `--parts "Prénom 50, Prénom 50"` (gardées) : qui doit combien à qui, au centime,
+  en virements les moins nombreux ; « offert » (cadeau d'un proche) et l'activité hors du partage.
+- `aides` : `aides.csv` (statut possible, à vérifier ou écartée ; date ; fiche ; ce que tu notes : demandée le,
+  réponse, montant reçu, qui revient dans le budget). Les conditions inconnues (âge, emploi, difficultés à payer,
+  chèque énergie) deviennent des questions avec leur option (`plan --moins-30`, `--non-salarie`…) : une aide n'entre
+  dans le plan qu'une fois ses conditions dites vraies. `controle` refuse une aide sans fiche lue ni organisme, et
+  toute condition mal écrite.
+- Aides de la table, fiches lues le 03/12 : aide au logement (nouvelle demande pour le nouveau logement, F827) ; prime
+  de déménagement (F2008) ; FSL, par une assistante sociale, prêt ou subvention selon le département (F1334, aucun
+  délai écrit : aucun inventé) ; avance Loca-Pass, au plus tard 2 mois après l'entrée, 1 200 € au plus (F18490 :
+  salarié du privé, ou moins de 30 ans en alternance, en recherche d'emploi ou en emploi non permanent) ; garantie
+  Visale, avant la signature du bail (F33453 : pas en logement social pour un moins de 30 ans qui n'est ni étudiant
+  ni alternant ; salarié de plus de 30 ans : logement privé) ; chèque énergie, pas de frais de mise en service
+  (F33667).
+- Écarts : les étudiants ne sont pas encore une condition (Loca-Pass et Visale leur sont ouverts) ; Mobili-Jeune et
+  l'aide mobilité d'Action Logement ne sont décrites que sur actionlogement.fr, pas sur une fiche officielle : hors
+  de la table. Pour l'activité, la micro-entreprise a un abattement forfaitaire (F23267) : les frais réels du
+  déménagement ne se déduisent pas, ils sont seulement séparés.
+- Tests : `tests/test_budget.py` (32 vérifications, dont 11 664 situations où aucune aide n'est proposée hors de ses
+  conditions et où une condition dite fausse écarte l'aide).
+
+Ce qui était prévu :
 1. `budget.csv` : prévu et réel par poste (déménageur ou utilitaire, cartons, double loyer, dépôts de garantie,
    compteurs, internet, réexpédition, ménage, garde) ; qui a payé → ce que chacun doit à l'autre. Calculs par le
    script.
@@ -1445,8 +1472,9 @@ version n'arrive sur ton PC qu'une fois sa PR fusionnée : si une étape n'est p
 fait à la main dans une session sur ton PC, avec les commandes d'aujourd'hui (`brain add -t todo --due`).
 
 **Ce qu'il me faut encore de toi** : tes réponses du 03/12 (date, remises de clés, logement, congé, activité,
-transport, meubles, box) sont prises en compte, hors de ce dépôt. Pour l'étape 26 : qui paie quoi entre vous, et si
-une aide au logement ou à l'installation est déjà demandée. Décisions : E23 à E26 au §10.
+transport, meubles, box, parts, aides) sont prises en compte, hors de ce dépôt. Pour l'étape 27 : ce que deviennent
+le box et son contenu après le déménagement, et si les souvenirs du cerveau qui portent l'ancienne adresse peuvent être
+remplacés d'un coup ou un par un. Décisions : E23 à E26 au §10.
 
 ## 10. Décisions demandées
 
