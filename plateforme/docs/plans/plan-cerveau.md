@@ -1466,6 +1466,10 @@ parts, les aides déjà demandées, l'activité à part) sont prises en compte, 
   l'aide mobilité d'Action Logement ne sont décrites que sur actionlogement.fr, pas sur une fiche officielle : hors
   de la table. Pour l'activité, la micro-entreprise a un abattement forfaitaire (F23267) : les frais réels du
   déménagement ne se déduisent pas, ils sont seulement séparés.
+- Fusion de `main` le 03/12 (PR #54, la skill conseil, elle aussi « étape 23 » de son côté) : 25 skills. Leur liste
+  passait à 5 016 caractères ; la description du déménagement est raccourcie (« dates, démarches, cartons, budget,
+  aides »), la liste fait 4 996 caractères sous la limite de 5 000, inchangée. Il n'en reste que 4 : la prochaine
+  skill demandera de raccourcir d'autres descriptions.
 - Tests : `tests/test_budget.py` (32 vérifications, dont 11 664 situations où aucune aide n'est proposée hors de ses
   conditions et où une condition dite fausse écarte l'aide).
 
@@ -1978,7 +1982,7 @@ Chaque étape est indépendante des blocs B à D.
 | E21 | Où garder un lien terminé en mode wiki (étape 11) | **Appliquée le 24/11 telle que recommandée.** Dans une propriété `anciens_liens` de la page, pour qu'il survive à une reconstruction de `graph.json` |
 | E22 | Réglages de gouvernance (étape B3) | Voir `docs/reglages-a-trancher.md`. Les réponses qui débloquent le plus : ton courtier et ses frais, ton identifiant Discord, tes dépôts et l'image des contrôles, puis l'univers paper et tes exclusions. Budgets en euros, promotion N4 et fenêtre de retour arrière : rester à `A_DEFINIR` |
 | E23 | Où ranger le dossier du déménagement (Bloc G) | Dans tes documents, hors de `~/.claude`, un dossier par déménagement ; il entre dans ta sauvegarde habituelle |
-| E24 | La skill `demenagement` se déclenche seule, ou sur demande | **Appliquée le 03/12 telle que recommandée** (ton « go étape 23 ») : seule. Sa ligne coûte 219 caractères, il en reste 240 dans la liste. À toi de dire si tu la veux sur demande seulement |
+| E24 | La skill `demenagement` se déclenche seule, ou sur demande | **Appliquée le 03/12 telle que recommandée** (ton « go étape 23 ») : seule. Sa ligne coûte 199 caractères ; avec la skill conseil, il en reste 4 dans la liste. À toi de dire si tu la veux sur demande seulement |
 | E25 | Ce que le cerveau garde en mémoire du déménagement | Les à-faire datés et tes décisions ; pas l'inventaire, pas les montants, pas les adresses |
 | E26 | Déménageurs ou utilitaire avec des amis | À trancher sur tes devis (étape 25) ; le rétroplanning de l'étape 23 prévoit les deux |
 | E27 | Outil MCP des passages du wiki (étape 31) | Un seul outil `wiki_lire` dans le groupe wiki, listé seulement si `mcp.groupes` le demande : la liste par défaut ne bouge pas |

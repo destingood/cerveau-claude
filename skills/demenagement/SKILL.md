@@ -1,6 +1,6 @@
 ---
 name: demenagement
-description: "Quand l'utilisateur prépare ou suit un déménagement de logement : quoi faire et pour quand, qui prévenir, ce qui est en retard. Pas pour déplacer le cerveau, un site, un serveur ou des fichiers."
+description: "Quand l'utilisateur prépare ou suit un déménagement de logement : dates, démarches, cartons, budget, aides. Pas pour déplacer le cerveau, un site, un serveur ou des fichiers."
 metadata:
   triggers: >-
     « je déménage » « on déménage » « nous déménageons » « je vais déménager » « mon déménagement » « notre
