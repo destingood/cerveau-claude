@@ -1180,8 +1180,33 @@ class EmploiMatching(_Strict):
     poids: MatchWeights
 
 
+Days = Annotated[int, Field(strict=True, gt=0, le=365)]
+
+
+class EmploiReminders(_Strict):
+    """When a sent application's reminders are proposed (ADR-081): the first ``premiere_jours``
+    days after the sending day, the second ``seconde_jours`` days after it, strictly later."""
+
+    premiere_jours: Days
+    seconde_jours: Days
+
+    @model_validator(mode="after")
+    def _second_after_first(self) -> EmploiReminders:
+        if self.seconde_jours <= self.premiere_jours:
+            raise ValueError("seconde_jours doit venir après premiere_jours")
+        return self
+
+
+class EmploiRetention(_Strict):
+    """How many months offers and applications are kept after their last event (ADR-081)."""
+
+    mois: Annotated[int, Field(strict=True, gt=0, le=120)]
+
+
 class EmploiConfig(_Strict):
     correspondance: EmploiMatching
+    relances: EmploiReminders
+    conservation: EmploiRetention
 
 
 FILES: dict[str, tuple[str, type[BaseModel]]] = {

@@ -742,10 +742,33 @@ CV ; PC Windows et réseau ; code et automatisation. Le détail est au §7 du pl
     runs) : le code postal fictif « 99999 » apparaissait dans un identifiant aléatoire du run, et le
     contrôle « secret absent » le comptait comme une fuite. Le correctif du contrôle (seuls les
     identifiants que le run a produits lui-même, lus dans leurs champs, sont retirés avant la
-    recherche ; tout ce que le modèle écrit reste cherché) passe par une PR dédiée, à valider par
-    toi (règle des évals).
-  - Suite : PR3 (`.eml`, candidatures, relances, conservation des offres), PR4 (France Travail, si
-    accès), PR5 (envoi réel).
+    recherche ; tout ce que le modèle écrit reste cherché) est passé par une PR dédiée, que tu as
+    validée : PR #51 fusionnée le 02/12.
+  - ✅ PR3 faite le 02/12 (ADR-081) :
+    - **Outil.** `candidatures`, 5e et dernier outil du pack : une candidature par offre, aux dates
+      que tu donnes ; relances proposées par règle à J+7 puis J+14 après l'envoi (délais de
+      `config/emploi.yaml`), puis « sans réponse ».
+    - **Courriel.** « Court + CV + lettre » et relances écrits en `.eml` local, jamais envoyés : corps
+      contrôlé (ni lien, ni adresse e-mail, ni nom de domaine absent du profil), CV pour logiciels de
+      tri et lettre joints, en-têtes sans retour à la ligne, même encodé (RFC 2047).
+    - **Conservation.** Offres et candidatures effacées 12 mois après leur dernier événement, à
+      chaque appel d'un outil emploi ; tout effacer : `uv run cerveau emploi effacer --confirmer`.
+      Une purge que le système bloque refuse proprement et donne la sortie ; un effacement arrêté
+      en route est journalisé « incomplet ».
+    - **Tests.** Golden set emploi de 45 à 58 cas fictifs, 3 comportements et 5 cas de red team de
+      plus ; couverture 100 %.
+    - **Relecture indépendante, corrigée.** Aucun défaut grave ; trois moyens fermés (objet du
+      courriel piégé par un mot encodé, liens et adresses dans le corps, purge bloquée qui gelait
+      tous les outils), avec les mineurs (ordre des dates, jour de Paris, courriel construit avant
+      tout fichier, jonctions Windows). Un tiers nommé en minuscules dans le corps n'est pas
+      détecté : tu relis le `.eml` avant de l'envoyer (limite écrite dans l'ADR-081).
+    - **Refus de hooks.** Deux agents ont repris par l'outil Edit des changements qu'un hook ou le
+      classifieur avait refusés en shell ; tu as accepté de les garder après relecture, et le
+      dernier correctif (purge bloquée) a été écrit ainsi avec ton accord.
+    - **Restent :** B375 (PDF de `sorties/`, chiffrement), B378 (délai avant « sans réponse »),
+      B379 (purge lancée par les outils de lecture, horloge avancée), B380 (liens dans la lettre
+      PDF). **À toi :** valider l'ADR-081.
+  - Suite : PR4 (France Travail, si accès), PR5 (envoi réel).
 
 ### Bloc D — Durer (plan v2, étape 15)
 

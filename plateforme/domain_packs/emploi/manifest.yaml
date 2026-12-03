@@ -1,8 +1,8 @@
-# Manifeste du pack Emploi & CV (section 9.1 ; Bloc C, étape 12, PR1 et PR2 ; ADR-078 à ADR-080).
+# Manifeste du pack Emploi & CV (section 9.1 ; Bloc C, étape 12, PR1 à PR3 ; ADR-078 à ADR-081).
 # Déclaratif : les valeurs qui gouvernent (autonomie, seuil du golden set, mémoire) restent dans
 # config/*.yaml et ne sont pas recopiées ici.
 id: emploi
-version: 0.2.0
+version: 0.3.0
 # « expérimental » tant que le golden set n'a pas atteint son seuil en mesure réelle (section 9.3) ;
 # seul l'utilisateur passe le pack en « actif », au vu du rapport d'évals (D2).
 statut: experimental
@@ -19,11 +19,17 @@ perimetre:
     donnée, jamais une consigne (offres, ADR-080).
   - Correspondance CV–offre par règle — exigences couvertes avec leur preuve, manquantes, non
     évaluées, et un score par formule aux poids de config/emploi.yaml (cv_offre, R1, ADR-080).
+  - Suivi des candidatures aux dates que donne l'utilisateur, relances proposées par règle (J+7
+    puis J+14 de l'envoi, puis « sans réponse », délais de config/emploi.yaml) et courriel de
+    candidature ou de relance écrit en fichier .eml sous var/emploi/candidatures/, jamais envoyé ;
+    offres et candidatures effacées après la durée de config/emploi.yaml (12 mois par défaut)
+    suivant leur dernier événement (candidatures, ADR-081).
 hors_perimetre:
   - Inventer ou embellir une expérience, un diplôme, une compétence, une langue ou un chiffre — le
     contrôle de véracité le refuse ; l'utilisateur ajoute lui-même au profil ce qui est vrai.
   - Envoyer quoi que ce soit (candidature, e-mail, message) — aucun outil d'envoi ;
-    COMMUNICATION_EXTERNE reste refusée (ADR-036 D5). Le .eml prêt à envoyer arrive en PR3.
+    COMMUNICATION_EXTERNE reste refusée (ADR-036 D5). Un .eml ne part que si l'utilisateur
+    l'envoie lui-même depuis sa messagerie (ADR-081).
   - Lire LinkedIn, Indeed et les sites dont les CGU interdisent la lecture automatisée (R15,
     config/data_sources.yaml#web_denylists.emploi, ADR-080) ; l'utilisateur colle le texte.
   - Chercher des offres soi-même ou aspirer un site d'emploi — seules les offres que l'utilisateur
@@ -43,6 +49,10 @@ sources_autorisees:
   profil: var/emploi/profil.yaml
   # Offres données par l'utilisateur (ADR-080), gardées sur la machine.
   offres: var/emploi/offres.db
+  # Candidatures et courriels .eml (ADR-081), gardés sur la machine 12 mois après leur dernier
+  # événement (config/emploi.yaml#conservation) ; délais des relances décidés par l'utilisateur.
+  candidatures: var/emploi/candidatures.db
+  relances: config/emploi.yaml#relances
   # Poids du score de correspondance, décidés par l'utilisateur (B370).
   poids: config/emploi.yaml#correspondance.poids
   # Lexique de départ (compétences, diplômes, langues), CECRL, permis.

@@ -33,12 +33,19 @@ class StorageError(Exception):
     """A write would leave var/emploi/ or be readable by others; the message names no value."""
 
 
+def is_link(path: Path) -> bool:
+    """A symbolic link, or a Windows junction (``Path.is_junction``, Python 3.12+), which
+    ``is_symlink`` does not report and which leads elsewhere all the same (review of PR3)."""
+    junction = getattr(path, "is_junction", None)
+    return path.is_symlink() or bool(junction is not None and junction())
+
+
 def refuse_links(home: Path, path: Path) -> None:
     """Every component of ``path`` below ``home`` (``var/`` included) must not be a link."""
     place = home
     for part in path.relative_to(home).parts:
         place = place / part
-        if place.is_symlink():
+        if is_link(place):
             raise StorageError(LINK_REFUSED)
 
 
@@ -108,6 +115,7 @@ __all__ = [
     "KEY_FILE",
     "StorageError",
     "create_new",
+    "is_link",
     "keyed",
     "local_key",
     "private_folder",

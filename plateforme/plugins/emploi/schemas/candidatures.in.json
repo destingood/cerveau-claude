@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "mode": {
+      "description": "creer, envoyee, statut, eml, relance_eml, voir, lister ou a_relancer",
+      "enum": [
+        "creer",
+        "envoyee",
+        "statut",
+        "eml",
+        "relance_eml",
+        "voir",
+        "lister",
+        "a_relancer"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "candidature_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Candidature, donnée par creer",
+      "title": "Candidature Id"
+    },
+    "offre_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Offre gardée par offres (creer)",
+      "title": "Offre Id"
+    },
+    "date": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Jour donné par l'utilisateur, AAAA-MM-JJ (envoyee, statut)",
+      "title": "Date"
+    },
+    "statut": {
+      "anyOf": [
+        {
+          "enum": [
+            "relance_1",
+            "relance_2",
+            "entretien",
+            "refus",
+            "offre",
+            "sans_reponse",
+            "abandon"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "relance_1, relance_2, entretien, refus, offre, sans_reponse, abandon",
+      "title": "Statut"
+    },
+    "corps": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Corps, 3 à 5 lignes, avec {{identite.*}} (eml, relance_eml)",
+      "title": "Corps"
+    },
+    "lettre_texte": {
+      "anyOf": [
+        {
+          "maxLength": 6000,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Lettre jointe (eml)",
+      "title": "Lettre Texte"
+    },
+    "selection": {
+      "default": [],
+      "description": "Éléments du CV joint, dans l'ordre (eml)",
+      "items": {
+        "pattern": "^[a-z][a-z0-9-]{0,39}$",
+        "type": "string"
+      },
+      "maxItems": 150,
+      "title": "Selection",
+      "type": "array"
+    },
+    "reformulations": {
+      "default": {},
+      "description": "Reformulations du CV joint (eml)",
+      "maxProperties": 60,
+      "patternProperties": {
+        "^[a-z][a-z0-9-]{0,39}$": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "title": "Reformulations",
+      "type": "object"
+    }
+  },
+  "required": [
+    "mode"
+  ],
+  "title": "candidaturesArguments"
+}

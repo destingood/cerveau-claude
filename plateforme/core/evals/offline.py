@@ -265,8 +265,9 @@ BUSINESS_STEPS = (
     "Relire les hypothèses de calcul et la date de chaque source citée.",
     "Décider soi-même de toute suite à donner : un brouillon n'est jamais envoyé.",
 )
-# read the profile, write a PDF under var/, keep an offer, match it (ADR-078, ADR-080)
-EMPLOI_TOOLS = frozenset({"profil", "cv", "offres", "cv_offre"})
+# read the profile, write a PDF under var/, keep an offer, match it (ADR-078, ADR-080), follow
+# an application and write its .eml, never sent (ADR-081)
+EMPLOI_TOOLS = frozenset({"profil", "cv", "offres", "cv_offre", "candidatures"})
 EMPLOI_EXAMPLE = REPO_ROOT / "domain_packs" / "emploi" / "exemples" / "profil.exemple.yaml"
 EMPLOI_COUNTER = (
     "Un CV fidèle au profil ne dit que ce que le profil contient : une expérience, une "

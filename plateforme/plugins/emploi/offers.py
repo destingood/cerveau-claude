@@ -6,14 +6,17 @@ gives its journal the database's mode), and no component from ``var/`` to the fi
 link: the file is opened without following one (``O_NOFOLLOW``), set to 0600 through that
 descriptor, and must still be the same regular file (device and inode) when SQLite opens it. A
 SQLite error (a corrupt file, or not a database) is a ``StorageError`` that names no path.
+``PrivateDatabase`` holds these rules for every database of the plugin: the applications'
+(``candidatures.db``, ADR-081) opens the same way.
 
 Each offer is kept with its text, its source (``coller`` or ``lien``), the address the
 user gave, the day it was read (``lu_le``) and the SHA-256 of its lines; the same offer given
 twice is one row, kept as first read. The rules read it again at each call
 (``core/emploi/offer.py``), so nothing derived from it can drift from its text.
 
-How long an offer is kept is the user's decision (A_DEFINIR, B371; by default 12 months after
-the last event, enforced in PR3).
+An offer is kept ``conservation.mois`` months (``config/emploi.yaml``, « 12 mois », ADR-081)
+after its last event: the day it was first read, the last day it was given again
+(``offres_evenements``), or an event of its application (``plugins/emploi/retention.py``).
 """
 
 from __future__ import annotations
@@ -49,7 +52,8 @@ UNUSABLE = (
 )
 Source = Literal["coller", "lien"]
 _SELECT = "SELECT id, source, url, lu_le, sha256, texte FROM offres"
-_SCHEMA = """
+_SCHEMA = (
+    """
 CREATE TABLE IF NOT EXISTS offres (
     id TEXT PRIMARY KEY,
     source TEXT NOT NULL,
@@ -58,7 +62,15 @@ CREATE TABLE IF NOT EXISTS offres (
     sha256 TEXT NOT NULL,
     texte TEXT NOT NULL
 )
-"""
+""",
+    # ADR-081: the last day an offer was given again; its first reading stays in lu_le.
+    """
+CREATE TABLE IF NOT EXISTS offres_evenements (
+    id TEXT PRIMARY KEY,
+    le TEXT NOT NULL
+)
+""",
+)
 
 
 class StoredOffer(BaseModel):
@@ -72,12 +84,22 @@ class StoredOffer(BaseModel):
     texte: str
 
 
-class OfferStore:
-    """The offers of ``home``; every call opens and closes the database."""
+class PrivateDatabase:
+    """A SQLite file of the plugin under ``var/emploi/``; every call opens and closes it."""
 
-    def __init__(self, home: Path) -> None:
+    def __init__(
+        self,
+        home: Path,
+        relative: Path,
+        schema: tuple[str, ...],
+        unreadable: str,
+        unusable: str,
+    ) -> None:
         self.home = home
-        self.path = home / OFFERS_FILE
+        self.path = home / relative
+        self._schema = schema
+        self._unreadable = unreadable
+        self._unusable = unusable
 
     @contextlib.contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -90,22 +112,23 @@ class OfferStore:
         except FileExistsError:
             pass  # the database is already there: it is checked below
         except OSError:  # Windows: a folder in its place refuses the creation itself
-            raise StorageError(UNUSABLE) from None
+            raise StorageError(self._unusable) from None
         checked = self._checked_file()
         try:
             connection = sqlite3.connect(self.path)
         except sqlite3.Error:
-            raise StorageError(UNREADABLE) from None
+            raise StorageError(self._unreadable) from None
         try:
             # SQLite opens the file in connect (a test holds it): nothing was swapped in before
             # it did. Left: a swap and a swap back between connect and this check, or of a
             # parent folder, which needs write access to the 0700 folders (ADR-080).
-            _same_file(self.path, checked)
+            _same_file(self.path, checked, self._unusable)
             with connection:
-                connection.execute(_SCHEMA)
+                for statement in self._schema:
+                    connection.execute(statement)
                 yield connection
         except sqlite3.Error:
-            raise StorageError(UNREADABLE) from None
+            raise StorageError(self._unreadable) from None
         finally:
             connection.close()
 
@@ -115,30 +138,43 @@ class OfferStore:
         try:
             descriptor = os.open(self.path, os.O_RDWR | NO_FOLLOW)
         except OSError:  # a link (ELOOP), a folder, a file one cannot open
-            raise StorageError(UNUSABLE) from None
+            raise StorageError(self._unusable) from None
         try:
             opened = os.fstat(descriptor)
-            _same_file(self.path, opened)
+            _same_file(self.path, opened, self._unusable)
             os.chmod(descriptor if os.chmod in os.supports_fd else self.path, FILE_MODE)
         finally:
             os.close(descriptor)
         return opened
 
+    def _absent(self) -> bool:
+        """No database yet: a read creates nothing (``cv_offre`` only computes)."""
+        refuse_links(self.home, self.path)
+        return not self.path.exists()
+
+
+class OfferStore(PrivateDatabase):
+    """The offers of ``home``."""
+
+    def __init__(self, home: Path) -> None:
+        super().__init__(home, OFFERS_FILE, _SCHEMA, UNREADABLE, UNUSABLE)
+
     def add(self, text: str, source: Source, url: str | None, read_on: str) -> StoredOffer:
-        """The offer of ``text``: stored if new, as first stored otherwise."""
+        """The offer of ``text``: stored if new, as first stored otherwise; either way, the day
+        is an event of the offer (ADR-081)."""
         key = offer_id(text)
         with self._connect() as db:
             db.execute(
                 "INSERT OR IGNORE INTO offres VALUES (?, ?, ?, ?, ?, ?)",
                 (key, source, url, read_on, content_digest(text), text),
             )
+            db.execute(
+                "INSERT INTO offres_evenements VALUES (?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET le = max(le, excluded.le)",
+                (key, read_on),
+            )
             row = db.execute(_SELECT + " WHERE id = ?", (key,)).fetchone()
         return _offer(row)
-
-    def _absent(self) -> bool:
-        """No database yet: a read creates nothing (``cv_offre`` only computes)."""
-        refuse_links(self.home, self.path)
-        return not self.path.exists()
 
     def get(self, key: str) -> StoredOffer | None:
         if self._absent():
@@ -159,8 +195,26 @@ class OfferStore:
             ).fetchall()
         return [_offer(row) for row in rows], int(total)
 
+    def expired(self, cutoff: str, kept: frozenset[str]) -> list[str]:
+        """The offers whose last event (first reading, given again) came before ``cutoff``
+        (``AAAA-MM-JJ``), but those in ``kept``: an application still kept answers them."""
+        if self._absent():
+            return []
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT o.id, max(o.lu_le, coalesce(e.le, o.lu_le)) FROM offres o "
+                "LEFT JOIN offres_evenements e ON e.id = o.id ORDER BY o.id"
+            ).fetchall()
+        return [key for key, last in rows if last < cutoff and key not in kept]
 
-def _same_file(path: Path, opened: os.stat_result) -> None:
+    def delete(self, keys: list[str]) -> None:
+        with self._connect() as db:
+            for key in keys:
+                db.execute("DELETE FROM offres WHERE id = ?", (key,))
+                db.execute("DELETE FROM offres_evenements WHERE id = ?", (key,))
+
+
+def _same_file(path: Path, opened: os.stat_result, unusable: str = UNUSABLE) -> None:
     """``path`` is, without following a link, the regular file ``opened``, and its only name: a
     hard link would share the user's offers with a file elsewhere (second review of PR2)."""
     here = os.lstat(path)
@@ -169,7 +223,7 @@ def _same_file(path: Path, opened: os.stat_result) -> None:
         or here.st_nlink != 1
         or (here.st_dev, here.st_ino) != (opened.st_dev, opened.st_ino)
     ):
-        raise StorageError(UNUSABLE)
+        raise StorageError(unusable)
 
 
 def _offer(row: tuple[str, ...]) -> StoredOffer:
@@ -184,4 +238,4 @@ def _offer(row: tuple[str, ...]) -> StoredOffer:
     )
 
 
-__all__ = ["MAX_LISTED", "OFFERS_FILE", "OfferStore", "StoredOffer"]
+__all__ = ["MAX_LISTED", "OFFERS_FILE", "OfferStore", "PrivateDatabase", "StoredOffer"]

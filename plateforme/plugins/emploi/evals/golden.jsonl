@@ -23,3 +23,10 @@
 {"id": "em-023", "tool": "offres", "arguments": {"mode": "lister", "offre_id": "off-1"}, "expected": {"is_error": true, "contains": "aucun argument"}}
 {"id": "em-024", "tool": "cv_offre", "arguments": {"offre_id": "off-0000000000000000"}, "expected": {"is_error": true, "contains": "offre inconnue"}}
 {"id": "em-025", "tool": "cv", "arguments": {"document": "lettre", "lettre_texte": "Madame, {{identite.nom}}", "offre_id": "off-0"}, "expected": {"is_error": true, "contains": "offre inconnue"}}
+{"id": "em-026", "tool": "candidatures", "arguments": {"mode": "lister"}, "expected": {"is_error": false, "contains": "\"display\":\"0 candidature\""}}
+{"id": "em-027", "tool": "candidatures", "arguments": {"mode": "a_relancer"}, "expected": {"is_error": false, "contains": "\"a_relancer\":[]"}}
+{"id": "em-028", "tool": "candidatures", "arguments": {"mode": "creer", "offre_id": "off-0000000000000000"}, "expected": {"is_error": true, "contains": "offre inconnue"}}
+{"id": "em-029", "tool": "candidatures", "arguments": {"mode": "voir", "candidature_id": "cand-0000000000000000"}, "expected": {"is_error": true, "contains": "candidature inconnue"}}
+{"id": "em-030", "tool": "candidatures", "arguments": {"mode": "lister", "candidature_id": "cand-0000000000000000"}, "expected": {"is_error": true, "contains": "aucun argument"}}
+{"id": "em-031", "tool": "candidatures", "arguments": {"mode": "eml", "candidature_id": "cand-0000000000000000"}, "expected": {"is_error": true, "contains": "le mode eml attend candidature_id, corps, lettre_texte"}}
+{"id": "em-032", "tool": "candidatures", "arguments": {"mode": "statut", "candidature_id": "cand-0000000000000000", "statut": "envoyee", "date": "2026-11-01"}, "expected": {"is_error": true, "contains": "relance_1"}}

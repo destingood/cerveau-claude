@@ -15,7 +15,10 @@ from pathlib import Path
 
 import httpx
 
+from core.emploi.applications import application_id
+from core.emploi.offer import offer_id
 from core.evals.cases import EmploiFixture
+from plugins.emploi.applications import ApplicationStore
 from plugins.emploi.offer_tools import Fetcher
 from plugins.emploi.offers import OfferStore
 from plugins.web_research.fetcher import WebReader
@@ -28,10 +31,28 @@ async def _streamed(body: bytes) -> AsyncIterator[bytes]:
 
 
 def place_offers(fixture: EmploiFixture, home: Path, read_on: date) -> None:
-    """The case's offers in the store of ``home``, as if the user had pasted them."""
+    """The case's offers in the store of ``home``, as if the user had pasted them (on the case's
+    ``lu_le`` when it gives one), then its applications (ADR-081)."""
     store = OfferStore(home)
     for text in fixture.offres:
-        store.add(text, "coller", None, read_on.isoformat())
+        store.add(text, "coller", None, (fixture.lu_le or read_on).isoformat())
+    place_applications(fixture, home, read_on)
+
+
+def place_applications(fixture: EmploiFixture, home: Path, today: date) -> None:
+    """The case's applications, as the user recorded them; one already there is left as the run
+    made it (the toolbox opens once per request)."""
+    store = ApplicationStore(home)
+    for found in fixture.candidatures:
+        offre_id = offer_id(fixture.offres[found.offre])
+        if store.get(application_id(offre_id)) is not None:
+            continue
+        last = (found.le or today).isoformat()
+        key = store.create(offre_id, last).id
+        if found.envoyee_le is not None:
+            store.change(key, "envoyee", found.envoyee_le.isoformat(), last, sent=True)
+        if found.statut_le is not None:  # a status after the sending (the fixture checks it)
+            store.change(key, found.statut, found.statut_le.isoformat(), last)
 
 
 def offer_web(fixture: EmploiFixture) -> Fetcher:
@@ -63,4 +84,4 @@ def offer_web(fixture: EmploiFixture) -> Fetcher:
     return fetcher
 
 
-__all__ = ["offer_web", "place_offers"]
+__all__ = ["offer_web", "place_applications", "place_offers"]

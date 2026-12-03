@@ -1,24 +1,30 @@
-"""`cerveau emploi profil`: the user's job profile, created, imported and checked (ADR-078).
+"""`cerveau emploi profil`: the user's job profile, created, imported and checked (ADR-078);
+`cerveau emploi effacer --confirmer`: the offers, applications and e-mails erased (ADR-081).
 
 The user runs these commands in their own terminal; no tool writes the profile. ``init`` copies
 the template, ``importer`` converts the ``cv.json`` of the ``carriere-commerciale`` skill, and
 neither overwrites an existing profile. ``check`` says what the profile holds by count, and every
-problem by its path: nothing printed quotes a value of the profile.
+problem by its path: nothing printed quotes a value of the profile. ``effacer`` deletes nothing
+without ``--confirmer``, never touches the profile, and journals counts only.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import uuid
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
+from core.audit.chain import AuditJournal, default_journal_path
 from core.emploi.importer import CvImportError, from_cv_json, to_yaml
 from core.emploi.profile import ProfileError, load_profile, profile_location
 from core.orchestrator.packs import PACKS_DIR
 from interfaces.cli.common import EXIT_ERROR, fail, project_root
+from plugins.emploi.retention import IncompleteErase, erase
+from plugins.emploi.storage import StorageError
 
 TEMPLATE = PACKS_DIR / "emploi" / "exemples" / "profil.modele.yaml"
 PRIVATE_DIR, PRIVATE_FILE = 0o700, 0o600
@@ -95,6 +101,53 @@ def import_cv(
     _write_new(path, to_yaml(profile))
     typer.echo(f"Profil importé : {path}.")
     _summary(path)
+
+
+def _journal_erase(root: Path, counts: dict[str, object]) -> None:
+    AuditJournal(default_journal_path(root)).append(
+        actor="owner",
+        event="DECISION",
+        request_id=f"emploi-effacer-{uuid.uuid4().hex[:12]}",
+        payload={"effacement": "emploi", **counts},  # counts only (R6)
+    )
+
+
+@emploi_app.command("effacer")
+def erase_all(
+    confirmer: Annotated[
+        bool, typer.Option("--confirmer", help="Efface vraiment : sans lui, rien n'est effacé.")
+    ] = False,
+) -> None:
+    """Efface offres, candidatures et courriels .eml (ADR-081) ; garde le profil et les PDF."""
+    if not confirmer:
+        fail(
+            "Rien n'est effacé : relance avec --confirmer pour effacer les offres, les "
+            "candidatures et leurs courriels .eml (le profil et les PDF de sorties/ restent).",
+            EXIT_ERROR,
+        )
+    root = project_root()
+    try:
+        done = erase(root)
+    except StorageError as exc:
+        fail(str(exc), EXIT_ERROR)
+    except IncompleteErase as stopped:  # something went: the journal says so (R11)
+        _journal_erase(
+            root,
+            {
+                "incomplet": True,
+                "erreur": stopped.error,
+                "chemins_effaces": stopped.removed,
+                **stopped.planned.model_dump(),
+            },
+        )
+        fail(f"Effacement incomplet ({stopped.error}) : relance la commande.", EXIT_ERROR)
+    except OSError as exc:
+        fail(f"Effacement incomplet ({type(exc).__name__}) : relance la commande.", EXIT_ERROR)
+    _journal_erase(root, done.model_dump())
+    typer.echo(
+        f"Effacé : {done.offres} offre(s), {done.candidatures} candidature(s), "
+        f"{done.courriels} courriel(s) .eml. Le profil et les PDF de sorties/ restent."
+    )
 
 
 __all__ = ["emploi_app"]

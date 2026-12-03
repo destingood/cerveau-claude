@@ -1,4 +1,6 @@
-"""MCP server ``emploi``: the profile, read, and the CV and the cover letter, written (ADR-078).
+"""MCP server ``emploi``: the profile, read, and the CV and the cover letter, written (ADR-078);
+offers kept and matched (ADR-080); applications followed and their e-mails written as ``.eml``,
+never sent (``candidatures``, ADR-081).
 
 - ``profil`` (LECTURE): the profile with the identity replaced by placeholders, so that the model
   sees every item by its identifier and never a name, an address, a phone number or an e-mail.
@@ -11,19 +13,22 @@ Before every call the server reads the profile and the configuration again and a
 engine, at the domain's effective level and under the kill switch, whether the call's class may
 run in ``emploi`` (``ECRITURE_INTERNE`` for ``cv``, and for ``offres`` in ``coller`` or ``lien``,
 which keep the offer under ``var/emploi/``; ``LECTURE`` for ``offres`` in ``voir`` or ``lister``):
-the adapter already asks, and the plugin does not rely on it. Nothing is sent:
+the adapter already asks, and the plugin does not rely on it. ``candidatures`` is checked as
+``ECRITURE_INTERNE`` when it writes, ``LECTURE`` in ``voir``, ``lister`` and ``a_relancer``; and
+``profil`` as ``LECTURE``. Once a call may run, the retention purge goes first (ADR-081,
+``plugins/emploi/retention.py``). Nothing is sent:
 no network, no e-mail, no tool of class ``COMMUNICATION_EXTERNE``. An error names paths, fields and
 kinds of problem, never a value of the profile (the adapter journals error texts).
 
 No ``from __future__ import annotations`` here: the MCP SDK reads the tool signatures at runtime.
 """
 
-import json
 import os
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
+from zoneinfo import ZoneInfo
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -31,31 +36,46 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from core.config.loader import Config, ConfigError, load_config
+from core.emploi.applications import Recorded, paris_today
 from core.emploi.lexicon import Lexicon, LexiconError, default_lexicon
 from core.emploi.offer import MAX_OFFER_CHARS
 from core.emploi.profile import (
     ITEM_ID,
-    OUTPUT_DIR,
     Profil,
     ProfileError,
     load_profile,
     problems_of,
     profile_location,
 )
-from core.emploi.render import RenderError, render_cv, render_letter
+from core.emploi.render import RenderError
 from core.emploi.truth import (
-    CheckReport,
+    MAX_EMAIL_BODY,
+    MAX_LETTER,
     CvRequest,
     Document,
     TruthError,
-    check_cv,
-    check_letter,
 )
 from core.finance.views import config_location, home_location
 from core.governance.signatures import effective_autonomy
 from core.policy.engine import decide, kill_switch_engaged
+from core.verification.dates import TIMEZONE
 from core.verification.figures import Figure, count
 from plugins.emploi import __version__
+from plugins.emploi.application_tools import (
+    WRITING_MODES as APPLICATION_WRITES,
+)
+from plugins.emploi.application_tools import (
+    ApplicationsResult,
+    Context,
+    Request,
+    applications,
+)
+from plugins.emploi.application_tools import (
+    Mode as ApplicationMode,
+)
+from plugins.emploi.applications import ApplicationStore
+from plugins.emploi.documents import NOTHING_SENT as NOTHING_SENT  # the tests' import
+from plugins.emploi.documents import CvResult, write
 from plugins.emploi.offer_tools import (
     Clock,
     Fetcher,
@@ -68,22 +88,12 @@ from plugins.emploi.offer_tools import (
     offers,
 )
 from plugins.emploi.offers import OfferStore
-from plugins.emploi.storage import (
-    StorageError,
-    keyed,
-    local_key,
-    private_folder,
-    write_private,
-)
+from plugins.emploi.retention import purge, purge_refusal
+from plugins.emploi.storage import StorageError
 
 DOMAIN = "emploi"
 WRITE = "ECRITURE_INTERNE"
 INVALID_CONFIG = "configuration invalide : lancer `cerveau config check`"
-NOTHING_SENT = (
-    "Rien n'a été envoyé : le document est sur ta machine, à relire avant tout usage ; CERVEAU n'a "
-    "aucun outil d'envoi (ADR-078)."
-)
-STYLES = {"cv_ats": "ats", "cv_design": "design"}
 # Same texts as plugin.yaml (a test keeps them equal).
 DESCRIPTIONS = {
     "profil": (
@@ -136,6 +146,24 @@ DESCRIPTIONS = {
         "score entre 0 et 1, calculé avec les poids de config/emploi.yaml : à citer tel quel "
         "avec cet outil, jamais à estimer."
     ),
+    "candidatures": (
+        "Suit les candidatures de l'utilisateur, une par offre gardée par offres, et écrit leurs "
+        "courriels en .eml sous var/emploi/candidatures/, sans jamais rien envoyer. creer : "
+        "brouillon pour offre_id ; envoyee : date d'envoi donnée par l'utilisateur ; statut : "
+        "relance_1, relance_2, entretien, refus, offre, sans_reponse ou abandon, à la date qu'il "
+        "donne (aucune date inventée, aucune après aujourd'hui ni avant le statut précédent) ; "
+        "eml : « Candidature — <poste> », corps de 3 à 5 lignes avec les variables "
+        "{{identite.*}}, le CV ATS et la lettre de cette offre en pièces jointes (lettre_texte, "
+        "selection et reformulations comme pour cv), destinataire : l'e-mail de l'offre ou vide "
+        "; relance_eml : brouillon de la relance due ; voir, lister ; a_relancer : relances dues "
+        "par règle (délais de config/emploi.yaml, par défaut J+7 puis J+14 après l'envoi, puis "
+        "sans réponse), avec l'échéance et les jours de retard, jours de Paris. Le corps passe le "
+        "contrôle de la lettre, sans lien, adresse e-mail ni nom de domaine ; l'expéditeur et la "
+        "signature sont remplis sur la machine, jamais montrés. Une relance est une proposition :"
+        " l'utilisateur ouvre le .eml dans sa messagerie et l'envoie lui-même. Offres et "
+        "candidatures sont effacées après la durée de config/emploi.yaml (12 mois par défaut) "
+        "suivant leur dernier événement."
+    ),
 }
 READS = ToolAnnotations(
     read_only_hint=True, idempotent_hint=True, destructive_hint=False, open_world_hint=False
@@ -176,25 +204,6 @@ class PublicProfile(BaseModel):
     elements: Figure
 
 
-class Written(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    chemin: str  # relative to the project
-    empreinte: str  # HMAC-SHA256 of the PDF with the local key: no oracle on the identity
-    pages: Figure
-
-
-class CvResult(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    document: Document
-    dossier: str
-    fichiers: list[Written]
-    controle: CheckReport
-    offre_id: str | None
-    rappel: str
-
-
 def allowed(home: Path, config_dir: Path, action_class: str = WRITE, tool: str = "cv") -> Config:
     """The configuration, read now, once the policy lets ``emploi`` run ``action_class`` (kill
     switch first, R4); a ``ToolError`` otherwise."""
@@ -216,44 +225,13 @@ def allowed(home: Path, config_dir: Path, action_class: str = WRITE, tool: str =
     return config
 
 
-def output_id(key: bytes, request: CvRequest, profil: Profil) -> str:
-    """The same request on the same profile writes to the same folder, keyed by the local key so
-    that the folder's name confirms no guess about the profile."""
-    canonical = json.dumps(
-        {"demande": request.model_dump(mode="json"), "profil": profil.digest()},
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-    )
-    return keyed(key, canonical.encode("utf-8")).removeprefix("hmac-sha256:")[:16]
-
-
-def write(
-    home: Path, profil: Profil, request: CvRequest, lexicon: Lexicon, company: str | None = None
-) -> CvResult:
-    if request.document == "lettre":
-        letter, report = check_letter(profil, request, lexicon, company)
-        rendered = render_letter(letter, profil.identite, profil.titre)
-    else:
-        content, report = check_cv(profil, request, lexicon)
-        rendered = render_cv(content, profil.identite, STYLES[request.document])
-    key = local_key(home)
-    folder = private_folder(home, home / OUTPUT_DIR / output_id(key, request, profil))
-    target = folder / f"{request.document}.pdf"
-    write_private(home, target, rendered.data)
-    written = Written(
-        chemin=target.relative_to(home).as_posix(),
-        empreinte=keyed(key, rendered.data),
-        pages=count(f"{request.document}.pages", rendered.pages, "pages"),
-    )
-    return CvResult(
-        document=request.document,
-        dossier=folder.relative_to(home).as_posix(),
-        fichiers=[written],
-        controle=report,
-        offre_id=request.offre_id,
-        rappel=NOTHING_SENT,
-    )
+def kept(home: Path, config: Config, now: datetime) -> None:
+    """The retention, applied at the start of every call the policy let run (ADR-081): what is
+    older than ``conservation.mois`` months goes, counted in the journal."""
+    try:
+        purge(home, config.emploi.conservation.mois, paris_today(now))
+    except (StorageError, OSError) as exc:  # fails closed, with the way out (review of PR3)
+        raise ToolError(purge_refusal(exc)) from None
 
 
 def build_server(
@@ -283,6 +261,7 @@ def build_server(
         name="profil", description=DESCRIPTIONS["profil"], annotations=READS, structured_output=True
     )
     async def profil() -> PublicProfile:
+        kept(home, allowed(home, config_dir, READ, "profil"), clock())
         found = profile()
         return PublicProfile(
             profil=found.public(), elements=count("profil.elements", len(found.items()), "éléments")
@@ -313,7 +292,7 @@ def build_server(
             Field(pattern=OFFER_ID, description="Offre visée, donnée par offres"),
         ] = None,
     ) -> CvResult:
-        allowed(home, config_dir)
+        kept(home, allowed(home, config_dir), clock())
         try:
             request = CvRequest(
                 document=document,
@@ -354,8 +333,11 @@ def build_server(
         offre_id: Annotated[str | None, Field(pattern=OFFER_ID, description="Offre à voir")] = None,
     ) -> OffersResult:
         config = allowed(home, config_dir, WRITE if mode in WRITING_MODES else READ, "offres")
+        now = clock()
+        kept(home, config, now)
         try:
-            today = clock().date()
+            # the day of Paris, as the retention and the applications count it (review of PR3)
+            today = paris_today(now)
             return await offers(store, config, fetcher, today, mode, texte, url, offre_id)
         except StorageError as exc:
             raise ToolError(str(exc)) from None
@@ -370,10 +352,93 @@ def build_server(
         offre_id: Annotated[str, Field(pattern=OFFER_ID, description="Offre donnée par offres")],
     ) -> MatchResult:
         config = allowed(home, config_dir, COMPUTE, "cv_offre")
+        kept(home, config, clock())
         try:
             return cv_offer(store, config, profile(), words(), offre_id)
         except StorageError as exc:
             raise ToolError(str(exc)) from None
+
+    @server.tool(
+        name="candidatures",
+        description=DESCRIPTIONS["candidatures"],
+        annotations=WRITES,
+        structured_output=True,
+    )
+    async def candidatures(
+        mode: Annotated[
+            ApplicationMode,
+            Field(
+                description="creer, envoyee, statut, eml, relance_eml, voir, lister ou a_relancer"
+            ),
+        ],
+        candidature_id: Annotated[
+            str | None, Field(pattern=OFFER_ID, description="Candidature, donnée par creer")
+        ] = None,
+        offre_id: Annotated[
+            str | None, Field(pattern=OFFER_ID, description="Offre gardée par offres (creer)")
+        ] = None,
+        date: Annotated[
+            str | None,
+            Field(
+                pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                description="Jour donné par l'utilisateur, AAAA-MM-JJ (envoyee, statut)",
+            ),
+        ] = None,
+        statut: Annotated[
+            Recorded | None,
+            Field(
+                description="relance_1, relance_2, entretien, refus, offre, sans_reponse, abandon"
+            ),
+        ] = None,
+        corps: Annotated[
+            str | None,
+            Field(
+                min_length=1,
+                max_length=MAX_EMAIL_BODY,
+                description="Corps, 3 à 5 lignes, avec {{identite.*}} (eml, relance_eml)",
+            ),
+        ] = None,
+        lettre_texte: Annotated[
+            str | None,
+            Field(min_length=1, max_length=MAX_LETTER, description="Lettre jointe (eml)"),
+        ] = None,
+        selection: Annotated[
+            list[Annotated[str, Field(pattern=ITEM_ID)]],
+            Field(max_length=150, description="Éléments du CV joint, dans l'ordre (eml)"),
+        ] = [],  # noqa: B006 (the SDK copies the default; a tuple would publish another schema)
+        reformulations: Annotated[
+            dict[
+                Annotated[str, Field(pattern=ITEM_ID)],
+                Annotated[str, Field(min_length=1, max_length=400)],
+            ],
+            Field(max_length=60, description="Reformulations du CV joint (eml)"),
+        ] = {},  # noqa: B006
+    ) -> ApplicationsResult:
+        action = WRITE if mode in APPLICATION_WRITES else READ
+        config = allowed(home, config_dir, action, "candidatures")
+        now = clock()
+        kept(home, config, now)
+        context = Context(
+            home=home,
+            config=config,
+            offers=store,
+            applications=ApplicationStore(home),
+            profile=profile,
+            lexicon=words,
+            now=now.astimezone(ZoneInfo(TIMEZONE)),
+            today=paris_today(now),
+        )
+        request = Request(
+            candidature_id=candidature_id,
+            offre_id=offre_id,
+            date=date,
+            statut=statut,
+            corps=corps,
+            lettre_texte=lettre_texte,
+            selection=tuple(selection),
+            reformulations=dict(reformulations),
+        )
+        return applications(context, mode, request)
 
     return server
 
