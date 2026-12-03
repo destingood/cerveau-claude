@@ -668,6 +668,16 @@ _FOLD.update({ord("œ"): "oe", ord("Œ"): "oe", ord("æ"): "ae", ord("Æ"): "ae"
               ord("–"): "-", ord("—"): "-", ord("−"): "-", ord("…"): "...", ord("\u00a0"): " ", ord("\u202f"): " "})
 
 
+def twin_key(n) -> tuple:
+    """Souvenirs jumeaux : même titre et même contenu, mot pour mot (copies d'un import, d'un cerveau commun, d'un projet
+    dupliqué). La recherche les compte pour une seule preuve (étape 23) : trois copies d'un souvenir ne font ni un nom
+    « courant » (deuxième saut de `q`), ni une question « vague » (leur score partagé en trois), ni une phrase « centrale »
+    de fiche. CRC-32 et longueurs, comme mots.digest."""
+    import zlib
+    title, body = str(n.get("title", "")).strip(), str(n.get("body") or "").strip()
+    return zlib.crc32(f"{title}\x1f{body}".encode("utf-8", "surrogatepass")), len(title), len(body)
+
+
 def fold(text) -> str:
     """minuscules + sans accents (« Été » → « ete ») — table de traduction, unicodedata seulement en dernier recours."""
     s = str(text).translate(_FOLD).lower()

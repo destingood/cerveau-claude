@@ -16,10 +16,10 @@ import math
 import re
 from collections import Counter
 
-from .common import STATE_DIR, days_since, read_json, short, tokenize, write_json
+from .common import STATE_DIR, days_since, read_json, short, tokenize, twin_key, write_json
 
 FICHES_FILE = STATE_DIR / "fiches.json"
-VERSION = 1
+VERSION = 2  # 2 : jumeaux comptés une fois (étape 23)
 MIN_SIZE = 3
 MAX_CHARS = 760
 TYPE_W = {"project": 1.2, "decision": 1.15, "fact": 1.1, "learning": 1.05, "entity": 0.9, "reference": 0.8,
@@ -132,6 +132,12 @@ def _key(nodes) -> str:
 def build(nodes, pr) -> dict:
     """Fiche extractive d'un groupe de souvenirs → {lines: [{t, id}], todo: [{t, id, due}], members}."""
     from .dates import due_of
+    # Jumeaux (même titre, même contenu : copies d'un import, d'un projet dupliqué) : un seul, celui au plus petit id.
+    # Avant, leurs phrases identiques se citaient l'une l'autre au TextRank et prenaient la fiche entière (étape 23).
+    once = {}
+    for n in sorted(nodes, key=lambda x: x["id"]):
+        once.setdefault(twin_key(n), n)
+    nodes = [n for n in nodes if once[twin_key(n)] is n]
     todos = [n for n in nodes if n["type"] == "todo"]
     pool = []  # (souvenir, phrase, rang dans le souvenir ; -1 = son titre)
     for n in nodes:

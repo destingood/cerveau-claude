@@ -769,7 +769,13 @@ CV ; PC Windows et réseau ; code et automatisation. Le détail est au §7 du pl
     - **Restent :** B375 (PDF de `sorties/`, chiffrement), B378 (délai avant « sans réponse »),
       B379 (purge lancée par les outils de lecture, horloge avancée), B380 (liens dans la lettre
       PDF). **À toi :** valider l'ADR-081.
-  - Suite : PR4 (France Travail, si accès), PR5 (envoi réel).
+  - Suite : PR4 (France Travail, si accès), PR5 (envoi réel). PR #52 fusionnée le 03/12.
+- Étape 11 « Clients » choisie le 03/12, puis mise en attente le même jour (« on passe à une autre phase
+  du cerveau ») avant tout code. Tes réponses, gardées pour la reprendre : pas encore de clients, donc
+  prospection d'abord ; données des clients par export CSV de ta boutique (D6) ; le modèle ne voit
+  jamais leurs noms ni leurs coordonnées (comme Emploi) ; prospects = entreprises seulement, sans
+  personne (registre public, plugin `entreprises`). Restent à trancher : critères du score, pack à part
+  (« clients ») ou dans `business`, ce que tu vends et à qui.
 
 ### Bloc D — Durer (plan v2, étape 15)
 
@@ -1266,6 +1272,67 @@ l'original, conseillers et relecteurs sur Sonnet, président sur le modèle de l
   décision.
 - Tests : `test_skills_regroupees` (288), `test_declencheurs` (69 demandes, 46 phrases voisines, aucun faux
   déclenchement).
+
+**Étape 24 — Rappel plus juste** (les points faibles de `brain bench` : faux rappels, questions larges, deux souvenirs
+à la fois, classement de `brain q`). **Faite le 03/12** (cerveau 8.47.0).
+- Mesuré d'abord. Le cerveau que `brain bench` lit ici (594 souvenirs) est le cerveau d'essai de `test_rappel`
+  copié trois fois, mot pour mot (identifiants -2 et -3, projets boutique-2…). Pas de mesure sur ton vrai cerveau :
+  il est sur ton PC.
+- Faux rappels. Les trois cas qui restaient avaient tous leurs mots dans le souvenir, mais répondaient à autre
+  chose : « le prix du bitcoin aujourd'hui » → ton prix de revient du bitcoin ; « un export Excel en CSV » → la
+  tâche fiscale crypto qui parle de CSV ; un exposé d'enfant « en trois parties » → « préparer trois exemples ».
+  Deux règles du filtre du rappel (`search_filtre.py`) :
+  - une question sur le monde et pas sur toi (ni je, mon, on, nos…) qui demande « aujourd'hui » ne reçoit qu'un
+    souvenir écrit aujourd'hui ; une question sur « un, une » chose veut un souvenir dont le titre ou les mots-clés
+    nomment le sujet ;
+  - un nombre écrit en lettres ne compte comme mot trouvé qu'avec le mot qu'il compte (« deux pertes » trouve
+    toujours « après deux pertes d'affilée »).
+  Seuls ces trois rappels changent sur les 62 questions et les 8 longs messages ; les bons rappels sont les mêmes.
+- Copies mot pour mot. Trois calculs les comptaient comme des preuves distinctes : une requête précise de `q`
+  semblait vague (son score partagé entre trois copies) et recevait une fiche en tête ; TextRank des fiches citait
+  les phrases identiques des copies entre elles (fiche Sakura : 1 ligne du sujet sur 8) et une tâche copiée sortait
+  trois fois ; le second saut de `q` voyait un nom partagé par A, B et les copies d'un troisième souvenir comme
+  courant. `common.twin_key` (CRC-32 et longueurs du titre et du texte) regroupe les copies dans ces trois endroits
+  (`fiches.VERSION` 2 : le cache se refait, aucun souvenir réécrit). Rien ne change sur un cerveau sans copies.
+- Banc, avant → après : faux rappels des questions naturelles 2/38 → 0/38, « trois phrases » 1/16 → 0/16,
+  abstention 2/8 → 0/8 ; fiche du bon sujet en tête 2/5 → 5/5 (5,0 souvenirs du sujet, 81 %, ≈175 tokens) ; fiches à
+  tort 99/600 → 0/600 ; deux souvenirs 2/4 → 3/4. Inchangés : hit@3 58/62, hit@1 56, trois phrases 8/8, mise à jour
+  12/12 et 0/8, temporel 83 %, rappel sur les titres 100 %, tokens (625 fixes, 1 580 hors projet, 2 101 à 2 160 par
+  projet). Vitesse : démarrage 158 → 143 ms, message 77 → 93 ms, fin 39 → 39 ms ; l'écart du message est du bruit
+  (deux arbres lancés en alternance, 15 mesures : 88 à 107 ms avant, 95 à 97 ms après).
+- Tests : `test_rappel` plafonds abaissés aux nouvelles valeurs (faux rappels 0, longs messages 0). Nouveau
+  `test_rappel_juste` (21), avec des questions absentes du banc : questions sur le monde, nombres seuls, les mêmes
+  sujets demandés à la première personne, et un cerveau d'essai triplé (fiches, nouveau sujet large, nouvelle paire
+  à deux sauts).
+- Reste ouvert :
+  - `q` hit@1 reste à 33 % : trois copies identiques sans projet pour départager, le plafond est 1 sur 3. Sur le
+    cerveau d'essai seul : 198/198. La ligne du banc qui compte une copie comme juste a été refusée par le hook du
+    cerveau (ci-dessous), donc pas ajoutée.
+  - Deux souvenirs, le cas qui manque (hōjicha, atelier Sato) : Sato est dans 4 souvenirs distincts, et « cet été »
+    ↔ « août » demande de savoir quels mois forment l'été. Les plages de saisons ont été essayées puis écartées :
+    trop de bruit.
+  - Temporel, le cas qui manque : « qu'est-ce qui est prévu le 12/11 ? » donne d'abord un vrai souvenir qui cite
+    le 12/11 (entretien Nordéa), devant la tâche plantée. C'est une réponse juste ; la changer serait régler sur le
+    banc.
+- Relecture indépendante, trois défauts corrigés (chacun avec un test de `test_rappel_juste` qui échoue sans lui ; banc
+  inchangé) :
+  - « aujourd'hui » veut souvent dire « en ce moment » : « quel est le seuil de livraison gratuite aujourd'hui ? »
+    ne rappelait plus rien. Une question du jour posée depuis le dossier du projet du souvenir, et qui nomme au moins
+    2 mots sur 3 de son titre, le rappelle de nouveau ; « le prix de l'action Hermès aujourd'hui » (hors projet) et
+    « le prix du bitcoin aujourd'hui » (2 mots sur 4 de « Bitcoin : prix de revient moyen ») ne rappellent toujours
+    rien. « I », « us », « mine », un appel à la mémoire (« tu te souviens », « t'as noté »), « un peu » et « un pour
+    cent » ne font plus une question sur le monde.
+  - Une chose quelconque, mais tout le message retrouvé tel quel dans le souvenir : rappelé (« le minimum de commande
+    chez un grossiste de thé ? » → Marukyu, dont le texte dit « grossiste de thé »).
+  - Le nombre en lettres : le mot qu'il compte peut venir avant lui dans le message (« pertes : deux d'affilée ») ;
+    la règle des messages courts a maintenant son test (« je fais un plan en trois parties » ne rappelle rien).
+  - Reste ouvert : la règle du jour lit la date réelle, pas celle d'un rejeu (`before`) ; un souvenir modifié
+    aujourd'hui (étiquette, importance) compte comme écrit aujourd'hui.
+- Au passage : le hook du cerveau a refusé une commande Python qui aurait ajouté cette ligne au banc (« cerveau
+  lancé par une expansion… : refusé (ADR-077) »), puis un `rm -rf` dans le dossier temporaire. Non contournés.
+- Faite en même temps que l'étape 23 (le conseil, PR #54, publiée en 8.46.0 sur `main`) : renumérotée 24 et publiée
+  en 8.47.0 à la fusion. La vérification de `test_temps` qui dépendait de la date (« edit --jusqu avant le --depuis
+  déjà posé ») a été corrigée des deux côtés de la même façon ; la version de `main` est gardée.
 
 ## 10. Décisions demandées
 
