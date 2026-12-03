@@ -3,7 +3,7 @@
 Une mémoire persistante pour Claude Code, faite par destingood : Claude se souvient de toi, de tes projets, de tes
 décisions et de ce qu'il a appris, d'une session à l'autre. Tout reste chez toi, sur ton PC.
 
-![Version 8.48.0](https://img.shields.io/badge/version-8.48.0-2ea44f) ![Python 3.10 ou plus](https://img.shields.io/badge/python-3.10%2B-3776ab) ![Windows, macOS, Linux](https://img.shields.io/badge/Windows_%C2%B7_macOS_%C2%B7_Linux-555)
+![Version 8.49.0](https://img.shields.io/badge/version-8.49.0-2ea44f) ![Python 3.10 ou plus](https://img.shields.io/badge/python-3.10%2B-3776ab) ![Windows, macOS, Linux](https://img.shields.io/badge/Windows_%C2%B7_macOS_%C2%B7_Linux-555)
 
 **Sommaire** — [Installer](#installer-une-seule-fois) · [Au quotidien](#au-quotidien) · [Ce que fait le cerveau](#ce-que-fait-le-cerveau) ·
 [Moins de tokens](#moins-de-tokens) · [Il apprend tout seul](#le-cerveau-apprend-tout-seul) ·
@@ -246,7 +246,7 @@ fournissent ; une fois ces plugins installés, « humanise ce texte », « on di
 | « tu as vraiment vérifié ? » | `/cerveau:preuve-avant-fini` | rien n'est annoncé fini sans la commande qui le prouve et sa sortie lue | verification-before-completion (Jesse Vincent, MIT) |
 | « mets ce tuto en pratique » | `/cerveau:apprendre-en-livrant` | une vidéo ou un cours devient une suite de petits projets à livrer | ship-learn-next (tapestry-skills, MIT) |
 | « range mes factures », « tableau pour mon comptable » | `/cerveau:factures-recus` | inventaire, lecture des factures électroniques, noms « AAAA-MM-JJ Fournisseur - Facture - Objet », copies classées, CSV pour Excel ; côté e-commerce, un tirage au sort équitable et vérifiable (`tirage.py`), côté carrière commerciale, le débrief d'un appel de vente (`appel.py`) | écrite pour le cerveau |
-| « je déménage », « mon changement d'adresse », « état des lieux de sortie » | `/cerveau:demenagement` | calcule le rétroplanning d'après ta date et ta situation (ce qui est en retard, ce qui est à faire tout de suite, la suite par date), avec la source officielle de chaque délai ; dit qui prévenir, écrit les lettres de congé et de résiliation à compléter et la grille d'état des lieux d'entrée et de sortie ; fait l'inventaire, le volume et la taille de l'utilitaire, numérote les cartons, compare les devis à volume égal et déroule le jour J ; pose les tâches en à-faire datés du cerveau, sans doublon quand la date change | écrite pour le cerveau |
+| « je déménage », « mon changement d'adresse », « état des lieux de sortie » | `/cerveau:demenagement` | calcule le rétroplanning d'après ta date et ta situation (ce qui est en retard, ce qui est à faire tout de suite, la suite par date), avec la source officielle de chaque délai ; dit qui prévenir, écrit les lettres de congé et de résiliation à compléter et la grille d'état des lieux d'entrée et de sortie ; fait l'inventaire, le volume et la taille de l'utilitaire, numérote les cartons, compare les devis à volume égal et déroule le jour J ; tient le budget, dit qui doit combien à qui et quelles aides demander, sans rien promettre ; pose les tâches en à-faire datés du cerveau, sans doublon quand la date change | écrite pour le cerveau |
 | « branche perplexity », puis « cherche sur perplexity … » | `/cerveau:recherche` (perplexity) | recherche web filtrée par sites, langue, pays ou date, ou recherche approfondie avec sources, avec ton propre compte Perplexity | le serveur officiel de Perplexity |
 | « installe agent-reach », puis « lis ce tweet », « lis ce fil reddit », « récupère les sous-titres de cette vidéo YouTube » | `/cerveau:web` (agent-reach) | lit en lecture seule X/Twitter, Reddit, YouTube, LinkedIn, Instagram et d'autres, là où sa recherche web échoue | Agent Reach (Panniantong) |
 | « clone cette app », « ma version de X » | `/cerveau:replica` | refait ta propre version d'une app existante en 11 étapes, jusqu'à la fiche App Store et la mise en ligne | replica-skill (Jake Schincariol, MIT) |
@@ -358,4 +358,4 @@ invite tes amis (Settings → Collaborators → Add people), puis rejoins-le le 
 
 `/plugin uninstall cerveau@cerveau`. Tes souvenirs restent dans `~/.claude/brain` (supprime ce dossier pour tout effacer).
 
-Version 8.48.0.
+Version 8.49.0.
