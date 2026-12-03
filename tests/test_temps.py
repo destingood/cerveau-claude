@@ -110,7 +110,9 @@ c, out = brain("consolidate")
 g = graph()
 check("vrai jusqu'au" in out and g["nodes"]["tarif"]["status"] == "archived" and g["nodes"]["promo"]["status"] == "active",
       "entretien du jour : fin passée → archivé ; fin à venir → reste actif", out)
-c, out = brain("edit", "promo", "--jusqu", ago(2))
+# La veille du début enregistré, pas ago(2) : du 01/12 au 03/12, ago(2) n'est pas avant le début du 01/12.
+veille = (dt.date.fromisoformat(graph()["nodes"]["promo"]["meta"]["valid_from"]) - dt.timedelta(days=1)).isoformat()
+c, out = brain("edit", "promo", "--jusqu", veille)
 check(c != 0 and "avant le début" in out and graph()["nodes"]["promo"]["status"] == "active",
       "edit --jusqu avant le --depuis déjà posé : refusé, rien ne change", out)
 c, out = brain("edit", "promo", "--depuis", ago(10), "--jusqu", ago(2))
