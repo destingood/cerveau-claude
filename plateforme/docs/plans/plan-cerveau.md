@@ -101,6 +101,7 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
 | 28/11 | « Fusionne et continue le plan », « fusion et continue, publie et committe tout » | PR #41 et #42 fusionnées ; détecteur d'injection corrigé (ton choix) ; B353, la Porte live (ton GO sur le plan) ; juge des évals : Sonnet ; sessions d'essai archivées |
 | 01/12 | « Fusionne et continue le plan » (PR #43, #44) | Reste de B353 (ton choix), PR #44 fusionnée ; puis suites du banc d'évals (ton choix) : B366, B368 seconde moitié, recherche B367 |
 | 03/12 | « khoj : prends tout ce qui est bien, adapte-le à mon cerveau et fais le plan pour Opus » | Bloc G, étapes 23 à 29. Tes réponses : tout ; documents = le wiki et le coffre ; automatisations sans modèle |
+| 03/12 | Une règle pour ne plus redemander chaque commande PowerShell ; puis « GO étape 23 » | Règle « Commandes à donner à l'utilisateur » dans le `CLAUDE.md` (PowerShell 5.1) ; étape 23 faite (8.46.0) |
 
 ## 2. Comment l'audit a été fait, et ses limites
 
@@ -1312,7 +1313,7 @@ aucune étape.
 La skill `/brain` et le README sont générés (`install.write_brain_skill`, `publish.readme`) : on change le code qui les
 écrit.
 
-**Étape 23 — La recherche filtrée** (cerveau 8.46.0). Vient de `search_filter/` de khoj (`date_filter.py`,
+**Étape 23 — La recherche filtrée** (cerveau 8.46.0) : **faite le 03/12**. Vient de `search_filter/` de khoj (`date_filter.py`,
 `word_filter.py`, `file_filter.py`). Taille S-M.
 
 1. *Une syntaxe de filtres dans la question*, pour `brain q`, `memory_search` (dans le texte de `query` : aucun
@@ -1357,6 +1358,38 @@ La skill `/brain` et le README sont générés (`install.write_brain_skill`, `pu
   Puis `test_rappel` (58/62), `test_consommation`, `test_serveur_mcp`.
 - Fini quand : `brain q "facture +amazon depuis:octobre -remboursement"` rend ce qu'il doit sur un cerveau d'essai, et
   `memory_search` accepte la même question.
+- ✅ Fait le 03/12 (cerveau 8.46.0), dans un nouveau module `brainkit/filtres.py` (300 lignes) :
+  - *La syntaxe du plan*, plus `apres:` et `jusqu:` pour aller avec `avant:` et `depuis:`.
+    - `après:` et `jusqu'à:` s'écrivent aussi avec leurs accents.
+    - `type:` se cumule.
+    - `+mot` neutralise accents, casse et pluriels (« +facture » trouve « factures ») et cherche un mot entier
+      (« +art » ne trouve pas « partie »), y compris dans les mots-clés du souvenir.
+    - `+"phrase"` veut les mots dans cet ordre.
+    - Ne sont pas des filtres : « e-mail », « -20 % », « - liste », « mon projet: la boutique ».
+  - *Les dates* :
+    - un mois chiffré (`10/2025`, `2025-10`) vaut tout le mois ;
+    - « cette année » et « l'an dernier » valent toute l'année ;
+    - un mois sans année est le plus proche, comme pour les questions datées : le 03/12, `pendant:mars` vise
+      mars 2027. La ligne « Filtres : du 01/03/2027 au 31/03/2027 » le montre ; il suffit d'ajouter l'année.
+  - *Dans `brain q`* : une ligne « Filtres : … » dit d'abord comment la question a été lue.
+    - Le classement par la question restante lit tous les candidats de l'index (paramètre `pool` de
+      `search_memories`), puis garde ceux qui passent les filtres.
+    - Sans autre mot, les souvenirs filtrés sortent les plus récents d'abord.
+    - Avec des filtres, `q` ne montre ni la fiche, ni les voisins du graphe, ni les observations, sessions et
+      fichiers : ces parties ne savent pas lire les filtres.
+    - Sur la ligne de commande, `brain q facture -remboursement -k 5` comprend `-remboursement` comme un filtre
+      (`cli._words_last`).
+    - `page:` hors du mode wiki est refusé, avec la raison.
+  - *`memory_search`* : les filtres passent dans le texte de `query`. La liste des outils reste à 3 204 caractères
+    (« sessions passées » → « sessions », « une information » retiré).
+  - *Écart avec le plan, point 4* : le rappel automatique ne lit **aucun** filtre, même écrit. Du code ou des
+    journaux collés dans un message (`type:module`, `-Wall`, `depuis:`) le restreindraient à tort, et le banc du
+    rappel ne couvre pas ce cas. Le rappel reste inchangé.
+  - Tests : nouveau `tests/test_filtres.py` (64 vérifications). `test_rappel` inchangé (58/62).
+  - Trouvé en vérifiant, sans lien avec l'étape : un cas de `test_temps` échoue les jours où « il y a 2 jours »
+    tombe le 01/12 ou après. Ce cas pose un début au 01/12, puis une fin deux jours avant aujourd'hui ; le 03/12, la
+    fin n'est plus avant le début. L'échec se produit aussi sans cette étape. Le test n'est pas modifié sans ton
+    accord.
 
 **Étape 24 — Le wiki interrogeable par passages** (cerveau 8.47.0). Vient de `markdown_to_entries.py`,
 `text_to_entries.py` et des outils `regex_search_files`, `view_file` et `list_files` de khoj (`helpers.py:3267`,

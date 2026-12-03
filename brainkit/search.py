@@ -484,12 +484,13 @@ def valid_today(n, today=None) -> bool:
 
 
 def search_memories(brain, query, limit=8, project=None, types=None, include_archived=False,
-                    expand=True, only_project=False, use_cache=True, fuse=False, today=None):
+                    expand=True, only_project=False, use_cache=True, fuse=False, today=None, pool=80):
     """Recherche classée (BM25 × importance × projet courant × fraîcheur) + voisins dans le graphe.
-    fuse=True (commande `q`, serveur MCP) : fusion RRF de trois canaux — texte, dates, liens et entités partagées."""
+    fuse=True (commande `q`, serveur MCP) : fusion RRF de trois canaux — texte, dates, liens et entités partagées.
+    pool : candidats lus dans l'index (plus quand des filtres en écartent ensuite, `filtres.py`)."""
     idx = memory_index(brain, include_archived, use_cache)
     out = []
-    for r in idx.search(query, limit=80):
+    for r in idx.search(query, limit=pool):
         n = brain.nodes.get(r["key"])
         if n is None or (not include_archived and n.get("status", "active") != "active"):
             continue  # (index d'avant une écriture, brain.pinned_index : souvenir archivé depuis)

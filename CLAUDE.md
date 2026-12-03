@@ -26,7 +26,7 @@ projets de l'utilisateur. Plan unique, plugin compris : `plateforme/docs/plans/p
   wiki `test_wiki`, `test_wiki_conflits` · vue 3D `test_vue3d` · réglages `test_page_reglages` ·
   skills `test_skills_regroupees`, `test_scripts_skills`, `test_declencheurs` · regrouper `test_regroupe` · pertes `test_pertes` ·
   partage `test_partage`, `test_echange`, `test_commun` · e-commerce `test_ecommerce`, `test_boutique` ·
-  temps `test_temps`, `test_justesse` · sessions et journal des textes `test_oubli_session` · « retiens que… » rapide `test_retiens_vite` · protection `test_protection` · serveur MCP `test_serveur_mcp`.
+  temps `test_temps`, `test_justesse` · filtres de la recherche `test_filtres` · sessions et journal des textes `test_oubli_session` · « retiens que… » rapide `test_retiens_vite` · protection `test_protection` · serveur MCP `test_serveur_mcp`.
 
 ## Règles
 

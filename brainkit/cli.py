@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 
 from . import __version__
 from .cli_commun import Parser, _french_argparse, _number, _positive, die
@@ -515,6 +516,34 @@ def build_parser():
     return p
 
 
+def _words_last(parser, argv):
+    """`brain q facture -remboursement -k 5` : « -remboursement » est un filtre (étape 23), pas une option. Pour `q`,
+    les options connues (et leur valeur) passent devant, les mots après « -- », dans leur ordre."""
+    if not argv or argv[0].startswith("-") or "--" in argv:
+        return argv
+    sub = next((a.choices.get(argv[0]) for a in parser._actions if isinstance(a, argparse._SubParsersAction)), None)
+    if sub is None or sub.prog.split()[-1] != "q":
+        return argv
+    takes = {o: act.nargs != 0 for act in sub._actions for o in act.option_strings}
+    opts, words, i = [], [], 1
+    while i < len(argv):
+        x = argv[i]
+        name = x.split("=", 1)[0]
+        if name in takes:
+            opts.append(x)
+            if takes[name] and "=" not in x and i + 1 < len(argv):
+                opts.append(argv[i + 1])
+                i += 1
+        elif x[:2] in takes and x[2:].isdigit():
+            opts.append(x)  # « -k5 » : option courte collée à sa valeur
+        else:
+            words.append(x)
+        i += 1
+    if not any(w.startswith("-") for w in words):
+        return argv
+    return [argv[0], *opts, "--", *words]
+
+
 def main(argv=None):
     setup_io()
     if os.environ.get("BRAIN_TASK") == "1" and not BRAIN_DIR.is_dir():
@@ -526,7 +555,7 @@ def main(argv=None):
         except Exception as exc:
             log(f"mode arrière-plan : {exc!r}")
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(_words_last(parser, sys.argv[1:] if argv is None else list(argv)))
     if not getattr(args, "func", None):
         parser.print_help()
         return 0
