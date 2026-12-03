@@ -1,4 +1,4 @@
-"""Le déménagement, l'argent (Bloc G du plan, étape 26), lancé comme l'utilisateur le lance.
+"""Le déménagement, l'argent (Bloc G du plan, étape 27), lancé comme l'utilisateur le lance.
 
 - le budget : les postes de la situation, prévu et réel, les écarts, l'activité à part, les montants illisibles dits ;
   ce que l'utilisateur écrit est gardé ;

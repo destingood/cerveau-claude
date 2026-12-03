@@ -54,10 +54,11 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
    « A remplace B » avec date de fin, PageRank, vue 3D avec curseur. Il reste quatre manques, donc quatre
    étapes (10 à 13) : les réglages Claude Code du dépôt, le temps dans le modèle de données, le rappel et
    les piliers, la vue 3D rejouable. Les quatre étapes sont faites le 24/11, sur Opus 5.5 (cerveau 8.36.0) : le Bloc E est terminé.
-9. **Le déménagement** (03/12, Bloc G du §9). Tu déménages dans moins d'un mois. Cinq étapes (23 à 27) : le
+9. **Le déménagement** (03/12, Bloc G du §9). Tu déménages dans moins d'un mois. Cinq étapes (24 à 28) : le
    rétroplanning en à-faire datés, les démarches et contrats, la logistique et l'inventaire, le budget et les aides,
-   l'après. Les étapes 23 à 26 sont faites (03/12, cerveau 8.46.0 à 8.49.0) ; la 27 attend ton GO.
-   Hors bloc, aussi le 03/12 : le conseil (étape 28, 8.50.0) et un rappel plus juste (étape 29, 8.51.0).
+   l'après. Les étapes 24 à 27 sont faites (03/12, cerveau 8.47.0 à 8.50.0) ; la 28 attend ton GO.
+   Hors bloc, aussi le 03/12 : le conseil (étape 23, 8.46.0, déjà dans `main`) et un rappel plus juste
+   (étape 29, 8.51.0).
 10. **Ce qu'apporte khoj** (03/12, Bloc H du §9), sept étapes, de 30 à 36 (la 30 est faite, 8.52.0), à faire sur Opus 5.5 :
     - la recherche filtrée (`+mot`, `-mot`, `depuis:octobre`, `projet:`) ;
     - le wiki interrogeable par passages (`brain doc cherche | grep | voir | ls`) ;
@@ -106,13 +107,13 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
 | 01/12 | « Fusionne et continue le plan » (PR #43, #44) | Reste de B353 (ton choix), PR #44 fusionnée ; puis suites du banc d'évals (ton choix) : B366, B368 seconde moitié, recherche B367 |
 | 03/12 | « khoj : prends tout ce qui est bien, adapte-le à mon cerveau et fais le plan pour Opus » | Bloc H, étapes 30 à 36. Tes réponses : tout ; documents = le wiki et le coffre ; automatisations sans modèle |
 | 03/12 | Une règle pour ne plus redemander chaque commande PowerShell ; puis « GO étape 23 » | Règle « Commandes à donner à l'utilisateur » dans le `CLAUDE.md` (PowerShell 5.1) ; étape 23 de khoj faite, devenue l'étape 30 (8.52.0) |
-| 03/12 | « Intègre ça au cerveau » (skill llm-council, github.com/aiwithremy/claude-skills-llm-council) | Étape 28 (8.50.0, numérotée 23 dans sa PR) : la skill conseil, cinq avis, relecture anonyme, verdict. Tes réponses : lancée seule sur une vraie décision ; mémoire rappelée avant, verdict retenu ; 11 sous-agents, conseillers sur Sonnet ; version complète |
-| 03/12 | « Fais un plan pour que le cerveau soit le meilleur sur tous les aspects d'un déménagement » | Bloc G, étapes 23 à 27. Tes réponses : ton déménagement de logement, dans moins d'un mois, locataire vers locataire, même ville, avec activité pro à domicile, véhicule, à plusieurs, sans enfant ni animal (corrigé le même jour) ; les quatre aspects ; le plan seulement |
-| 03/12 | « Go étape 23 » | Étape 23 faite (cerveau 8.46.0) : skill `demenagement`, la 24e, table de 54 démarches, rétroplanning daté, `brain todo -p`, ligne « +N échéances » au démarrage. Tes dates et le détail de ton logement restent hors de ce dépôt, qui est public |
-| 03/12 | « Go étape 24 » | Étape 24 faite (cerveau 8.47.0) : qui prévenir (`organismes.csv`), lettres à compléter, état des lieux par logement, départ d'un logement-foyer ; 20 démarches et 14 organismes sur fiches officielles lues |
-| 03/12 | « Go étape 25 » | Étape 25 faite (cerveau 8.48.0) : inventaire et volume, utilitaire et trajets, box, cartons au marqueur, « où est… », devis à volume égal, jour J. Tes réponses : meubles en partie au foyer, un box, utilitaire à choisir, étiquettes au marqueur |
-| 03/12 | « Go étape 26 » | Étape 26 faite (cerveau 8.49.0) : budget prévu et réel, qui doit combien à qui au centime, activité à part ; aides posées en questions avec leur fiche (aide au logement, FSL, Loca-Pass, Visale, chèque énergie, prime). Tes réponses : prises en compte hors du dépôt |
-| 03/12 | « Fusionne tout les chose de claude et comite » | Les huit PR ouvertes réunies (#53 à #60) : le 29/02 d'une année bissextile, `test_temps` indépendant du calendrier, le rappel plus juste, la recherche filtrée, le conseil et le déménagement. Quatre « étape 23 » renumérotées : déménagement 23 à 27, conseil 28, rappel 29, khoj 30 à 36 (Bloc H) ; une version par étape faite, jusqu'à 8.52.0 |
+| 03/12 | « Intègre ça au cerveau » (skill llm-council, github.com/aiwithremy/claude-skills-llm-council) | Étape 23 (8.46.0) : la skill conseil, cinq avis, relecture anonyme, verdict. Tes réponses : lancée seule sur une vraie décision ; mémoire rappelée avant, verdict retenu ; 11 sous-agents, conseillers sur Sonnet ; version complète |
+| 03/12 | « Fais un plan pour que le cerveau soit le meilleur sur tous les aspects d'un déménagement » | Bloc G, étapes 24 à 28 (23 à 27 dans sa PR). Tes réponses : ton déménagement de logement, dans moins d'un mois, locataire vers locataire, même ville, avec activité pro à domicile, véhicule, à plusieurs, sans enfant ni animal (corrigé le même jour) ; les quatre aspects ; le plan seulement |
+| 03/12 | « Go étape 23 » | Étape 24 du déménagement faite (cerveau 8.47.0) : skill `demenagement`, la 25e, table de 54 démarches, rétroplanning daté, `brain todo -p`, ligne « +N échéances » au démarrage. Tes dates et le détail de ton logement restent hors de ce dépôt, qui est public |
+| 03/12 | « Go étape 24 » | Étape 25 du déménagement faite (cerveau 8.48.0) : qui prévenir (`organismes.csv`), lettres à compléter, état des lieux par logement, départ d'un logement-foyer ; 20 démarches et 14 organismes sur fiches officielles lues |
+| 03/12 | « Go étape 25 » | Étape 26 du déménagement faite (cerveau 8.49.0) : inventaire et volume, utilitaire et trajets, box, cartons au marqueur, « où est… », devis à volume égal, jour J. Tes réponses : meubles en partie au foyer, un box, utilitaire à choisir, étiquettes au marqueur |
+| 03/12 | « Go étape 26 » | Étape 27 du déménagement faite (cerveau 8.50.0) : budget prévu et réel, qui doit combien à qui au centime, activité à part ; aides posées en questions avec leur fiche (aide au logement, FSL, Loca-Pass, Visale, chèque énergie, prime). Tes réponses : prises en compte hors du dépôt |
+| 03/12 | « Fusionne tout les chose de claude et comite » | Les huit PR ouvertes réunies (#53 à #60) : le 29/02 d'une année bissextile, `test_temps` indépendant du calendrier, le rappel plus juste, la recherche filtrée, le conseil et le déménagement. Quatre « étape 23 » renumérotées : conseil 23 (déjà dans `main`), déménagement 24 à 28, rappel 29, khoj 30 à 36 (Bloc H) ; une version par étape faite, jusqu'à 8.52.0 |
 
 ## 2. Comment l'audit a été fait, et ses limites
 
@@ -1273,7 +1274,31 @@ oublier une session, rappel plus varié, recherche par nom plus rapide = points 
   l'entrée dans graph.json, lecteur et écrivain 8.44.0, compteurs, fichier d'attente illisible. Pas essayé sous
   Windows (verrous de fichiers : repli sur la réécriture de graph.json).
 
-### Bloc G — Le déménagement (plugin, étapes 23 à 27)
+### Le conseil (plugin, étape 23)
+
+**Étape 23 — Le conseil** (ta demande du 03/12 : intégrer la skill llm-council,
+github.com/aiwithremy/claude-skills-llm-council). **Faite le 03/12** (cerveau 8.46.0, PR #54). Tes réponses : Claude la
+lance seul sur une vraie décision ; la mémoire est rappelée avant et le verdict retenu ; les 11 sous-agents de
+l'original, conseillers et relecteurs sur Sonnet, président sur le modèle de la session ; une version complète.
+- Skill `conseil` (`/cerveau:conseil`), la 24ᵉ : cinq conseillers indépendants lancés ensemble (Contradicteur, Premiers
+  principes, Expansionniste, Regard neuf, Exécutant), cinq relectures anonymes (lettres dans un ordre tiré au
+  hasard), un président qui rend le verdict en six parties. La sixième, « ce qui ferait changer d'avis », est un
+  ajout du cerveau.
+- Mémoire : `brain q` avant de cadrer la question (contexte du projet, anciens verdicts) ; à la fin, la
+  recommandation retenue en décision, étiquetée `conseil`, privée (`--commun non`), annulable (`brain rm`), l'ancien
+  verdict remplacé (`--replaces`). Aucun secret dans la question envoyée aux sous-agents.
+- Écrite de zéro, comme factures-recus : le dépôt n'a pas de licence. Idées seulement, Ole Lehmann et Andrej Karpathy
+  cités, aucun texte recopié. Le dépôt de Karpathy n'a pas été lu (un hook du dépôt a refusé son clonage) : sa
+  méthode est décrite de mémoire.
+- Le mot « conseil » seul ne déclenche rien (« donne-moi un conseil », « conseil municipal ») : le nom de la skill
+  ne compte que cité comme une skill (`/cerveau:conseil`, « lance conseil »), comme pour `recherche` et `design`.
+- 24 skills, liste de 4 797 caractères (3 951 montrés au modèle), sous la limite de 5 000, inchangée.
+- Pas fait : un essai du conseil avec un vrai modèle (aucun test ne lance de sous-agent) ; à essayer sur une vraie
+  décision.
+- Tests : `test_skills_regroupees` (288), `test_declencheurs` (69 demandes, 46 phrases voisines, aucun faux
+  déclenchement).
+
+### Bloc G — Le déménagement (plugin, étapes 24 à 28)
 
 Ta demande du 03/12 : « fais un plan pour que le cerveau soit le meilleur sur tous les aspects d'un déménagement ».
 Tes réponses du 03/12 : un déménagement de logement, le tien ; dans moins d'un mois ; locataire vers locataire ; même
@@ -1308,7 +1333,7 @@ public, ils vont dans ton dossier du déménagement, sur ton PC.
   script le signale « à relire » ;
 - *au bon moment* : ce qui est dû revient au démarrage, sans allonger le texte du démarrage dans le cas courant ;
 - *privé* : rien ne sort du PC ; souvenirs en domaine « perso », `--commun non`, sans adresse ni montant ;
-- *budgets tenus* : liste des skills sous 5 000 caractères (4 760 après l'étape 23), hooks sous 150 ms, rappel à 58 sur 62.
+- *budgets tenus* : liste des skills sous 5 000 caractères (4 760 après l'étape 24), hooks sous 150 ms, rappel à 58 sur 62.
 
 **Choix de construction** :
 - Un « dossier du déménagement » sur ton PC, hors de `~/.claude`, en CSV qui s'ouvrent dans Excel (point-virgule,
@@ -1322,7 +1347,7 @@ public, ils vont dans ton dossier du déménagement, sur ton PC.
 - Écarté : résilier ou souscrire à ta place, relever des prix de déménageurs sur des sites, inventer un prix de
   marché, donner un conseil juridique (l'ADIL de ton département renseigne gratuitement).
 
-**Étape 23 — Le rétroplanning en à-faire datés** : **faite le 03/12** (cerveau 8.46.0, PR #53 ; la première, parce
+**Étape 24 — Le rétroplanning en à-faire datés** : **faite le 03/12** (cerveau 8.47.0, PR #53 ; la première, parce
 que tu pars dans moins d'un mois). Ce qui est livré, et les écarts avec ce qui était prévu ci-dessous :
 - `skills/demenagement/` : `SKILL.md`, `scripts/demenagement.py` (`plan`, `fait`, `a-faire`, `controle`),
   `references/demarches.json` (54 démarches ; 7 fiches officielles lues le 03/12, dont F31300 pour l'assurance du
@@ -1358,7 +1383,7 @@ Ce qui était prévu :
   `test_scripts_skills` ; `test_demarrage` et `test_consommation` (texte du démarrage pas plus long avec 6 échéances
   ou moins).
 
-**Étape 24 — Démarches et contrats** : **faite le 03/12** (cerveau 8.47.0, PR #53). Ce qui est livré, et les écarts
+**Étape 25 — Démarches et contrats** : **faite le 03/12** (cerveau 8.48.0, PR #53). Ce qui est livré, et les écarts
 avec ce qui était prévu ci-dessous :
 - `scripts/demarches.py` (nouveau module, chargé seulement par ses commandes) et quatre commandes de plus :
   `organismes` (écrit `organismes.csv` : 31 organismes, une ligne par adulte pour ce qui est personnel ; ton nom
@@ -1410,7 +1435,7 @@ quoi, quand, fait le, preuve. `demenagement.py demarches` dit ce qui reste et ce
 - Tests : chaque ligne de `demarches.json` a une source et une date de lecture ; 8 situations types ; aucune lettre
   ne contient une donnée d'exemple laissée en place.
 
-**Étape 25 — Logistique et inventaire** : **faite le 03/12** (cerveau 8.48.0, PR #53). Tes réponses du 03/12 :
+**Étape 26 — Logistique et inventaire** : **faite le 03/12** (cerveau 8.49.0, PR #53). Tes réponses du 03/12 :
 meubles en partie au foyer, un box, utilitaire à choisir d'après le volume, étiquettes au marqueur. Ce qui est
 livré, et les écarts avec ce qui était prévu ci-dessous :
 - `scripts/logistique.py` (nouveau module) et six commandes : `inventaire` (les objets à compter dans chaque pièce, le
@@ -1443,7 +1468,7 @@ Ce qui était prévu :
 - Tests : volumes et arrondis, comparaison à volume égal, recherche sans accents ni pluriels, étiquettes sans donnée
   privée en dehors du numéro et de la pièce.
 
-**Étape 26 — Budget et aides** : **faite le 03/12** (cerveau 8.49.0, PR #53). Tes réponses du 03/12 (à deux, les
+**Étape 27 — Budget et aides** : **faite le 03/12** (cerveau 8.50.0, PR #53). Tes réponses du 03/12 (à deux, les
 parts, les aides déjà demandées, l'activité à part) sont prises en compte, hors de ce dépôt. Ce qui est livré, et les écarts avec ce qui était prévu ci-dessous :
 - `scripts/budget.py` (nouveau module), deux commandes. `budget` : `budget.csv` d'après la situation (24 postes dans
   `references/budget.json`, dont le double loyer compté en jours, l'activité marquée « pro » et le dépôt rendu en
@@ -1483,7 +1508,7 @@ Ce qui était prévu :
    à vérifier à l'étape. Chaque aide possible devient un à-faire avec sa date limite.
 - Tests : soldes entre 2 et 4 personnes, écart prévu-réel, aucune aide proposée hors de ses conditions.
 
-**Étape 27 — Après, et la preuve** (S à M, 8.53.0).
+**Étape 28 — Après, et la preuve** (S à M, 8.53.0).
 1. De J+1 à J+60 : ce qui a un délai après le déménagement (certificat d'immatriculation, dépôt de garantie, prime) ;
    `demenagement.py bilan` : fait, en retard, prévu contre réel.
 2. Mémoire à jour : les souvenirs qui portent l'ancienne adresse ou un ancien contrat sont listés, et remplacés après
@@ -1491,40 +1516,16 @@ Ce qui était prévu :
 3. Clôture : projet archivé, ce qui a servi gardé en un souvenir, les CSV restent sur ton PC.
 4. La preuve : le contrôle des 8 situations et la comparaison avec les listes publiques, dans les tests.
 
-**Ordre** : 23, 24, 25, 26, 27. Les étapes 23 et 24 servent avant ton départ ; 25 et 26 pendant ; 27 après. Une
+**Ordre** : 24, 25, 26, 27, 28. Les étapes 24 et 25 servent avant ton départ ; 26 et 27 pendant ; 28 après. Une
 version n'arrive sur ton PC qu'une fois sa PR fusionnée : si une étape n'est pas prête à temps, le rétroplanning se
 fait à la main dans une session sur ton PC, avec les commandes d'aujourd'hui (`brain add -t todo --due`).
 
 **Ce qu'il me faut encore de toi** : tes réponses du 03/12 (date, remises de clés, logement, congé, activité,
-transport, meubles, box, parts, aides) sont prises en compte, hors de ce dépôt. Pour l'étape 27 : ce que deviennent
+transport, meubles, box, parts, aides) sont prises en compte, hors de ce dépôt. Pour l'étape 28 : ce que deviennent
 le box et son contenu après le déménagement, et si les souvenirs du cerveau qui portent l'ancienne adresse peuvent être
 remplacés d'un coup ou un par un. Décisions : E23 à E26 au §10.
 
-### Le conseil et le rappel plus juste (plugin, étapes 28 et 29)
-
-Deux étapes hors bloc, faites le 03/12 en parallèle des Blocs G et H, puis renumérotées à leur fusion (chacune s'appelait « étape 23 » dans sa PR).
-
-**Étape 28 — Le conseil** (ta demande du 03/12 : intégrer la skill llm-council,
-github.com/aiwithremy/claude-skills-llm-council). **Faite le 03/12** (cerveau 8.50.0). Tes réponses : Claude la
-lance seul sur une vraie décision ; la mémoire est rappelée avant et le verdict retenu ; les 11 sous-agents de
-l'original, conseillers et relecteurs sur Sonnet, président sur le modèle de la session ; une version complète.
-- Skill `conseil` (`/cerveau:conseil`), la 25ᵉ : cinq conseillers indépendants lancés ensemble (Contradicteur, Premiers
-  principes, Expansionniste, Regard neuf, Exécutant), cinq relectures anonymes (lettres dans un ordre tiré au
-  hasard), un président qui rend le verdict en six parties. La sixième, « ce qui ferait changer d'avis », est un
-  ajout du cerveau.
-- Mémoire : `brain q` avant de cadrer la question (contexte du projet, anciens verdicts) ; à la fin, la
-  recommandation retenue en décision, étiquetée `conseil`, privée (`--commun non`), annulable (`brain rm`), l'ancien
-  verdict remplacé (`--replaces`). Aucun secret dans la question envoyée aux sous-agents.
-- Écrite de zéro, comme factures-recus : le dépôt n'a pas de licence. Idées seulement, Ole Lehmann et Andrej Karpathy
-  cités, aucun texte recopié. Le dépôt de Karpathy n'a pas été lu (un hook du dépôt a refusé son clonage) : sa
-  méthode est décrite de mémoire.
-- Le mot « conseil » seul ne déclenche rien (« donne-moi un conseil », « conseil municipal ») : le nom de la skill
-  ne compte que cité comme une skill (`/cerveau:conseil`, « lance conseil »), comme pour `recherche` et `design`.
-- 24 skills, liste de 4 797 caractères (3 951 montrés au modèle), sous la limite de 5 000, inchangée.
-- Pas fait : un essai du conseil avec un vrai modèle (aucun test ne lance de sous-agent) ; à essayer sur une vraie
-  décision.
-- Tests : `test_skills_regroupees` (288), `test_declencheurs` (69 demandes, 46 phrases voisines, aucun faux
-  déclenchement).
+### Le rappel plus juste (plugin, étape 29)
 
 **Étape 29 — Rappel plus juste** (les points faibles de `brain bench` : faux rappels, questions larges, deux souvenirs
 à la fois, classement de `brain q`). **Faite le 03/12** (cerveau 8.51.0).
@@ -1586,6 +1587,7 @@ l'original, conseillers et relecteurs sur Sonnet, président sur le modèle de l
   (01/12) ou après. Elle donne maintenant la veille du début enregistré.
 - Au passage : le hook du cerveau a refusé une commande Python qui aurait ajouté cette ligne au banc (« cerveau
   lancé par une expansion… : refusé (ADR-077) »), puis un `rm -rf` dans le dossier temporaire. Non contournés.
+
 ### Bloc H — Ce qu'apporte khoj (plugin, étapes 30 à 36)
 
 Ta demande du 03/12 : « https://github.com/khoj-ai/khoj : prends tout ce qui est bien, adapte-le à mon cerveau et fais
@@ -1988,7 +1990,7 @@ Chaque étape est indépendante des blocs B à D.
 | E23 | Où ranger le dossier du déménagement (Bloc G) | Dans tes documents, hors de `~/.claude`, un dossier par déménagement ; il entre dans ta sauvegarde habituelle |
 | E24 | La skill `demenagement` se déclenche seule, ou sur demande | **Appliquée le 03/12 telle que recommandée** (ton « go étape 23 ») : seule. Sa ligne coûte 199 caractères ; avec la skill conseil, il en reste 4 dans la liste. À toi de dire si tu la veux sur demande seulement |
 | E25 | Ce que le cerveau garde en mémoire du déménagement | Les à-faire datés et tes décisions ; pas l'inventaire, pas les montants, pas les adresses |
-| E26 | Déménageurs ou utilitaire avec des amis | À trancher sur tes devis (étape 25) ; le rétroplanning de l'étape 23 prévoit les deux |
+| E26 | Déménageurs ou utilitaire avec des amis | À trancher sur tes devis (étape 26) ; le rétroplanning de l'étape 24 prévoit les deux |
 | E27 | Outil MCP des passages du wiki (étape 31) | Un seul outil `wiki_lire` dans le groupe wiki, listé seulement si `mcp.groupes` le demande : la liste par défaut ne bouge pas |
 | E28 | Pages proches : dans la page ou sur demande seulement (étape 32) | Dans le bloc généré du bas de page, recalculé pour les pages changées. Sinon chaque rêve toucherait des centaines de pages dans git |
 | E29 | Ce que voit une persona (étape 36) | Ses souvenirs, ton profil et tes préférences générales, jamais « perso » sans demande ; ses souvenirs restent hors du rappel principal |
