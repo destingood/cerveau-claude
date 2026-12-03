@@ -25,7 +25,7 @@ def cmd_q(a):
     from .store import confidence
     common.LAZY = True  # analyse du graphe : celle en cache, même périmée (refaite en arrière-plan), jamais 1 à 4 s ici
     from . import filtres
-    text, flt = filtres.parse(" ".join(a.text))  # +mot, -mot, depuis:…, projet:…, type:… (étape 23 du plan)
+    text, flt = filtres.parse(" ".join(a.text))  # +mot, -mot, depuis:…, projet:…, type:… (étape 30 du plan)
     if flt.errors:
         die("; ".join(flt.errors) + f" — {filtres.SYNTAXE}")
     ftypes = types_of(flt.types) if flt.types else None
@@ -701,11 +701,14 @@ def cmd_todo(a):
     from . import dates
     b = Brain.load()
     items = []
+    project = getattr(a, "project", None)
     for n in b.active(("todo",)):
+        if project and n.get("project") != project:
+            continue
         d = dates.due_of(n)
         items.append((dates.days_until(d) if d else 10 ** 6, n, d))
     if not items:
-        print("Aucune tâche en cours.")
+        print("Aucune tâche en cours" + (f" dans le projet `{project}`." if project else "."))
         return
     items.sort(key=lambda x: (x[0], x[1].get("created") or ""))
     print(f"À faire ({len(items)}) — terminer : `brain done <id>` · dater : `brain edit <id> --due 10/11`")

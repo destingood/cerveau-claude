@@ -231,7 +231,8 @@ def build_parser():
     s.add_argument("-n", type=_positive(int, 12), default=12)
     s.add_argument("--backfill", action="store_true")
     s.add_argument("-s", "--search", help="chercher dans le texte des sessions passées")
-    s = cmd("todo", cmd_todo, "à-faire triés par échéance", ["taches"])
+    s = cmd("todo", cmd_todo, "à-faire triés par échéance (-p : ceux d'un projet)", ["taches"])
+    s.add_argument("-p", "--project", help="seulement les à-faire de ce projet")
     s = cmd("done", cmd_done, "marquer un à-faire comme terminé", ["fait"])
     s.add_argument("id")
     s = cmd("consolidate", cmd_consolidate, "fusionner les doublons, archiver l'obsolète et le remplacé, masquer les secrets")
@@ -517,7 +518,7 @@ def build_parser():
 
 
 def _words_last(parser, argv):
-    """`brain q facture -remboursement -k 5` : « -remboursement » est un filtre (étape 23), pas une option. Pour `q`,
+    """`brain q facture -remboursement -k 5` : « -remboursement » est un filtre (étape 30), pas une option. Pour `q`,
     les options connues (et leur valeur) passent devant, les mots après « -- », dans leur ordre."""
     if not argv or argv[0].startswith("-") or "--" in argv:
         return argv

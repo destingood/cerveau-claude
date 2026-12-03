@@ -1,0 +1,22 @@
+[À COMPLÉTER : prénom et nom]
+[À COMPLÉTER : numéro de client, de contrat ou d'adhérent]
+
+{{destinataire}}
+
+[À COMPLÉTER : ville], le {{aujourdhui}}
+
+Objet : changement d'adresse
+
+Madame, Monsieur,
+
+Je déménage. À partir du {{date}}, mon adresse est :
+
+[À COMPLÉTER : nouvelle adresse]
+
+Mon ancienne adresse était : [À COMPLÉTER : ancienne adresse].
+
+Je vous remercie de mettre à jour mon dossier n° [À COMPLÉTER : numéro de client, de contrat ou d'adhérent] et de m'envoyer désormais tout courrier à cette nouvelle adresse.
+
+Je vous prie d'agréer, Madame, Monsieur, mes salutations distinguées.
+
+[À COMPLÉTER : signature]

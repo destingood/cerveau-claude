@@ -1,4 +1,4 @@
-"""Filtres écrits dans une question (plan, étape 23 ; idée de `search_filter/` de khoj, réécrite) : `brain q`,
+"""Filtres écrits dans une question (plan, étape 30 ; idée de `search_filter/` de khoj, réécrite) : `brain q`,
 `memory_search`.
 
     +mot  +"mot de passe"     le souvenir doit le contenir (accents, casse et pluriels neutralisés)

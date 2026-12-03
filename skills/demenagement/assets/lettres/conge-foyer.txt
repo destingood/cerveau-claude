@@ -1,0 +1,23 @@
+[À COMPLÉTER : prénom et nom]
+[À COMPLÉTER : numéro du logement ou de la chambre, nom et adresse du foyer]
+
+{{destinataire}}
+
+Lettre recommandée avec avis de réception, ou remise en main propre contre décharge datée et signée
+[À COMPLÉTER : ville], le {{aujourdhui}}
+
+Objet : résiliation de mon contrat d'occupation, préavis de {{preavis}}
+
+Madame, Monsieur,
+
+Je vous informe que je mets fin au contrat d'occupation du logement que j'occupe dans votre établissement depuis le [À COMPLÉTER : date de début du contrat].
+
+Conformément à l'article R. 633-3 du code de la construction et de l'habitation, le délai de préavis est de huit jours à compter du jour où vous recevez cette lettre. Je libérerai le logement et vous remettrai les clés le {{sortie}}.
+
+Je vous remercie de me proposer une date pour l'état des lieux de sortie, ce jour-là au plus tard.
+
+Pour la restitution du dépôt de garantie et la suite du courrier, mon adresse sera à partir du {{date}} : [À COMPLÉTER : nouvelle adresse].
+
+Je vous prie d'agréer, Madame, Monsieur, mes salutations distinguées.
+
+[À COMPLÉTER : signature]

@@ -17,9 +17,11 @@ dans l'en-tête `metadata.triggers`, hors de la liste des skills que Claude Code
   factures-recus, et l'auditeur de skills tierces dans securite ; chaque description dit QUAND s'en servir (« Quand… »,
   « Avant… »), jamais la marche à suivre ; chaque skill adaptée cite son auteur, sa licence et son adresse, avec la
   licence à côté ; la liste des 23 skills tient toujours dans le même plafond (5 000 caractères) ;
-- étape 23 (le conseil, 24 skills) : cinq avis indépendants, relecture anonyme, verdict, branchés sur la mémoire
+- étape 28 (le conseil, 25 skills) : cinq avis indépendants, relecture anonyme, verdict, branchés sur la mémoire
   (rappel avant, verdict retenu) ; écrite de zéro, source sans licence citée sans son texte ; le mot « conseil » seul
-  ne la déclenche pas ; la liste des 24 skills tient dans le même plafond.
+  ne la déclenche pas ; la liste des 25 skills tient dans le même plafond.
+- étape 23 (déménagement, 24 skills) : la skill demenagement, son script et sa table des démarches ; « je déménage »
+  y mène, « je déménage mes fichiers » non ; la liste des 24 skills reste sous le même plafond.
 
 Lancement : python tests/test_skills_regroupees.py   (sortie : « N vérifications OK, M échec(s) »)"""
 import json
@@ -71,9 +73,10 @@ KEPT = ["brain", "obsidian", "ecommerce", "fortnite", "carriere-commerciale", "y
         "spec-kit", "rea", "automaton", "logo-design", "public-apis"]
 NEW18 = ["cuisine-moi", "passation", "preuve-avant-fini", "apprendre-en-livrant", "factures-recus"]  # étape 18
 KEPT += NEW18
-KEPT += ["conseil"]  # étape 23
+KEPT += ["conseil"]  # étape 28
+KEPT += ["demenagement"]  # étape 23
 MANUAL = {"spec-kit", "rea", "automaton", "cuisine-moi", "passation"}
-COUNT = 24  # 18 de l'étape 5, les 5 skills de l'étape 18 (l'auditeur entre dans securite), le conseil de l'étape 23
+COUNT = 25  # 18 de l'étape 5, les 5 skills de l'étape 18 (l'auditeur entre dans securite), le conseil, demenagement
 EXPECTED = set(GROUPS) | set(KEPT)
 GROUP_OF = {old: g for g, olds in GROUPS.items() for old in olds}
 # Fichiers des anciennes skills regroupées (git ls-tree de d695ddb, cerveau 8.27.0) : SKILL.md devient fiche.md.
@@ -275,13 +278,17 @@ ROUTES = [  # (message, skill attendue) : demandes du plan, anciens noms de skil
     ("fais un tableau pour mon comptable", "cerveau:factures-recus"),
     ("tire au sort le gagnant du concours instagram", "cerveau:ecommerce"),
     ("analyse mon appel de vente d'hier", "cerveau:carriere-commerciale"),
-    # étape 23
+    # étapes 23 (déménagement) et 28 (conseil)
     ("réunis le conseil : atelier à 97 € ou formation à 497 € ?", "cerveau:conseil"),
     ("convoque le conseil sur mon changement de prix", "cerveau:conseil"),
     ("je dois prendre une décision importante pour ma boutique", "cerveau:conseil"),
     ("je n'arrive vraiment pas à trancher entre les deux offres", "cerveau:conseil"),
     ("council this: should I pivot?", "cerveau:conseil"),
     ("/cerveau:conseil dois-je embaucher ?", "cerveau:conseil"),
+    ("je déménage le 14, fais-moi le planning", "cerveau:demenagement"),
+    ("prépare la checklist de mon déménagement", "cerveau:demenagement"),
+    ("comment récupérer mon dépôt de garantie ?", "cerveau:demenagement"),
+    ("on change d'appartement le mois prochain", "cerveau:demenagement"),
 ]
 
 
@@ -321,7 +328,10 @@ def reflexe():
                        ("le conseil municipal se réunit jeudi", "cerveau:conseil"),
                        ("le conseil d'administration lance le vote", "cerveau:conseil"),
                        ("mets mon idée à l'épreuve", "cerveau:conseil"),
-                       ("fais un stress test de mon serveur", "cerveau:conseil")):
+                       ("fais un stress test de mon serveur", "cerveau:conseil"),
+                       ("je déménage mes fichiers sur un autre disque", "cerveau:demenagement"),
+                       ("déménage le cerveau sur mon nouveau PC", "cerveau:demenagement"),
+                       ("change l'adresse de livraison de la commande 12", "cerveau:demenagement")):
         got = [r["name"] for r in skills.match(msg, cat) if r["name"].startswith(never)]
         check(not got, f"« {msg} » : pas de {never.rstrip(':') if never != 'cerveau:' else 'skill du cerveau'} "
               "(un mot seul ne déclenche rien)", got)
@@ -479,7 +489,7 @@ def etape18():
           and (CODE / "brainkit" / "skills_audit.py").is_file(),
           "securite : l'auditeur de skills tierces lié depuis la skill, son script et son moteur présents")
     for name, script in (("ecommerce", "scripts/tirage.py"), ("carriere-commerciale", "scripts/appel.py"),
-                         ("factures-recus", "scripts/factures.py")):
+                         ("factures-recus", "scripts/factures.py"), ("demenagement", "scripts/demenagement.py")):
         body = (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
         check(script.rsplit("/", 1)[-1] in body and (SKILLS / name / script).is_file(),
               f"{name} : {script} présenté par la skill et présent")
@@ -488,7 +498,7 @@ def etape18():
           "carriere-commerciale : la fiche d'analyse d'un appel de vente est routée")
 
 
-# ------------------------------------------------------------------ 7. étape 23 : le conseil
+# ------------------------------------------------------------------ 7. étape 28 : le conseil
 @section
 def etape23():
     meta, body = skills.frontmatter((SKILLS / "conseil" / "SKILL.md").read_text(encoding="utf-8"))

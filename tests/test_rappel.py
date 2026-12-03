@@ -30,8 +30,8 @@ NOW = (2026, 11, 20, 10, 0, 0)  # a Friday: « la semaine dernière » is 09/11-
 # Floors of the benchmark (measured values: the test fails if recall gets worse). Hit counts are out of the 62
 # questions, false recalls out of the 38 negatives; then the long messages added after the audit (8 questions, 16
 # negatives).
-FLOOR_HIT1, FLOOR_HIT3, MAX_FALSE = 56, 58, 0  # faux rappels : 2 (X19, X22) jusqu'à l'étape 23
-FLOOR_LONG_HIT3, MAX_LONG_FALSE = 8, 0  # 1 (L9) jusqu'à l'étape 23
+FLOOR_HIT1, FLOOR_HIT3, MAX_FALSE = 56, 58, 0  # faux rappels : 2 (X19, X22) jusqu'à l'étape 29
+FLOOR_LONG_HIT3, MAX_LONG_FALSE = 8, 0  # 1 (L9) jusqu'à l'étape 29
 FLOOR_OBS = 4  # observations noted at the end of a task, found by the 4 questions that only they answer
 FLOOR_SESSION = 33  # questions still recalled when all of them follow one another in one session
 FLOOR_START = 58  # session start then the message: the expected memory recalled, or shown whole at start

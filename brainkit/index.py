@@ -192,7 +192,9 @@ def build_index(brain, cfg=None, focus=None, previews=None, sig=None, info=None)
         return lambda a: [title_line(n) if focus else line(n, chars) for n in nodes]
 
     sections = [
-        ("⏰ Échéances", lambda a: [f"- {n['title']} — {dates.human(d)} `{n['id']}`" for _, n, d in dues][:6]),
+        # 6 au plus, les retards d'abord ; au-delà, une ligne dit combien il en reste (avant : passées sous silence)
+        ("⏰ Échéances", lambda a: [f"- {n['title']} — {dates.human(d)} `{n['id']}`" for _, n, d in dues][:6]
+         + ([f"- … +{len(dues) - 6} échéances : `todo`"] if len(dues) > 6 else [])),
         ("👤 Profil", lambda a: core(nodes_of(lambda n: n["type"] == "user"), a)),
         ("📏 Règles & préférences", lambda a: core(nodes_of(lambda n: n["type"] == "feedback"), a)),
         ("📂 Projets" if not focus else "📂 Autres projets", lambda a: others),
