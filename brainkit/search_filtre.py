@@ -79,21 +79,39 @@ def recall_refusal(r, min_cov, min_score=0.0, query=None) -> str:
 # indéfini (« un export Excel en CSV », « un abonnement Netflix »). Le cerveau ne sait pas l'actualité : un souvenir
 # n'y répond que s'il date du jour même. Une chose quelconque : seulement un souvenir dont le titre ou les mots-clés
 # parlent du sujet (« combien coûte un coffret découverte ? » → « Meilleure vente : coffret découverte matcha »), pas
-# un souvenir d'autre chose qui en cite deux mots au passage. Les questions de tous les jours sur ses propres affaires
-# disent « je », « mon », « on » (« quels titres je surveille en ce moment ? »), ou nomment la chose sans article
-# indéfini (« politique de retour », « le contact chez Marukyu »).
-SELF_RX = re.compile(r"(?<!\w)(?:je|j|me|m|moi|mon|ma|mes|on|nous|notre|nos|perso|my|our|we)(?!\w)")
+# un souvenir d'autre chose qui en cite deux mots au passage (mais tous les mots du message, tels quels, suffisent :
+# « le minimum de commande chez un grossiste de thé ? » → le fournisseur dont le texte dit « grossiste de thé »). Le jour
+# présent : sauf si, posée depuis le dossier du projet du souvenir, elle nomme son titre (« le seuil de livraison gratuite
+# aujourd'hui » depuis la boutique ; pas « le prix de l'action Hermès aujourd'hui », hors de tout projet). Les
+# questions de tous les jours sur ses propres affaires disent « je », « mon », « on » (« quels titres je surveille en ce
+# moment ? »), ou nomment la chose sans article indéfini (« politique de retour », « le contact chez Marukyu »).
+SELF_RX = re.compile(r"(?<!\w)(?:je|j|me|m|moi|mon|ma|mes|on|nous|notre|nos|perso|my|our|we|i|us|mine)(?!\w)")
+# Une question sur ce que le cerveau a gardé parle de l'utilisateur, même sans « je » (« tu te souviens d'un… »).
+CUE_RX = re.compile(r"(?<!\w)(?:souviens|souvient|souvenir|rappelle|rappelles|note|notes|notee|notees|retenu|remember)(?!\w)")
 # (« en ce moment », « actuellement » : déjà retirés de la requête comme mots de remplissage, FILLER ; pas regardés)
 TODAY_RX = re.compile(r"(?<!\w)(?:aujourd['’ ]?hui|a l['’ ]heure actuelle|today)(?!\w)")
-SOME_RX = re.compile(r"(?<!\w)(?:un|une)(?!\w)")
+# (« un peu », « un pour cent » : pas une chose quelconque)
+SOME_RX = re.compile(r"(?<!\w)(?:un|une)(?!\w)(?! peu(?!\w))(?! pour ?cent(?!\w))")
 
 
 def world_question(query) -> str:
     """'jour' (question d'actualité), 'indéfini' (une chose quelconque) ou '' : voir plus haut."""
     f = fold(str(query or ""))
-    if not f or SELF_RX.search(f):
+    if not f or SELF_RX.search(f) or CUE_RX.search(f):
         return ""
     return "jour" if TODAY_RX.search(f) else "indéfini" if SOME_RX.search(f) else ""
+
+
+def _names_title(node, query) -> bool:
+    """La question nomme le souvenir lui-même : au moins 2 mots sur 3 de son titre (« quel est le seuil de livraison
+    gratuite aujourd'hui ? » → « Seuil de livraison gratuite »). « aujourd'hui » y veut dire « en ce moment », pas
+    l'actualité ; « le prix du bitcoin aujourd'hui » ne nomme pas « Bitcoin : prix de revient moyen » (2 sur 4)."""
+    title = [t for t in tokenize(node.get("title") or "") if not t.isdigit()]
+    if not title:
+        return False
+    asked = set(tokenize(query))
+    found = sum(1 for t in title if t in asked or (len(t) >= 5 and any(q.startswith(t[:5]) for q in asked)))
+    return 3 * found >= 2 * len(title)
 
 
 def _world_refusal(r, query) -> str:
@@ -103,11 +121,14 @@ def _world_refusal(r, query) -> str:
     kind = world_question(query)
     if kind == "jour":
         import datetime as _dt
-        if str(node.get("updated") or node.get("created") or "")[:10] != _dt.date.today().isoformat():
-            return "question d'actualité sans « je », « mon », « on » : le souvenir ne date pas du jour"
-    elif kind == "indéfini" and not _head_hit(node, set(tokenize(query))):
+        if str(node.get("updated") or node.get("created") or "")[:10] != _dt.date.today().isoformat() \
+                and not (r.get("here") and _names_title(node, query)):
+            return "question d'actualité sans « je », « mon », « on » : le souvenir ne date pas du jour, et la " \
+                   "question ne nomme pas son titre depuis son projet"
+    elif kind == "indéfini" and not _head_hit(node, set(tokenize(query))) \
+            and r.get("strong", r["matched"]) < r["nq"]:
         return "question sur une chose quelconque (article indéfini, sans « je », « mon », « on ») : ni le titre ni les " \
-               "mots-clés ne parlent du sujet"
+               "mots-clés ne parlent du sujet, et le message n'y est pas retrouvé en entier"
     return ""
 
 
@@ -126,8 +147,8 @@ AT_START = ("feedback", "user")
 
 # Un nombre en lettres (« deux », « trois ») ne dit rien du sujet tout seul, seulement avec ce qu'il compte : « deux
 # pertes » retrouve « Après deux pertes consécutives », mais « un plan en trois parties » ne retrouve pas « préparer
-# trois exemples chiffrés » (étape 23). Il compte donc comme mot retrouvé quand le mot qui le suit dans le message (ou
-# le suivant) le suit aussi dans le souvenir. Les petits nombres en chiffres sont déjà retirés de la requête
+# trois exemples chiffrés » (étape 23). Il compte donc comme mot retrouvé quand un des deux mots qui l'entourent dans
+# le message (avant ou après) le suit dans le souvenir. Les petits nombres en chiffres sont déjà retirés de la requête
 # (hooks.NUM_NOISE).
 NUMBER_WORDS = frozenset("deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize vingt "
                          "trente quarante cinquante soixante cent mille".split())
@@ -148,8 +169,11 @@ def _lone_numbers(r, query) -> int:
         at = [i for i, x in enumerate(mt) if x == t]
         if not at:
             continue  # pas retrouvé : rien à retirer
-        follow = {f for i, x in enumerate(qt) if x == t for w in qt[i + 1:i + 3] for f in vs.get(w, {w})}
-        if not any(set(mt[i + 1:i + 3]) & follow for i in at):
+        # dans le message, avant ou après (« pertes : deux d'affilée ») ; dans le souvenir, après (« deux pertes ») :
+        # « préparer trois idées » ne retrouve pas « préparer trois exemples » par le verbe d'avant
+        near = {f for i, x in enumerate(qt) if x == t for w in qt[max(0, i - 2):i] + qt[i + 1:i + 3]
+                for f in vs.get(w, {w})}
+        if not any(set(mt[i + 1:i + 3]) & near for i in at):
             lone += 1
     return lone
 

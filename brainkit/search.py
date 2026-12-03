@@ -505,7 +505,7 @@ def search_memories(brain, query, limit=8, project=None, types=None, include_arc
             score *= 1.3
         if days_since(n.get("updated")) < 14:
             score *= 1.08
-        out.append(dict(r, score=round(score, 2), node=n, via=None))
+        out.append(dict(r, score=round(score, 2), node=n, via=None, here=in_project))
     out.sort(key=lambda r: -r["score"])
     if fuse:
         return _fuse(brain, query, out, limit, project, types, include_archived, only_project, today, use_cache)

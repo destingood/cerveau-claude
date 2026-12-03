@@ -65,6 +65,17 @@ HELD_OUT = [
                 "ma règle ?", ["t16"], []),
     ("youtube", "Je veux préparer trois idées de vidéos pour janvier. Lesquelles j'avais notées dans ma banque d'idées ?",
      ["y17"], ["e06"]),
+    # relecture de l'étape 23 : « aujourd'hui » pour « en ce moment », quand la question nomme le titre du souvenir
+    ("boutique", "quel est le seuil de livraison gratuite aujourd'hui ?", ["b04"], []),
+    ("trading", "quel risque maximum par trade aujourd'hui ?", ["t01", "t22"], []),
+    ("trading", "quel est le prix de revient du bitcoin aujourd'hui ?", ["t26"], []),
+    # une chose quelconque, mais tout le message est dans le souvenir (« Grossiste de thé… Minimum de commande »)
+    ("boutique", "le minimum de commande chez un grossiste de thé ?", ["b11"], []),
+    ("trading", "combien pour un trade, un pour cent ?", ["t01", "t22"], []),
+    # le nombre avec ce qu'il compte, placé avant lui dans le message
+    ("trading", "pertes : deux d'affilée, je fais quoi ?", ["t16"], []),
+    # message court, un nombre sans ce qu'il compte (avant : y19)
+    (None, "je fais un plan en trois parties", [], []),
 ]
 for i, (proj, text, want, never) in enumerate(HELD_OUT):
     keys, ctx, code = T.ask(world, text, proj, f"juste-{i}")
@@ -80,6 +91,12 @@ check([search.world_question(q) for q in ("quel est le cours du bitcoin aujourd'
                                           "le prix du matcha", "what's our free shipping threshold?")]
       == ["jour", "indéfini", "", "", "", ""],
       "question sur le monde : le jour présent ou une chose quelconque, jamais avec « je », « on », « our »")
+check([search.world_question(q) for q in ("what did I decide today?", "tu te souviens d'un fournisseur de thé ?",
+                                          "t'as noté un numéro de colis ?", "explique un peu la règle du stop",
+                                          "le stop vaut un pour cent ?")]
+      == ["", "", "", "", ""],
+      "pas une question sur le monde : « I », un appel à la mémoire (« tu te souviens », « noté »), « un peu », "
+      "« un pour cent »")
 b = Brain.load()
 hermes = b.nodes[world["ids"]["o03"]]
 r = {"node": hermes, "nq": 2, "matched": 2, "strong": 2, "loose": 0, "cov": 1.0, "score": 12.0, "unknown": 0,
