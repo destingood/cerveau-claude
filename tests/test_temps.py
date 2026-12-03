@@ -94,15 +94,16 @@ check(c == 0 and c2 == 0 and "valable depuis le 01/03/2026" in out and "niveau d
 check((home / "graph.json").read_bytes() == before, "graphe 8.33.0 : lu sans être réécrit (rien n'est migré)")
 
 # ------------------------------------------------------------------ 3. début, fin, niveau, domaine
-# Dates sans année, prises par rapport à aujourd'hui : un début fixe (« 01/12 ») tombe dans le passé une partie de
-# l'année, et le refus d'une fin « avant le début » ne se vérifierait plus.
-PROMO_DEBUT, PROMO_FIN = TODAY + dt.timedelta(days=10), TODAY + dt.timedelta(days=40)
-c, out = brain("add", "-t", "fact", "-T", "Promo de saison", "-b", "Remise de 10 % sur tout.", "-p", "none",
-               "--depuis", PROMO_DEBUT.strftime("%d/%m"), "--jusqu", PROMO_FIN.strftime("%d/%m"),
+# Début et fin de la promo relatifs à aujourd'hui, écrits en JJ/MM : des dates fixes (01/12 → 31/12) faisaient
+# dépendre la suite du calendrier (début des décembre : la fin « il y a 2 jours » n'est plus avant le début ;
+# en janvier : le 31/12 tout juste passé est une fin passée, et l'entretien archive la promo).
+promo_debut, promo_fin = TODAY - dt.timedelta(days=5), TODAY + dt.timedelta(days=20)
+c, out = brain("add", "-t", "fact", "-T", "Promo de Noël", "-b", "Remise de 10 % sur tout.", "-p", "none",
+               "--depuis", promo_debut.strftime("%d/%m"), "--jusqu", promo_fin.strftime("%d/%m"),
                "--niveau", "procédure", "--id", "promo")
 n = graph()["nodes"].get("promo", {})
-check(c == 0 and n.get("status") == "active" and (n.get("meta") or {}).get("valid_to") == PROMO_FIN.isoformat()
-      and n["meta"].get("niveau") == "procedure" and n["meta"].get("valid_from") == PROMO_DEBUT.isoformat(),
+check(c == 0 and n.get("status") == "active" and (n.get("meta") or {}).get("valid_to") == promo_fin.isoformat()
+      and n["meta"].get("niveau") == "procedure" and n["meta"].get("valid_from") == promo_debut.isoformat(),
       "add --depuis --jusqu --niveau : dates et niveau gardés, actif jusqu'à la fin", out + json.dumps(n))
 c, out = brain("add", "-t", "fact", "-T", "Tarif d'avant", "-b", "29 euros.", "-p", "none", "--jusqu", "hier")
 check(c != 0 and "avant le début" in out and "Tarif d'avant" not in json.dumps(graph()),
@@ -118,10 +119,10 @@ c, out = brain("consolidate")
 g = graph()
 check("vrai jusqu'au" in out and g["nodes"]["tarif"]["status"] == "archived" and g["nodes"]["promo"]["status"] == "active",
       "entretien du jour : fin passée → archivé ; fin à venir → reste actif", out)
-# La veille du début enregistré, pas ago(2) : du 01/12 au 03/12, ago(2) n'est pas avant le début du 01/12.
+# La veille du début enregistré : une fin passée, et toujours strictement avant le début, quel que soit le jour.
 veille = (dt.date.fromisoformat(graph()["nodes"]["promo"]["meta"]["valid_from"]) - dt.timedelta(days=1)).isoformat()
 c, out = brain("edit", "promo", "--jusqu", veille)
-check(c != 0 and "avant le début" in out and graph()["nodes"]["promo"]["status"] == "active",
+check(veille < TODAY.isoformat() and c != 0 and "avant le début" in out and graph()["nodes"]["promo"]["status"] == "active",
       "edit --jusqu avant le --depuis déjà posé : refusé, rien ne change", out)
 c, out = brain("edit", "promo", "--depuis", ago(10), "--jusqu", ago(2))
 check(c == 0 and graph()["nodes"]["promo"]["status"] == "archived", "edit --jusqu dans le passé : archivé tout de suite", out)
