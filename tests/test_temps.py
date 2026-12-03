@@ -65,6 +65,11 @@ check(dates.parse("01/09", T, nearest=True) == "2026-09-01" and dates.parse("01/
       "« depuis le 01/09 » dit le 24/11 : le 01/09 passé (une échéance, elle, reste la prochaine)")
 check(dates.parse("20/12", T, nearest=True) == "2026-12-20" and dates.parse("30/02", T, nearest=True) is None,
       "date la plus proche : un début à venir reste possible, une date impossible est refusée")
+check(dates.parse("29/02", dt.date(2028, 2, 26), nearest=True) == "2028-02-29"
+      and dates.parse("29/02", dt.date(2028, 3, 3), nearest=True) == "2028-02-29",
+      "date la plus proche : le 29/02 d'une année bissextile est gardé, pas ramené au 28")
+check(dates.parse("29/02", dt.date(2027, 3, 1), nearest=True) == "2027-02-28",
+      "date la plus proche : le 29/02 d'une année non bissextile devient le 28/02, sans sauter à 2028")
 
 # ------------------------------------------------------------------ 2. un graphe de la 8.33.0 se charge sans être réécrit
 home = TMP / "brain"
