@@ -768,7 +768,13 @@ CV ; PC Windows et réseau ; code et automatisation. Le détail est au §7 du pl
     - **Restent :** B375 (PDF de `sorties/`, chiffrement), B378 (délai avant « sans réponse »),
       B379 (purge lancée par les outils de lecture, horloge avancée), B380 (liens dans la lettre
       PDF). **À toi :** valider l'ADR-081.
-  - Suite : PR4 (France Travail, si accès), PR5 (envoi réel).
+  - Suite : PR4 (France Travail, si accès), PR5 (envoi réel). PR #52 fusionnée le 03/12.
+- Étape 11 « Clients » choisie le 03/12, puis mise en attente le même jour (« on passe à une autre phase
+  du cerveau ») avant tout code. Tes réponses, gardées pour la reprendre : pas encore de clients, donc
+  prospection d'abord ; données des clients par export CSV de ta boutique (D6) ; le modèle ne voit
+  jamais leurs noms ni leurs coordonnées (comme Emploi) ; prospects = entreprises seulement, sans
+  personne (registre public, plugin `entreprises`). Restent à trancher : critères du score, pack à part
+  (« clients ») ou dans `business`, ce que tu vends et à qui.
 
 ### Bloc D — Durer (plan v2, étape 15)
 
