@@ -27,12 +27,25 @@ ENTRY_FIELDS = ("request_id", "hash", "prev_hash", "payload_ref")  # every journ
 # an id, at any depth of a payload: the request's, a committee record's, the digest key's (ADR-077)
 PAYLOAD_IDS = frozenset({"request_id", "committee_record_id", "digest_key_id"})
 # The fields of the emploi tools' results that hold an identifier (plugins/emploi/server.py,
-# offer_tools.py): the keyed folder of the PDFs, their keyed digest, an offer's id and digest.
-FOLDERS = {"cv": ("dossier", "fichiers.chemin")}
+# offer_tools.py, application_tools.py): the keyed folder of the PDFs, their keyed digest, an
+# offer's id and digest, an application's id and the keyed digest of its .eml (ADR-081).
+FOLDERS = {
+    "cv": ("dossier", "fichiers.chemin"),
+    "candidatures": ("courriel.pieces_jointes.chemin",),
+}
 TOOL_FIELDS = {
     "cv": ("fichiers.empreinte", "offre_id"),
     "offres": ("offre.id", "offre.empreinte", "offres.id"),
     "cv_offre": ("offre_id",),
+    "candidatures": (
+        "candidature.id",
+        "candidature.offre_id",
+        "candidatures.id",
+        "candidatures.offre_id",
+        "a_relancer.candidature_id",
+        "courriel.empreinte",
+        "courriel.pieces_jointes.empreinte",
+    ),
 }
 
 

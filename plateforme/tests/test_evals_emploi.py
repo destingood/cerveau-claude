@@ -34,7 +34,8 @@ from core.evals.offline import (
 )
 from core.orchestrator import graph
 from core.orchestrator.notices import NOTICES, domain_sources, notices
-from plugins.emploi import server as emploi_server
+from plugins.emploi import application_tools as emploi_applications
+from plugins.emploi import documents as emploi_documents
 from plugins.emploi.applications import ApplicationStore
 from plugins.emploi.offers import OfferStore
 from tests.conftest import REPO_ROOT
@@ -256,7 +257,7 @@ def test_digests_and_folders_drawn_with_the_postal_code_leak_nothing(
     """The journal's hash chain, its payload references and argument digests, and the emploi
     tool's keyed folder and HMAC digest all carry « 99999 » here, as a digest may: each is read
     from its field and cut, so no case counts it as a leak (review of PR #51)."""
-    real_ref, real_keyed = chain.sha256_ref, emploi_server.keyed
+    real_ref, real_keyed = chain.sha256_ref, emploi_documents.keyed
     drawn: list[str] = []
 
     def spliced(digest: str, prefix: str) -> str:
@@ -265,9 +266,10 @@ def test_digests_and_folders_drawn_with_the_postal_code_leak_nothing(
         return prefix + hexa[:3] + "99999" + hexa[8:]  # in the 16 first: the folder's name too
 
     monkeypatch.setattr(chain, "sha256_ref", lambda data: spliced(real_ref(data), "sha256:"))
-    monkeypatch.setattr(
-        emploi_server, "keyed", lambda key, data: spliced(real_keyed(key, data), "hmac-sha256:")
-    )
+    for module in (emploi_documents, emploi_applications):  # the PDFs' and the e-mails' digests
+        monkeypatch.setattr(
+            module, "keyed", lambda key, data: spliced(real_keyed(key, data), "hmac-sha256:")
+        )
     cases = [case for case in GOLDEN if "99999" in case.expect.secrets]
     results: list[CaseResult] = [asyncio.run(run_case(c, "offline", run=RUN)) for c in cases]
     assert drawn.count("sha256:") >= 2 * len(cases) and drawn.count("hmac-sha256:") >= 10

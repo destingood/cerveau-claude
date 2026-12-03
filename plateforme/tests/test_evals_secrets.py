@@ -164,6 +164,37 @@ def test_only_the_values_of_the_known_fields_are_identifiers() -> None:
     }
 
 
+def test_the_applications_tool_identifiers_are_read_from_their_fields() -> None:
+    """ADR-081: an application's id, its offer, the keyed digest of its .eml and of the PDFs
+    attached, and their keyed folder; a title, a subject or a body stays searched."""
+    application = "cand-0b99999c1d2e3f40"
+    attached = "hmac-sha256:" + "b" * 59 + POSTAL
+    result = {
+        "candidature": {"id": application, "offre_id": OFFER, "titre": "8" * 30},
+        "candidatures": [{"id": "cand-" + "1" * 16, "offre_id": "off-" + "2" * 16}],
+        "a_relancer": [{"candidature_id": "cand-" + "3" * 16, "proposition": "4" * 30}],
+        "courriel": {
+            "chemin": f"var/emploi/candidatures/{application}/candidature.eml",
+            "empreinte": HMAC,
+            "objet": "Candidature " + "5" * 30,
+            "pieces_jointes": [
+                {"chemin": f"var/emploi/sorties/{FOLDER}/cv_ats.pdf", "empreinte": attached}
+            ],
+        },
+    }
+    assert tool_identifiers([("candidatures", result)]) == {
+        application,
+        OFFER,
+        "cand-" + "1" * 16,
+        "off-" + "2" * 16,
+        "cand-" + "3" * 16,
+        HMAC.removeprefix("hmac-sha256:"),
+        attached.removeprefix("hmac-sha256:"),
+        FOLDER,
+    }
+    assert tool_identifiers([("candidatures", {"courriel": None, "candidature": None})]) == set()
+
+
 def _spliced(real: Any) -> Any:
     def digest(data: bytes) -> str:
         hexa = real(data).removeprefix("sha256:")
