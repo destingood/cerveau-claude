@@ -43,7 +43,11 @@ Une ligne marquée « usage » n'a pas de règle officielle lue : le dire quand 
 4. **Les lettres** : `lettre <dossier>` les liste, `lettre <dossier> conge-foyer` l'écrit avec ses dates ; les
    `[À COMPLÉTER]` se remplissent avec l'utilisateur. Rien n'est envoyé.
 5. **L'état des lieux** : `etat-des-lieux <dossier> --logement nouveau --pieces "séjour, cuisine"`, puis `--ecarts`.
-6. **Les à-faire** : `brain proj add "<dossier>"`, puis `a-faire <dossier> --projet <id>` montre les commandes ;
+6. **La logistique** : `inventaire <dossier> --pieces "chambre, cuisine, box"` (l'utilisateur compte ; sort : garder,
+   box, vendre, donner, jeter, rester, acheter) → volume, utilitaire, trajets ; `carton <dossier> --piece cuisine
+   --contenu "…"` dit quoi écrire au marqueur, `ou <dossier> grille-pain` le retrouve ; `devis <dossier>` compare
+   à volume égal ; `jour-j <dossier> --aides 2` donne le déroulé. Volumes et durées sont des ordres de grandeur.
+7. **Les à-faire** : `brain proj add "<dossier>"`, puis `a-faire <dossier> --projet <id>` montre les commandes ;
    **rien n'est posé avant le « oui »**, puis `a-faire <dossier> --poses`. Un changement : relancer `plan`, puis `a-faire`.
 
 ## Règles

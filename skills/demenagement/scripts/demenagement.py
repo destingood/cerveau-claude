@@ -30,6 +30,16 @@ Usage :
   python demenagement.py etat-des-lieux <dossier> [--logement ancien|nouveau] [--pieces "séjour, cuisine"] [--ecarts]
       écrit <dossier>/etat-des-lieux-nouveau.csv (ou -ancien) : entrée et sortie côte à côte, un fichier par logement ;
       --ecarts : ce qui s'est abîmé entre l'entrée et la sortie
+  python demenagement.py inventaire <dossier> [--pieces "chambre, cuisine, box"] [--json]
+      écrit ou complète <dossier>/inventaire.csv (pièce, objet, nombre, sort, lieu, volume) : le volume à déménager,
+      marge comprise, la taille d'utilitaire et le nombre de trajets ; ce qui se vend, se donne, se jette, s'achète
+  python demenagement.py carton <dossier> --piece cuisine [--contenu "…"] [--fragile] [--pro]
+      ajoute un carton numéroté à <dossier>/cartons.csv et dit quoi écrire dessus au marqueur
+  python demenagement.py cartons <dossier>      la liste des cartons, par pièce, et ce qui s'écrit sur chacun
+  python demenagement.py ou <dossier> <mot>     dans quel carton est un objet (sans accents ni pluriels)
+  python demenagement.py devis <dossier>        <dossier>/devis.csv comparé à volume égal ; un prix vient d'un devis
+  python demenagement.py jour-j <dossier> [--debut 8:00] [--aides N] [--trajet MINUTES]
+      le déroulé du jour J heure par heure, qui fait quoi, écrit dans <dossier>/jour-j.txt
   python demenagement.py controle [--json]
       contrôle les tables (démarches, organismes, lettres, état des lieux) : sources, dates de lecture, délais
 
@@ -37,6 +47,7 @@ Plan (CSV, point-virgule, s'ouvre dans Excel) : id;tache;categorie;pour;conseill
 lu;fait;pose. Dates en JJ/MM/AAAA (AAAA-MM-JJ accepté). Code de sortie : 0 bon, 1 à corriger, 3 erreur d'utilisation."""
 import calendar
 import csv
+import importlib
 import json
 import re
 import sys
@@ -366,7 +377,7 @@ def mark_posed(rows) -> list:
 def options(args) -> tuple:
     """(positions, options) : --clé valeur pour les options à valeur, --clé seule pour les autres."""
     valued = {"date", "cles-entree", "cles-sortie", "depart", "arrivee", "enfants", "personnes", "transport", "projet",
-              "le", "aujourdhui", "pour", "pieces", "logement"}
+              "le", "aujourdhui", "pour", "pieces", "logement", "piece", "contenu", "debut", "aides", "trajet"}
     pos, opts, i = [], {}, 0
     while i < len(args):
         a = args[i]
@@ -425,13 +436,13 @@ def situation(folder, opts, today) -> dict:
     return out
 
 
-def more_commands():
-    """Le module voisin (organismes, lettres, état des lieux), chargé seulement quand une commande s'en sert."""
+def more_commands(name="demarches"):
+    """Un module voisin (demarches : organismes, lettres, état des lieux ; logistique : inventaire, cartons, devis,
+    jour J), chargé seulement quand une commande s'en sert."""
     here = str(Path(__file__).resolve().parent)
     if here not in sys.path:
         sys.path.insert(0, here)
-    import demarches
-    return demarches
+    return importlib.import_module(name)
 
 
 def emit(as_json, payload, lines) -> None:
@@ -449,13 +460,14 @@ def main(argv) -> int:
     if cmd == "controle":
         errors, stale = control(table, today)
         more = more_commands().control_all(sys.modules[__name__], today)
-        errors, stale = errors + more[0], stale + more[1]
+        errors, stale = errors + more[0] + more_commands("logistique").control(sys.modules[__name__]), stale + more[1]
         lines = [f"✗ {e}" for e in errors] + [f"à relire (lue il y a plus de 12 mois) : {s}" for s in stale]
         n = len(table.get("taches", []))
         lines.append(f"{n} tâches, {len(errors)} erreur" + ("s" if len(errors) > 1 else "") + f", {len(stale)} à relire")
         emit(as_json, {"taches": n, "erreurs": errors, "a_relire": stale}, lines)
         return 1 if errors else 0
-    known = ("plan", "fait", "a-faire", "organismes", "demarches", "lettre", "etat-des-lieux")
+    known = ("plan", "fait", "a-faire", "organismes", "demarches", "lettre", "etat-des-lieux", "inventaire", "carton",
+             "cartons", "ou", "devis", "jour-j")
     if cmd not in known:
         raise Usage(f"commande inconnue : « {cmd} » ({', '.join(known)}, controle)")
     if not pos:
@@ -469,6 +481,17 @@ def main(argv) -> int:
         return more_commands().cmd_lettre(core, folder, pos, opts, today, as_json)
     if cmd == "etat-des-lieux":
         return more_commands().cmd_edl(core, folder, opts, today, as_json)
+    logistics = more_commands("logistique") if cmd in known[7:] else None
+    if cmd == "inventaire":
+        return logistics.cmd_inventaire(core, folder, opts, today, as_json)
+    if cmd in ("carton", "cartons"):
+        return logistics.cmd_cartons(core, folder, pos, opts, today, as_json, add=cmd == "carton")
+    if cmd == "ou":
+        return logistics.cmd_ou(core, folder, pos, as_json)
+    if cmd == "devis":
+        return logistics.cmd_devis(core, folder, opts, today, as_json)
+    if cmd == "jour-j":
+        return logistics.cmd_jourj(core, folder, opts, today, as_json)
     if cmd == "plan":
         sit = situation(folder, opts, today)
         rows = order(merge(build(sit, today, table), read_plan(path), today))

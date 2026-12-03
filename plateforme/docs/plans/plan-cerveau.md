@@ -97,6 +97,7 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
 | 03/12 | « Fais un plan pour que le cerveau soit le meilleur sur tous les aspects d'un déménagement » | Bloc G, étapes 23 à 27. Tes réponses : ton déménagement de logement, dans moins d'un mois, locataire vers locataire, même ville, avec activité pro à domicile, véhicule, à plusieurs, sans enfant ni animal (corrigé le même jour) ; les quatre aspects ; le plan seulement |
 | 03/12 | « Go étape 23 » | Étape 23 faite (cerveau 8.46.0) : skill `demenagement`, la 24e, table de 54 démarches, rétroplanning daté, `brain todo -p`, ligne « +N échéances » au démarrage. Tes dates et le détail de ton logement restent hors de ce dépôt, qui est public |
 | 03/12 | « Go étape 24 » | Étape 24 faite (cerveau 8.47.0) : qui prévenir (`organismes.csv`), lettres à compléter, état des lieux par logement, départ d'un logement-foyer ; 20 démarches et 14 organismes sur fiches officielles lues |
+| 03/12 | « Go étape 25 » | Étape 25 faite (cerveau 8.48.0) : inventaire et volume, utilitaire et trajets, box, cartons au marqueur, « où est… », devis à volume égal, jour J. Tes réponses : meubles en partie au foyer, un box, utilitaire à choisir, étiquettes au marqueur |
 
 ## 2. Comment l'audit a été fait, et ses limites
 
@@ -1388,7 +1389,27 @@ quoi, quand, fait le, preuve. `demenagement.py demarches` dit ce qui reste et ce
 - Tests : chaque ligne de `demarches.json` a une source et une date de lecture ; 8 situations types ; aucune lettre
   ne contient une donnée d'exemple laissée en place.
 
-**Étape 25 — Logistique et inventaire** (M, 8.48.0).
+**Étape 25 — Logistique et inventaire** : **faite le 03/12** (cerveau 8.48.0, PR #53). Tes réponses du 03/12 :
+meubles en partie au foyer, un box, utilitaire à choisir d'après le volume, étiquettes au marqueur. Ce qui est
+livré, et les écarts avec ce qui était prévu ci-dessous :
+- `scripts/logistique.py` (nouveau module) et six commandes : `inventaire` (les objets à compter dans chaque pièce, le
+  volume marge comprise, l'utilitaire et le nombre de trajets), `carton`, `cartons`, `ou`, `devis`, `jour-j`.
+- `references/volumes.json` : 52 objets avec leurs autres noms, les objets proposés pour 12 pièces, la marge (20 %),
+  les tailles d'utilitaire (3 à 20 m³), le rythme de chargement. Ce sont des usages, sans source officielle :
+  l'inventaire et le jour J le disent, et `controle` vérifie la table (volume positif, aucun nom pour deux objets).
+- Écart : deux sorts de plus, « rester » (ce qui appartient au foyer ou au bailleur) et « acheter » (à trouver pour
+  le logement vide, à faire livrer à partir du jour des clés), et un lieu « box » : trajets logement → nouveau, box
+  → nouveau, logement → box. Un départ de foyer vers un logement vide rappelle ce qui manque le premier soir.
+- Écart : pas d'étiquettes à imprimer (ta réponse : au marqueur). `carton` et `cartons` disent quoi écrire :
+  numéro, pièce, FRAGILE, PRO ; jamais le contenu, qui reste dans le fichier. `ou` cherche sans accents ni pluriels.
+- `devis` : un déménageur se compare à volume égal (±15 % de l'inventaire), un utilitaire par sa contenance (trop
+  petit : le nombre de trajets) ; un prix manquant reste « à demander ».
+- `jour-j` : déroulé au quart d'heure (retrait et retour de l'utilitaire, chargement, trajet, déchargement, pause
+  repas, état des lieux et clés), qui fait quoi, écrit dans `jour-j.txt` ; un trajet d'une autre région se demande.
+- Tests : `tests/test_logistique.py` (40 vérifications : table, mots, volumes exacts, utilitaire, sorts, cartons,
+  recherche, devis, jour J).
+
+Ce qui était prévu :
 1. `inventaire.csv` pièce par pièce, avec le sort de chaque objet (garder, vendre, donner, jeter) → volume estimé
    d'après une table de volumes types, marge annoncée ; nombre de cartons ; taille de l'utilitaire ou nombre de
    trajets (même ville : plusieurs trajets possibles).
@@ -1424,8 +1445,8 @@ version n'arrive sur ton PC qu'une fois sa PR fusionnée : si une étape n'est p
 fait à la main dans une session sur ton PC, avec les commandes d'aujourd'hui (`brain add -t todo --due`).
 
 **Ce qu'il me faut encore de toi** : tes réponses du 03/12 (date, remises de clés, logement, congé, activité,
-transport) sont prises en compte, hors de ce dépôt. Pour l'étape 25 : à combien de trajets tu penses, et si le stock
-de l'activité voyage à part. Décisions : E23 à E26 au §10.
+transport, meubles, box) sont prises en compte, hors de ce dépôt. Pour l'étape 26 : qui paie quoi entre vous, et si
+une aide au logement ou à l'installation est déjà demandée. Décisions : E23 à E26 au §10.
 
 ## 10. Décisions demandées
 
