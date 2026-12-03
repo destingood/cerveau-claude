@@ -13,7 +13,7 @@ import re
 import sys
 from collections import Counter, defaultdict
 
-from .common import days_since, fold, tokenize
+from .common import days_since, fold, tokenize, twin_key
 from .lexicon import INFLEXIONS, SYN, deletes, faux_amis, other_sense, phon, root, within_one
 
 K1, B = 1.3, 0.7
@@ -506,7 +506,7 @@ def search_memories(brain, query, limit=8, project=None, types=None, include_arc
             score *= 1.3
         if days_since(n.get("updated")) < 14:
             score *= 1.08
-        out.append(dict(r, score=round(score, 2), node=n, via=None))
+        out.append(dict(r, score=round(score, 2), node=n, via=None, here=in_project))
     out.sort(key=lambda r: -r["score"])
     if fuse:
         return _fuse(brain, query, out, limit, project, types, include_archived, only_project, today, use_cache)
@@ -577,7 +577,14 @@ def _fiche_for(brain, query, bm25, use_cache=True):
     cue = bool(OVERVIEW_RX.search(query))
     words = list(dict.fromkeys(tokenize(query)))
     topic = [t for t in words if not (cue and t in OVERVIEW_TOKENS)]  # « le point sur la boutique » → « boutique »
-    top = bm25[:10]
+    top, twins = [], set()  # jumeaux (même titre, même contenu) une fois : trois copies ne rendent pas la question vague
+    for r in bm25:
+        k = twin_key(r["node"])
+        if k not in twins:
+            twins.add(k)
+            top.append(r)
+            if len(top) >= 10:
+                break
     if not topic or len(topic) > (3 if cue else 2) or len(top) < (2 if cue else 4):
         return None
     total = sum(r["score"] for r in top) or 1.0
@@ -692,11 +699,15 @@ def _fuse(brain, query, bm25, limit, project, types, include_archived, only_proj
             tab = noms.table(brain, use_cache)
             ents = {n["id"]: tab.get(n["id"], noms.NONE)[1] for n in brain.nodes.values()
                     if eligible(n) or n["id"] in ranked}
-            who = {}
+            # Rareté d'un nom : comptée en souvenirs distincts, des jumeaux (copies mot pour mot) n'en font qu'un (étape 23)
+            who, twin, held = {}, {}, {}
             for i, es in ents.items():
+                if es:
+                    twin[i] = twin_key(brain.nodes[i])
                 for e in es:
-                    df[e] = df.get(e, 0) + 1
+                    held.setdefault(e, set()).add(twin[i])
                     who.setdefault(e, []).append(i)
+            df = {e: len(ks) for e, ks in held.items()}
         cands, strength = {}, {}
         for m, rel, _ in brain.neighbors(nid):
             if rel in TYPED and m["id"] in ents:
@@ -718,8 +729,10 @@ def _fuse(brain, query, bm25, limit, project, types, include_archived, only_proj
             same = bool(home) and home in (other.get("project"), x[1])
             return -x[0], -strength.get(x[1], 0.0), not same, -(by_id[x[1]]["score"] if x[1] in by_id else 0.0), x[1]
 
+        shown = {twin.get(x) or twin_key(brain.nodes[x]) for x in final + ranked[:limit]}  # ni une copie de l'un d'eux
         best = sorted(((sc, other, why) for other, (sc, why) in cands.items()
-                       if other not in final and other not in ranked[:limit]), key=tie)
+                       if other not in final and other not in ranked[:limit]
+                       and (twin.get(other) or twin_key(brain.nodes[other])) not in shown), key=tie)
         if best and best[0][0] >= 0.7:
             final.append(best[0][1])
             via[best[0][1]] = f"lien ({best[0][2]})"
@@ -903,4 +916,4 @@ def dated_recall(brain, raw, query, project=None, today=None, limit=3, use_cache
 
 
 # Filtre du rappel : dans search_filtre.py (découpage de l'étape 12), réexporté ici sous les mêmes noms.
-from .search_filtre import (LONG_BODY, LONG_COV, NEAR, _near, WORD, FILLER, drop_filler, _head_hit, accept_recall, recall_refusal, LONG_NQ, LONG_SCORE, AT_START, _long_refusal, _short_refusal)  # noqa: E402,F401
+from .search_filtre import (LONG_BODY, LONG_COV, NEAR, _near, WORD, FILLER, drop_filler, _head_hit, accept_recall, recall_refusal, LONG_NQ, LONG_SCORE, AT_START, _long_refusal, _short_refusal, world_question, _world_refusal, _lone_numbers)  # noqa: E402,F401
