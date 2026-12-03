@@ -57,9 +57,9 @@ personne skill skills tape tapes taper toute toutes question questions chaque pa
 use used when user asks want wants any every""".split()}
 GENERIC_NAME = {"projet", "project", "expert", "contexte", "context", "agent", "assistant", "helper", "outil", "tool",
                 "general", "generateur", "generator", "manager", "gestion", "creer", "create", "faire", "recherche",
-                "design", "animation", "composants", "web"}
-# skill nommée d'un de ces mots (« ma recherche d'emploi ») : nom cité seulement en /recherche, cerveau:recherche,
-# `recherche`, « skill recherche », « utilise recherche » ou « lance recherche »
+                "design", "animation", "composants", "web", "conseil"}
+# skill nommée d'un de ces mots (« ma recherche d'emploi », « donne-moi un conseil ») : nom cité seulement en
+# /recherche, cerveau:recherche, `recherche`, « skill recherche », « utilise recherche » ou « lance recherche »
 AS_REF = r"(?:[/:`]|(?<![\w-])(?:skills?|utilise|lance) )"
 
 PASTE_TAG = re.compile(r"<pasted_content[^>]*>(.*?)</pasted_content[^>]*>", re.S)  # l'appli ferme avec l'id
