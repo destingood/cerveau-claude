@@ -361,10 +361,14 @@ lock.write_text("", encoding="utf-8")
 os.utime(lock, (time.time() - 3600, time.time() - 3600))
 code, out = brain(A, "add", "-t", "learning", "-T", "Changer l'eau des vases", "-b", "Tous les deux jours.", "-p", "none")
 t2 = time.time()  # une synchro encore en cours (étape précédente) reprend ce changement en arrière-plan : on l'attend
-while time.time() - t2 < 60 and "membres/alice/wiki/Apprentissages/Changer l'eau des vases.md" not in bare_files():
+# Elle peut aussi tenir un instant un index.lock neuf (un git qui travaille) : on attend qu'il soit relâché, sans quoi
+# le test confondrait ce verrou vivant avec le verrou abandonné (vu sous Windows, synchros d'arrière-plan lentes).
+page = "membres/alice/wiki/Apprentissages/Changer l'eau des vases.md"
+while time.time() - t2 < 60 and (page not in bare_files() or lock.exists()):
     time.sleep(0.5)
-check("membres/alice/wiki/Apprentissages/Changer l'eau des vases.md" in bare_files() and not lock.exists(),
-      "verrou git abandonné : retiré, la synchro passe", out)
+check(page in bare_files() and not lock.exists(), "verrou git abandonné : retiré, la synchro passe",
+      out + f"\n(page envoyée : {page in bare_files()} ; verrou présent : {lock.exists()}"
+      + (f", âge {time.time() - lock.stat().st_mtime:.0f} s)" if lock.exists() else ")"))
 
 # ------------------------------------------------------------------ 6c. envoi raté (git occupé) : jamais compté comme parti, repris
 quiet(A)  # les synchros de fond des étapes précédentes finissent d'abord
