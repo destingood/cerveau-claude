@@ -1,24 +1,37 @@
 """Déménagement : le rétroplanning. D'une date et d'une situation, la liste des tâches datées (`plan.csv`), puis les
-commandes qui les posent en à-faire du cerveau. Bibliothèque standard, aucun réseau ; les dates sont calculées ici,
-jamais devinées. Les tâches viennent de `references/demarches.json` (délais légaux avec leur source officielle).
+commandes qui les posent en à-faire du cerveau ; ensuite qui prévenir, les lettres à trous et l'état des lieux
+(demarches.py). Bibliothèque standard, aucun réseau ; les dates sont calculées ici, jamais devinées. Les tâches
+viennent de `references/demarches.json` (délais légaux avec leur source officielle).
 
 Usage :
   python demenagement.py plan <dossier> --date JJ/MM/AAAA [--cles-entree DATE] [--cles-sortie DATE]
-        [--depart locataire|proprietaire|premier] [--arrivee locataire|proprietaire] [--meuble] [--zone-tendue]
+        [--depart locataire|foyer|proprietaire|premier] [--arrivee locataire|proprietaire] [--meuble] [--zone-tendue]
         [--social] [--loin] [--vehicule] [--pro] [--enfants N] [--animaux] [--personnes N]
         [--transport demenageur|utilitaire|indecis] [--json]
       écrit <dossier>/plan.csv et <dossier>/situation.json, et montre le plan : ce qui est en retard, ce qui est à
       faire tout de suite, puis la suite par date. Relancé avec une seule option (une nouvelle date, par exemple), il
       reprend la situation gardée et ne perd ni les tâches faites ni les à-faire déjà posés.
-      --social : le nouveau logement est un logement social ; --loin : autre région ; --pro : activité domiciliée
-      chez soi ; --personnes : adultes du foyer ; --non-<option> (ex. --non-vehicule) retire une option gardée.
+      --depart foyer : on quitte un logement-foyer (foyer de jeunes travailleurs, résidence sociale) ; --social : le
+      nouveau logement est un logement social ; --loin : autre région ; --pro : activité domiciliée chez soi ;
+      --personnes : adultes du foyer ; --non-<option> (ex. --non-vehicule) retire une option gardée.
   python demenagement.py fait <dossier> <id> [<id>…] [--le DATE] [--annuler]
-      note une tâche faite (ou la rouvre)
+      note une tâche du plan ou une ligne d'organismes.csv faite (ou la rouvre)
   python demenagement.py a-faire <dossier> [--projet ID] [--poses] [--json]
       les commandes `brain` qui posent, déplacent, terminent ou retirent les à-faire, sans rien lancer ; après les
       avoir lancées, --poses le note dans plan.csv, pour qu'une relance ne crée aucun doublon
+  python demenagement.py organismes <dossier> [--json]
+      écrit ou met à jour <dossier>/organismes.csv : qui prévenir, de quoi, comment, pour quand. Le nom de chaque
+      organisme, les lignes ajoutées à la main et ce qui est noté fait sont gardés d'une fois sur l'autre.
+  python demenagement.py demarches <dossier> [--json]
+      ce qui reste à faire dans organismes.csv, les retards d'abord, sans rien réécrire
+  python demenagement.py lettre <dossier> [<modèle>] [--pour "organisme"] [--refaire]
+      sans modèle : les lettres possibles ; avec : <dossier>/lettres/<modèle>.txt, dates calculées, le reste à
+      compléter entre crochets. Rien n'est envoyé.
+  python demenagement.py etat-des-lieux <dossier> [--logement ancien|nouveau] [--pieces "séjour, cuisine"] [--ecarts]
+      écrit <dossier>/etat-des-lieux-nouveau.csv (ou -ancien) : entrée et sortie côte à côte, un fichier par logement ;
+      --ecarts : ce qui s'est abîmé entre l'entrée et la sortie
   python demenagement.py controle [--json]
-      contrôle la table des démarches : sources, dates de lecture, délais
+      contrôle les tables (démarches, organismes, lettres, état des lieux) : sources, dates de lecture, délais
 
 Plan (CSV, point-virgule, s'ouvre dans Excel) : id;tache;categorie;pour;conseille;limite;echeance;etat;preuve;source;
 lu;fait;pose. Dates en JJ/MM/AAAA (AAAA-MM-JJ accepté). Code de sortie : 0 bon, 1 à corriger, 3 erreur d'utilisation."""
@@ -35,7 +48,7 @@ TABLE = Path(__file__).resolve().parent.parent / "references" / "demarches.json"
 COLS = ["id", "tache", "categorie", "pour", "conseille", "limite", "echeance", "etat", "preuve", "source", "lu", "fait",
         "pose"]
 DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
-CHOICES = {"depart": ("locataire", "proprietaire", "premier"), "arrivee": ("locataire", "proprietaire"),
+CHOICES = {"depart": ("locataire", "foyer", "proprietaire", "premier"), "arrivee": ("locataire", "proprietaire"),
            "transport": ("demenageur", "utilitaire", "indecis")}
 FLAGS = ("meuble", "zone_tendue", "social", "loin", "vehicule", "pro", "animaux")
 NUMBERS = ("enfants", "personnes")
@@ -108,8 +121,10 @@ def flags(sit) -> set:
     """Les conditions de la table (`si`, `sauf`) vraies pour cette situation."""
     out = {f for f in FLAGS if sit.get(f)}
     dep, arr, tr = sit.get("depart"), sit.get("arrivee"), sit.get("transport")
-    out.add({"locataire": "depart_locataire", "proprietaire": "depart_proprietaire",
+    out.add({"locataire": "depart_locataire", "foyer": "depart_foyer", "proprietaire": "depart_proprietaire",
              "premier": "premier_logement"}[dep])
+    if dep in ("locataire", "foyer"):
+        out.add("depart_loue")  # un état des lieux, des clés et un dépôt de garantie à récupérer
     out.add("arrivee_" + arr)
     if dep == "locataire" and not sit.get("meuble"):
         out.add("preavis_1_mois" if sit.get("zone_tendue") or sit.get("social") else "preavis_3_mois")
@@ -127,7 +142,8 @@ def flags(sit) -> set:
 
 
 def describe(sit) -> str:
-    dep = {"locataire": "locataire", "proprietaire": "propriétaire", "premier": "premier logement"}[sit["depart"]]
+    dep = {"locataire": "locataire", "foyer": "résident d'un foyer", "proprietaire": "propriétaire",
+           "premier": "premier logement"}[sit["depart"]]
     arr = {"locataire": "locataire", "proprietaire": "propriétaire"}[sit["arrivee"]]
     parts = [f"{dep} → {arr}"]
     if sit["depart"] == "locataire":
@@ -172,6 +188,8 @@ def control(table, today) -> tuple:
             errors.append(f"{tid} : source {src} sans adresse")
         if t.get("limite") and not (src and lu):
             errors.append(f"{tid} : un délai légal demande une source officielle et sa date de lecture")
+        if not (src and lu) and t.get("usage") is not True:
+            errors.append(f"{tid} : ni source officielle lue ni « usage » : dire d'où vient la tâche")
         if lu and (today - lu).days > STALE_DAYS:
             stale.append(tid)
     return errors, stale
@@ -348,7 +366,7 @@ def mark_posed(rows) -> list:
 def options(args) -> tuple:
     """(positions, options) : --clé valeur pour les options à valeur, --clé seule pour les autres."""
     valued = {"date", "cles-entree", "cles-sortie", "depart", "arrivee", "enfants", "personnes", "transport", "projet",
-              "le", "aujourdhui"}
+              "le", "aujourdhui", "pour", "pieces", "logement"}
     pos, opts, i = [], {}, 0
     while i < len(args):
         a = args[i]
@@ -407,6 +425,15 @@ def situation(folder, opts, today) -> dict:
     return out
 
 
+def more_commands():
+    """Le module voisin (organismes, lettres, état des lieux), chargé seulement quand une commande s'en sert."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import demarches
+    return demarches
+
+
 def emit(as_json, payload, lines) -> None:
     print(json.dumps(payload, ensure_ascii=False, default=fr) if as_json else "\n".join(lines))
 
@@ -421,17 +448,27 @@ def main(argv) -> int:
     table = load_table()
     if cmd == "controle":
         errors, stale = control(table, today)
+        more = more_commands().control_all(sys.modules[__name__], today)
+        errors, stale = errors + more[0], stale + more[1]
         lines = [f"✗ {e}" for e in errors] + [f"à relire (lue il y a plus de 12 mois) : {s}" for s in stale]
         n = len(table.get("taches", []))
         lines.append(f"{n} tâches, {len(errors)} erreur" + ("s" if len(errors) > 1 else "") + f", {len(stale)} à relire")
         emit(as_json, {"taches": n, "erreurs": errors, "a_relire": stale}, lines)
         return 1 if errors else 0
-    if cmd not in ("plan", "fait", "a-faire"):
-        raise Usage(f"commande inconnue : « {cmd} » (plan, fait, a-faire, controle)")
+    known = ("plan", "fait", "a-faire", "organismes", "demarches", "lettre", "etat-des-lieux")
+    if cmd not in known:
+        raise Usage(f"commande inconnue : « {cmd} » ({', '.join(known)}, controle)")
     if not pos:
         raise Usage(f"il manque le dossier du déménagement : python demenagement.py {cmd} <dossier>")
     folder = Path(pos[0]).expanduser()
     path = folder / "plan.csv"
+    core = sys.modules[__name__]
+    if cmd in ("organismes", "demarches"):
+        return more_commands().cmd_organismes(core, folder, opts, today, as_json, refresh=cmd == "organismes")
+    if cmd == "lettre":
+        return more_commands().cmd_lettre(core, folder, pos, opts, today, as_json)
+    if cmd == "etat-des-lieux":
+        return more_commands().cmd_edl(core, folder, opts, today, as_json)
     if cmd == "plan":
         sit = situation(folder, opts, today)
         rows = order(merge(build(sit, today, table), read_plan(path), today))
@@ -451,15 +488,21 @@ def main(argv) -> int:
         raise Usage(f"{path} : une date conseillée est illisible ; relance « plan » pour le refaire")
     if cmd == "fait":
         ids = {r["id"] for r in rows}
-        unknown = [p for p in pos[1:] if p not in ids]
+        elsewhere = {r["id"] for r in more_commands().read_csv(folder / "organismes.csv")}
+        unknown = [p for p in pos[1:] if p not in ids and p not in elsewhere]
         if unknown or len(pos) < 2:
             raise Usage("tâche inconnue : " + ", ".join(unknown) if unknown else "il manque l'identifiant de la tâche")
         when = "" if opts.get("annuler") else fr(parse_date(opts["le"], today) if opts.get("le") else today)
-        rows = order([settle(dict(r, fait=when, etat="") if r["id"] in pos[1:] else r, today) for r in rows])
-        write_plan(path, rows)
-        emit(as_json, {"taches": pos[1:], "fait": when},
-             [("✓ fait le " + when if when else "rouverte") + f" : {r['tache']} `{r['id']}`"
-              for r in rows if r["id"] in pos[1:]])
+        mark = ("✓ fait le " + when) if when else "rouverte"
+        lines = []
+        if ids & set(pos[1:]):  # le plan n'est réécrit que si une de ses tâches change
+            rows = order([settle(dict(r, fait=when, etat="") if r["id"] in pos[1:] else r, today) for r in rows])
+            write_plan(path, rows)
+            lines += [f"{mark} : {r['tache']} `{r['id']}`" for r in rows if r["id"] in pos[1:]]
+        others = [p for p in pos[1:] if p in elsewhere]  # même identifiant aux deux : noté aux deux
+        lines += [f"{mark} : {r['organisme']} — {r['quoi']} `{r['id']}`"
+                  for r in more_commands().org_mark(core, folder, others, when, today)]
+        emit(as_json, {"taches": pos[1:], "fait": when}, lines)
         return 0
     project = opts.get("projet") or slug(folder.resolve().name)
     cmds = commands(rows, project)

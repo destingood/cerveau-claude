@@ -1,0 +1,25 @@
+[À COMPLÉTER : prénom et nom de chaque locataire signataire du bail]
+[À COMPLÉTER : adresse du logement quitté]
+
+{{destinataire}}
+
+Lettre recommandée avec avis de réception
+[À COMPLÉTER : ville], le {{aujourdhui}}
+
+Objet : congé du logement, préavis de {{preavis}}
+
+Madame, Monsieur,
+
+Je vous informe que je mets fin au bail du logement situé [À COMPLÉTER : adresse du logement quitté], que je loue depuis le [À COMPLÉTER : date de début du bail].
+
+{{motif}}
+
+Ce délai court à compter du jour où vous recevez cette lettre. Je libérerai le logement et vous remettrai les clés le {{sortie}}.
+
+Je vous remercie de me proposer une date pour l'état des lieux de sortie, ce jour-là au plus tard.
+
+Pour la restitution du dépôt de garantie, mon adresse sera à partir du {{date}} : [À COMPLÉTER : nouvelle adresse].
+
+Je vous prie d'agréer, Madame, Monsieur, mes salutations distinguées.
+
+[À COMPLÉTER : signature de chaque locataire signataire du bail]

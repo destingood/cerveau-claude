@@ -96,6 +96,7 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
 | 01/12 | « Fusionne et continue le plan » (PR #43, #44) | Reste de B353 (ton choix), PR #44 fusionnée ; puis suites du banc d'évals (ton choix) : B366, B368 seconde moitié, recherche B367 |
 | 03/12 | « Fais un plan pour que le cerveau soit le meilleur sur tous les aspects d'un déménagement » | Bloc G, étapes 23 à 27. Tes réponses : ton déménagement de logement, dans moins d'un mois, locataire vers locataire, même ville, avec activité pro à domicile, véhicule, à plusieurs, sans enfant ni animal (corrigé le même jour) ; les quatre aspects ; le plan seulement |
 | 03/12 | « Go étape 23 » | Étape 23 faite (cerveau 8.46.0) : skill `demenagement`, la 24e, table de 54 démarches, rétroplanning daté, `brain todo -p`, ligne « +N échéances » au démarrage. Tes dates et le détail de ton logement restent hors de ce dépôt, qui est public |
+| 03/12 | « Go étape 24 » | Étape 24 faite (cerveau 8.47.0) : qui prévenir (`organismes.csv`), lettres à compléter, état des lieux par logement, départ d'un logement-foyer ; 20 démarches et 14 organismes sur fiches officielles lues |
 
 ## 2. Comment l'audit a été fait, et ses limites
 
@@ -1335,7 +1336,35 @@ Ce qui était prévu :
   `test_scripts_skills` ; `test_demarrage` et `test_consommation` (texte du démarrage pas plus long avec 6 échéances
   ou moins).
 
-**Étape 24 — Démarches et contrats** (M, 8.47.0). `organismes.csv` : organisme, qui (chacun de vous a les siens),
+**Étape 24 — Démarches et contrats** : **faite le 03/12** (cerveau 8.47.0, PR #53). Ce qui est livré, et les écarts
+avec ce qui était prévu ci-dessous :
+- `scripts/demarches.py` (nouveau module, chargé seulement par ses commandes) et quatre commandes de plus :
+  `organismes` (écrit `organismes.csv` : 31 organismes, une ligne par adulte pour ce qui est personnel ; ton nom
+  d'organisme, tes lignes ajoutées et ce qui est fait sont gardés d'une fois sur l'autre ; « en une seule démarche en
+  ligne » regroupe ce que prévient le service de changement d'adresse), `demarches` (ce qui reste, les retards
+  d'abord, sans rien réécrire), `lettre` et `etat-des-lieux`. `fait` accepte aussi les lignes d'`organismes.csv`.
+- Écart : un nouveau cas de départ, **le logement-foyer** (foyer de jeunes travailleurs, résidence sociale) :
+  préavis de 8 jours compté de la réception (F2018), dépôt rendu sous 15 jours dans un foyer conventionné
+  (art. R353-159 du CCH, Légifrance) ; pas de bailleur, d'état des lieux de bail ni de compteur à son nom.
+- Lettres dans `assets/lettres/` : congé du bail (préavis et motif écrits par le script), congé du foyer,
+  résiliation d'un contrat, changement d'adresse. Dates calculées (« doit être reçue le … au plus tard »), le reste
+  entre `[À COMPLÉTER : …]`, jamais réécrite sans `--refaire`, rien n'est envoyé.
+- Écart : un fichier d'état des lieux **par logement** (`--logement ancien|nouveau`), entrée et sortie côte à côte
+  pour la même pièce ; `--ecarts` liste ce qui s'est abîmé entre les deux.
+- Sources lues le 03/12 : 20 des 57 démarches et 14 des 31 organismes. Nouvelles fiches : F2018, F10827 (prévenir
+  l'assureur, résiliation sans frais 1 mois après), F31270 (10 jours pour compléter l'état des lieux d'entrée),
+  F33671, F33902 (pas de congé légal pour déménager), F23509 (jusqu'à 2 mois pour le stationnement du camion), R11193
+  (ce que prévient le service en ligne, à la place d'A18901), F827, F383, F22486, F34240, F2160 ; le meublé, 1 mois
+  (F1168). Les autres lignes portent `"usage": true`, et `controle` refuse une ligne qui n'a ni l'un ni l'autre.
+- Reste non vérifié : le délai pour l'assurance auto (seulement déduit du code des assurances, L113-2), la CFE
+  après un déménagement d'activité, la réexpédition et l'énergie (sources hors `.gouv.fr` : laposte.fr,
+  energie-info.fr), le cas d'une société. Deux fiches lues ont une date de vérification ancienne : F36250 (01/2024)
+  et F23509 (12/2024).
+- Tests : `tests/test_demarches.py` (67 vérifications : tables, situation de foyer, `organismes.csv` gardé, lettres
+  sans donnée d'exemple, état des lieux) ; `test_declencheurs` (2 demandes et 1 phrase voisine de plus).
+  `test_demenagement` garde ses 8 situations.
+
+Ce qui était prévu : `organismes.csv` : organisme, qui (chacun de vous a les siens),
 quoi, quand, fait le, preuve. `demenagement.py demarches` dit ce qui reste et ce qui est en retard. Pour ta situation :
 - *Logement quitté* : congé et préavis — 1 mois en zone tendue si la lettre le dit, 3 mois sinon (service-public.gouv.fr
   F1168, lu le 03/12) ; état des lieux de sortie (liste pièce par pièce, photos datées) ; relevés des compteurs ;
@@ -1394,10 +1423,9 @@ quoi, quand, fait le, preuve. `demenagement.py demarches` dit ce qui reste et ce
 version n'arrive sur ton PC qu'une fois sa PR fusionnée : si une étape n'est pas prête à temps, le rétroplanning se
 fait à la main dans une session sur ton PC, avec les commandes d'aujourd'hui (`brain add -t todo --due`).
 
-**Ce qu'il me faut encore de toi** (tes réponses du 03/12 ont donné la date, les deux remises de clés, le type de
-logement, ni enfant ni animal) : si le congé est déjà donné, et quand ; lequel des deux logements est un logement
-social ; la forme de ton activité (micro-entreprise ou société) ; déménageurs ou utilitaire. Décisions : E23 à E26
-au §10.
+**Ce qu'il me faut encore de toi** : tes réponses du 03/12 (date, remises de clés, logement, congé, activité,
+transport) sont prises en compte, hors de ce dépôt. Pour l'étape 25 : à combien de trajets tu penses, et si le stock
+de l'activité voyage à part. Décisions : E23 à E26 au §10.
 
 ## 10. Décisions demandées
 

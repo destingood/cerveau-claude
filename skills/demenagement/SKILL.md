@@ -14,50 +14,40 @@ metadata:
 
 # Déménagement : quoi faire, pour quand, et rien d'oublié
 
-Écrite pour le cerveau. Outil : `scripts/demenagement.py` (bibliothèque standard, aucun réseau). Les tâches et leurs
-délais viennent de `references/demarches.json` ; **les dates sont calculées par le script, jamais de tête**.
+Écrite pour le cerveau. Outil : `scripts/demenagement.py` (bibliothèque standard, aucun réseau). Les tâches, les
+organismes et leurs délais viennent de `references/` ; **les dates sont calculées par le script, jamais de tête**.
 
 ## À savoir (service-public.gouv.fr, lu le 03/12/2026)
-- **Préavis du locataire, logement vide** : 3 mois ; 1 mois en zone tendue ou quand on obtient un logement social, à
-  condition de l'écrire dans la lettre de congé, avec le justificatif demandé (fiche F1168).
-- **Dépôt de garantie** : rendu sous 1 mois au plus quand l'état des lieux de sortie est conforme à celui d'entrée
-  (F31269).
-- **Assurance habitation** : obligatoire pour un locataire (risques locatifs, F31300).
-- **Carte grise** : 1 mois pour changer l'adresse du certificat d'immatriculation (F12118).
-- **Adresse** : le service « Je change de coordonnées » prévient plus de 30 organismes en une démarche (A18901).
-- **Entreprise individuelle** : la nouvelle adresse se déclare sur le guichet des formalités des entreprises
-  (entreprendre.service-public.gouv.fr, F36250).
-- **Prime de déménagement** : au moins 3 enfants à charge, demande dans les 6 mois (F2008).
+- **Préavis, logement vide** : 3 mois ; 1 mois en zone tendue ou quand on obtient un logement social, à condition de
+  l'écrire dans la lettre (F1168). **Meublé** : 1 mois. **Foyer** (FJT, résidence sociale) : 8 jours (F2018). Le
+  préavis court du jour où la lettre est **reçue** (recommandé avec avis de réception, ou remise contre récépissé).
+- **États des lieux** : 10 jours après l'entrée pour faire compléter celui d'entrée (F31270) ; la vétusté ne se retient
+  pas sur le dépôt (F33671). **Dépôt** rendu sous 1 mois si la sortie est conforme, 2 sinon (F31269) ; 15 jours
+  dans un foyer conventionné (art. R353-159 CCH).
+- **Assurance habitation** : obligatoire pour un locataire (F31300) ; prévenir l'ancienne du départ, résiliation sans
+  frais 1 mois après (F10827).
+- **Une démarche en ligne** (R11193) prévient impôts, Caf, assurance maladie, retraites, France Travail, cartes
+  grises ; la carte grise a 1 mois (F12118) ; l'entreprise se déclare sur le guichet des formalités (F36250).
+- **Stationnement du camion** : jusqu'à 2 mois d'instruction en mairie (F23509).
 
-Une tâche dont la colonne `lu` est vide n'a pas été vérifiée sur une source officielle : c'est un usage, ou une
-démarche à relire avant de s'y fier. Le dire à l'utilisateur quand il s'appuie dessus.
+Une ligne marquée « usage » n'a pas de règle officielle lue : le dire quand l'utilisateur s'appuie dessus.
 
 ## Méthode
-1. **La situation**, en une fois : date du déménagement ; date des clés du nouveau logement et de la remise des
-   anciennes ; locataire, propriétaire ou premier logement, au départ et à l'arrivée ; logement quitté vide ou meublé,
-   en zone tendue ou non ; logement social à l'arrivée ; même ville ou autre région ; véhicule ; activité domiciliée
-   chez soi ; enfants (combien) ; animaux ; combien d'adultes ; déménageurs ou utilitaire. Ne rien supposer : une
-   réponse qui manque se demande.
-2. **Le dossier** : un dossier du déménagement dans les documents de l'utilisateur, hors de `~/.claude`.
-3. **Le plan** : `python scripts/demenagement.py plan <dossier> --date 15/03/2027 --cles-entree 12/03 --zone-tendue
-   --vehicule --personnes 2 …` → `plan.csv` et le plan à l'écran : date limite passée, à faire tout de suite, puis la
-   suite par date. À moins d'un mois du départ, presque tout sort « tout de suite » : commencer par ce qui a une date
-   limite, puis internet et l'énergie.
-4. **Ce qui est déjà fait** : `python scripts/demenagement.py fait <dossier> conge-1-mois bail` (date du jour, ou
-   `--le 20/11`). Le demander avant de poser les à-faire.
-5. **Les à-faire du cerveau** : d'abord le projet (`brain proj add "<dossier>"`, qui donne son identifiant), puis
-   `python scripts/demenagement.py a-faire <dossier> --projet <identifiant>` montre les commandes `brain add -t todo
-   --due …`. **Rien n'est posé avant le « oui » de l'utilisateur.** Après les avoir lancées : `a-faire <dossier>
-   --poses`.
-6. **Quand quelque chose change** (date, situation, tâche faite) : relancer `plan` avec la seule option qui change,
-   puis `a-faire` : il ne propose que les à-faire à déplacer, à terminer ou à retirer. Jamais de doublon.
-7. **Au fil des jours** : `brain todo -p <identifiant>` montre ce qui reste, les retards d'abord.
+1. **La situation**, en une fois : date ; clés du nouveau logement et remise des anciennes ; au départ locataire,
+   foyer, propriétaire ou premier logement ; meublé, zone tendue, logement social ; véhicule ; activité chez soi ;
+   enfants ; animaux ; adultes ; déménageurs ou utilitaire. Une réponse qui manque se demande.
+2. **Le plan** : `python scripts/demenagement.py plan <dossier> --date 15/03/2027 --cles-entree 12/03 --depart foyer
+   …` (dossier hors de `~/.claude`) → `plan.csv` : retards, tout de suite, puis par date. Déjà fait : `fait <dossier> <id>`.
+3. **Qui prévenir** : `organismes <dossier>` → `organismes.csv`, que l'utilisateur complète (noms, lignes à lui) ;
+   `demarches <dossier>` montre ce qui reste.
+4. **Les lettres** : `lettre <dossier>` les liste, `lettre <dossier> conge-foyer` l'écrit avec ses dates ; les
+   `[À COMPLÉTER]` se remplissent avec l'utilisateur. Rien n'est envoyé.
+5. **L'état des lieux** : `etat-des-lieux <dossier> --logement nouveau --pieces "séjour, cuisine"`, puis `--ecarts`.
+6. **Les à-faire** : `brain proj add "<dossier>"`, puis `a-faire <dossier> --projet <id>` montre les commandes ;
+   **rien n'est posé avant le « oui »**, puis `a-faire <dossier> --poses`. Un changement : relancer `plan`, puis `a-faire`.
 
 ## Règles
-- Données privées : le dossier reste sur le PC ; les à-faire sont en domaine « perso », `--commun non` ; aucun
-  souvenir ne porte une adresse, un montant ou un nom de bailleur.
-- Le cerveau prépare, l'utilisateur envoie : aucune lettre, résiliation, souscription ou demande d'aide ne part sans
-  lui.
-- Une date limite passée se dit telle quelle, avec ce qu'elle coûte, sans rassurer à tort.
-- Ce n'est pas un conseil juridique : en cas de désaccord avec un bailleur, l'ADIL du département renseigne
-  gratuitement.
+- Données privées : les dossiers restent sur le PC ; à-faire en domaine « perso », `--commun non` ; aucun souvenir
+  ne porte une adresse, un montant ou un nom de bailleur.
+- Le cerveau prépare, l'utilisateur envoie. Une date limite passée se dit telle quelle, avec ce qu'elle coûte.
+- Pas un conseil juridique : l'ADIL du département renseigne gratuitement.
