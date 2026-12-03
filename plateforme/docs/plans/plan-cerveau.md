@@ -1594,6 +1594,10 @@ sans rien lancer. Chaque idée ci-dessous cite le fichier de khoj d'où elle vie
 quatre groupes et les quatre petits plus) ; documents interrogeables = **le wiki et le coffre seulement** ;
 automatisations **sans modèle**.
 
+**Numérotation.** Le bloc portait d'abord les étapes 23 à 29. La skill conseil, fusionnée avant lui
+(PR #54), a pris l'étape 23 et la version 8.46.0 : le 03/12, chaque étape du bloc a avancé d'un numéro et d'une
+version.
+
 **Pour reprendre** (toi, puis le modèle qui exécute) : passe la session sur Opus 5.5 (sélecteur de modèle, ou `/model`),
 puis écris `GO étape 30`. Une étape par PR, chacune après ton GO. Le modèle lit ce bloc, les décisions E27 à E31 du §10
 et les fichiers cités dans l'étape. Si un point reste flou, il écrit un complément de plan, puis il code. Le code de khoj
@@ -1720,8 +1724,8 @@ La skill `/brain` et le README sont générés (`install.write_brain_skill`, `pu
   - Tests : nouveau `tests/test_filtres.py` (68 vérifications). `test_rappel` inchangé (58/62).
   - Trouvé en vérifiant, sans lien avec l'étape : un cas de `test_temps` échoue les jours où « il y a 2 jours »
     tombe le 01/12 ou après. Ce cas pose un début au 01/12, puis une fin deux jours avant aujourd'hui ; le 03/12, la
-    fin n'est plus avant le début. L'échec se produit aussi sans cette étape. Le test n'est pas modifié sans ton
-    accord.
+    fin n'est plus avant le début. L'échec se produit aussi sans cette étape. Corrigé dans `main` par la PR #54 (la
+    fin est la veille du début enregistré), reçu ici par la fusion de `main`.
 
 **Étape 31 — Le wiki interrogeable par passages** (cerveau 8.54.0). Vient de `markdown_to_entries.py`,
 `text_to_entries.py` et des outils `regex_search_files`, `view_file` et `list_files` de khoj (`helpers.py:3267`,
