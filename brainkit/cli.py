@@ -343,8 +343,9 @@ def build_parser():
     s.add_argument("--hook", metavar="MESSAGE", help="simuler le rappel automatique sur ce message")
     s = cmd("skill", cmd_skill, "skills perso et des plugins : ls (+ stats), test \"message\" (laquelle se "
             "déclencherait), check, new <nom> -d \"description\" [--body-file f], trig <nom> \"déclencheur\" … "
-            "(en ajouter sans toucher la skill)", ["skills"])
-    s.add_argument("action", nargs="?", choices=["ls", "list", "test", "check", "new", "trig"])
+            "(en ajouter sans toucher la skill), compare <A> <B> (consignes d'un seul côté, avant de fusionner deux "
+            "versions)", ["skills"])
+    s.add_argument("action", nargs="?", choices=["ls", "list", "test", "check", "new", "trig", "compare"])
     s.add_argument("args", nargs="*")
     s.add_argument("-d", "--description", default="")
     s.add_argument("-b", "--body", default="")

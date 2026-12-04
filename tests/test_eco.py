@@ -5,6 +5,7 @@ contexte à l'utilisateur, rappel de fin de tâche en un seul appel.
 Lancement : python tests/test_eco.py   (sortie : « N vérifications OK, M échec(s) »)"""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -469,6 +470,8 @@ c, msg, out = ask()
 check(c == 0 and msg and "systemMessage" in msg and "≈155 k tokens" in msg["systemMessage"]
       and "/clear" in msg["systemMessage"] and "/compact" in msg["systemMessage"] and "hookSpecificOutput" not in msg,
       "contexte > 150 k : message à l'utilisateur seulement (systemMessage), rien dans le contexte de Claude", out)
+check(msg and re.search(r"Même sujet \? /(cerveau:)?passation, puis /clear", msg.get("systemMessage", "")),
+      "contexte > 150 k, même sujet : la passation est proposée avant /clear (étape 38)", out)
 c, msg, out = ask()
 check(c == 0 and not out.strip(), "même palier au message suivant : pas de 2e alerte", out)
 talk(310000)

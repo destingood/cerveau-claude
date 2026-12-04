@@ -202,9 +202,10 @@ garde sa propre mémoire.
 ## Moins de tokens
 
 - **La délégation** : chercher dans tout un projet, lire de longues pages ou appliquer une modification déjà décidée
-  n'a pas besoin du modèle le plus cher. Le cerveau apporte trois agents — l'éclaireur (Haiku : chercher, lire,
-  résumer), l'ouvrier (Sonnet : modification cadrée, tests à écrire) et l'archiviste (Sonnet : entretien de ta
-  mémoire) — et les souffle à Claude au bon moment ; un sous-agent lancé sans modèle part de lui-même sur le moins cher
+  n'a pas besoin du modèle le plus cher. Le cerveau apporte quatre agents — l'éclaireur (Haiku : chercher, lire,
+  résumer), l'ouvrier (Sonnet : modification cadrée, tests à écrire), l'archiviste (Sonnet : entretien de ta
+  mémoire) et le vérificateur (Sonnet : relance les preuves avant « fini », sans rien modifier) — et les souffle à
+  Claude au bon moment ; un sous-agent lancé sans modèle part de lui-même sur le moins cher
   qui suffit. Ta conversation ne garde que leur rapport ; la conception, le débogage et les décisions restent sur ton
   modèle. Au tarif de l'API du 03/11/2026, Haiku coûte 40 à 80 fois moins par token qu'Opus ou Fable, Sonnet 2 à 4 fois
   moins. `brain delegation` dit ce qui est parti où et ce que ça a épargné ; `brain delegation --mode conseil` (le

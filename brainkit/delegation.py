@@ -6,8 +6,8 @@ modèle moins cher (Haiku pour chercher, lire, résumer ; Sonnet pour une modifi
 moins par token (tarifs : `tokens.PRICES`).
 
 Trois leviers, réglés par `delegation.mode` (« auto » par défaut, « max », « conseil », « off ») :
-- les agents livrés avec le plugin (`agents/` : `cerveau:eclaireur`, `cerveau:ouvrier`, `cerveau:archiviste`), au modèle
-  fixé dans leur en-tête ;
+- les agents livrés avec le plugin (`agents/` : `cerveau:eclaireur`, `cerveau:ouvrier`, `cerveau:archiviste`,
+  `cerveau:verificateur`), au modèle fixé dans leur en-tête ;
 - la consigne de démarrage et un réflexe par message (ligne ↪, une fois par session et par genre de tâche) ;
 - l'aiguillage (« auto » et « max ») : hook PreToolUse sur l'outil Agent. Un sous-agent lancé SANS modèle précisé reçoit
   Haiku si sa consigne est une recherche ou une lecture, Sonnet si elle demande de comprendre ce qui est lu ou si c'est
@@ -31,8 +31,13 @@ import time
 from .common import CLAUDE_HOME, CMD, CODE_DIR, PLUGIN, STATE_DIR, FileLock, fold, load_config, log, read_json, \
     read_stdin_json, write_json
 
-AGENTS = {"eclaireur": "haiku", "ouvrier": "sonnet", "archiviste": "sonnet"}  # agents livrés : modèle de leur en-tête
-ROLES = {"eclaireur": "chercher, lire, résumer", "ouvrier": "modification déjà décidée", "archiviste": "entretien du cerveau"}
+AGENTS = {"eclaireur": "haiku", "ouvrier": "sonnet", "archiviste": "sonnet",  # agents livrés : modèle de leur en-tête
+          "verificateur": "sonnet"}
+ROLES = {"eclaireur": "chercher, lire, résumer", "ouvrier": "modification déjà décidée", "archiviste": "entretien du cerveau",
+         "verificateur": "preuve avant « fini »"}
+# Absents de la ligne de démarrage : Claude Code liste déjà leur description, et la ligne ne s'allonge pas
+# (test_consommation). Le vérificateur est cité là où il sert, dans la skill preuve-avant-fini (étape 38).
+ON_DEMAND = ("verificateur",)
 MODES = ("auto", "max", "conseil", "off")
 ALIASES = ("haiku", "sonnet", "opus", "fable")
 RANK = {"haiku": 0, "sonnet": 1, "opus": 2, "fable": 3, "mythos": 3}  # du moins cher au plus cher
@@ -308,7 +313,7 @@ def hook() -> int:
 def instruction(cfg=None) -> str:
     """La ligne de délégation injectée au démarrage (rien si « off » ou si aucun agent du cerveau n'est connu ici)."""
     cfg = cfg or load_config()
-    names = available()
+    names = [n for n in available() if n not in ON_DEMAND]
     if mode(cfg) == "off" or not names:
         return ""
     # Courte : Claude Code liste déjà la description de chaque agent ; la ligne dit seulement quand et à qui.

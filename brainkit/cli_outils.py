@@ -248,8 +248,17 @@ def cmd_skill(a):
                              f"{' '.join(a.description.split())} Fichier : {path}. Se déclenche seule (réflexe de "
                              "skills du cerveau) ; tester : `brain skill test \"…\"`.", tags=["skill", name])
             print(f"✓ fiche dans le cerveau : `{node['id']}`")
+    elif act == "compare":  # étape 38 : avant de fusionner deux versions d'une skill, rien de perdu
+        if len(args) != 2:
+            die("usage : brain skill compare <A> <B>   (nom de skill, dossier ou fichier ; ex. ecommerce cerveau:ecommerce)",
+                2)  # 1 = « chacune a ses consignes » : une erreur d'usage ne doit pas s'y confondre
+        from . import skills_compare
+        code, text = skills_compare.compare(args[0], args[1], skills.index(cwd, kc))
+        print(text)
+        return code
     else:
-        die("usage : brain skill [ls | test \"message\" | check | new <nom> -d \"…\" | trig <nom> \"déclencheur\" …]")
+        die("usage : brain skill [ls | test \"message\" | check | new <nom> -d \"…\" | trig <nom> \"déclencheur\" … | "
+            "compare <A> <B>]")
 
 
 def cmd_outils(a):

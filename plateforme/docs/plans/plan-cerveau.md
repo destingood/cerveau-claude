@@ -1577,7 +1577,7 @@ Ce qui était prévu :
    à vérifier à l'étape. Chaque aide possible devient un à-faire avec sa date limite.
 - Tests : soldes entre 2 et 4 personnes, écart prévu-réel, aucune aide proposée hors de ses conditions.
 
-**Étape 29 — Après, et la preuve** (S à M, 8.53.0).
+**Étape 29 — Après, et la preuve** (S à M, 8.54.0 ; la 8.53.0 est allée à l'étape 38, faite avant).
 1. De J+1 à J+60 : ce qui a un délai après le déménagement (certificat d'immatriculation, dépôt de garantie, prime) ;
    `demenagement.py bilan` : fait, en retard, prévu contre réel.
 2. Mémoire à jour : les souvenirs qui portent l'ancienne adresse ou un ancien contrat sont listés, et remplacés après
@@ -1735,7 +1735,7 @@ La skill `/brain` et le README sont générés (`install.write_brain_skill`, `pu
     fin n'est plus avant le début. L'échec se produit aussi sans cette étape. Corrigé dans `main` par la PR #54 (la
     fin est la veille du début enregistré), reçu ici par la fusion de `main`.
 
-**Étape 31 — Le wiki interrogeable par passages** (cerveau 8.54.0). Vient de `markdown_to_entries.py`,
+**Étape 31 — Le wiki interrogeable par passages** (cerveau 8.55.0). Vient de `markdown_to_entries.py`,
 `text_to_entries.py` et des outils `regex_search_files`, `view_file` et `list_files` de khoj (`helpers.py:3267`,
 `utils/helpers.py:490`). Taille M.
 
@@ -1786,7 +1786,7 @@ d'un bloc. Le but : Claude lit le bon passage, avec sa ligne, au lieu du fichier
 - Fini quand : sur le wiki d'essai, le bon passage est dans les 5 premiers pour 18 questions sur 20 au moins. La
   réindexation d'un wiki de 500 pages où une seule a changé prend moins d'une seconde.
 
-**Étape 32 — Pages proches et modifications proposées** (cerveau 8.55.0). Vient de la vue « Similar Documents » et des
+**Étape 32 — Pages proches et modifications proposées** (cerveau 8.56.0). Vient de la vue « Similar Documents » et des
 modifications proposées (`<khoj_edit>`) du module Obsidian de khoj (`similar_view.ts`, `interact_with_files.ts`).
 Taille M.
 
@@ -1817,7 +1817,7 @@ Taille M.
 - Fini quand : aucune page écrite à la main n'est changée sans ton accord (vérifié sur un wiki d'essai après un rêve, un
   `regroupe --appliquer` et une ingestion).
 
-**Étape 33 — Le rappel « récent + pertinent », mesuré** (cerveau 8.56.0). Vient de `pull_memories` et `search_memories`
+**Étape 33 — Le rappel « récent + pertinent », mesuré** (cerveau 8.57.0). Vient de `pull_memories` et `search_memories`
 de khoj (`adapters/__init__.py:2292`). Taille S. Livrée seulement si la mesure la confirme, comme les piliers de
 l'étape 12.
 
@@ -1847,7 +1847,7 @@ l'étape 12.
 - Tests : `test_rappel`, `test_demarrage`, `test_consommation`, `test_hooks_situations` (session automatique : pas de
   rappel de mémoriser).
 
-**Étape 34 — Une recherche approfondie plus rigoureuse** (skill `recherche`, cerveau 8.57.0). Vient de la boucle de
+**Étape 34 — Une recherche approfondie plus rigoureuse** (skill `recherche`, cerveau 8.58.0). Vient de la boucle de
 recherche de khoj (`routers/research.py`, prompts `extract_questions` et `plan_function_execution`). Taille S-M.
 
 1. *Une question éclatée en 3 à 5 requêtes*, une notion par requête, sous plusieurs angles (qui, quoi, où, quand,
@@ -1872,7 +1872,7 @@ recherche de khoj (`routers/research.py`, prompts `extract_questions` et `plan_f
   - `test_declencheurs` (aucun faux déclenchement de plus) ;
   - la liste des skills sous 5 000 caractères.
 
-**Étape 35 — La veille sur demande, sans modèle** (cerveau 8.58.0). Vient des automatisations de khoj : une phrase en
+**Étape 35 — La veille sur demande, sans modèle** (cerveau 8.59.0). Vient des automatisations de khoj : une phrase en
 langage courant devient une tâche planifiée (`crontime_prompt`), avec le filtre « faut-il vraiment prévenir ? »
 (`to_notify_or_not`). Ici, tout est déterministe : aucun modèle (ta réponse du 03/12). Taille M-L.
 
@@ -1926,7 +1926,7 @@ langage courant devient une tâche planifiée (`crontime_prompt`), avec le filtr
 - Fini quand : une règle « page web » posée sur le serveur de test prévient une fois après un changement, et ne dit rien
   sans changement.
 
-**Étape 36 — Les personas** (cerveau 8.59.0). Vient des agents de khoj (`models/__init__.py:248`) : des consignes, des
+**Étape 36 — Les personas** (cerveau 8.60.0). Vient des agents de khoj (`models/__init__.py:248`) : des consignes, des
 outils permis, un savoir et une mémoire propres. Taille M-L.
 
 1. *Créer une persona* : `brain persona cree <nom> --consignes "…" --savoir <pages ou dossier du wiki | projet>
@@ -1979,8 +1979,9 @@ Ses chiffres sont donc des cibles, pas des mesures. Tes réponses du 04/12 :
 - pôles et domaines forment deux axes reliés (E33).
 
 Les phases 0 à 6 de ton plan deviennent les étapes 37 à 50 : 37 mesurer, 38 nettoyer, 39 router, 40 à 47 les huit
-pôles, 48 l'acquisition, 49 le graphe, 50 la boucle. Les versions sont numérotées au moment de chaque étape (les
-blocs G et H réservent jusqu'à 8.59.0).
+pôles, 48 l'acquisition, 49 le graphe, 50 la boucle. Les versions sont numérotées au moment de chaque étape :
+l'étape 38 (code) a pris la 8.53.0 le 04/12, et les étapes 29 et 31 à 36, pas encore faites, passent de 8.54.0 à
+8.60.0.
 
 **Pour reprendre** : `GO étape 37` après avoir collé la sortie des commandes « Phase 0 » du §11. Une étape par
 session, avec passation écrite et `/clear` entre deux étapes : la refonte ne doit pas produire les sessions longues
@@ -1996,7 +1997,7 @@ pour combler un manque.
 | Plugins et serveurs MCP inutilisés | `brain eco` propose les plugins sans usage depuis 30 jours, sans rien couper (E6) ; `--desactiver`, `--refuser` (outils MCP retirés du contexte), `--annuler` |
 | Connecteurs et MCP branchés | `brain outils ls` (outils par serveur, phrases), `brain outils scan` |
 | Coût au démarrage, tokens | `brain context`, `brain tokens --hours N`, `brain bench` |
-| Sessions longues | `brain tokens --garde` (toutes les 2 h), `autoCompactWindow` à 200 000 (mode éco), skill `passation` |
+| Sessions longues | Alerte à l'utilisateur à 150 000 puis 300 000 tokens de contexte, une fois par palier (`eco.alerte_contexte`) ; `brain tokens --garde` (toutes les 2 h), `autoCompactWindow` à 200 000 (mode éco), skill `passation` |
 | Réflexe « quelle skill pour ce message » | `declencheurs.py`, `brain skill test` et `brain skill trig`, `test_declencheurs` |
 | Skills spécialisées derrière un aiguillage | Étape 5 : `design`, `animation`, `composants`, `web` lisent la bonne fiche au besoin ; liste à 4 760 caractères sous 5 000 |
 | Contrôle d'une skill tierce | `skills_audit.py` (étape 18) : sûre, à vérifier ou refusée ; branché sur `brain echange voir` |
@@ -2016,8 +2017,8 @@ pour combler un manque.
   dans le dépôt.
 - *`audit-contexte.js` et `aide.py`* ne sont pas dans ce dépôt : la phase 0 les cherche sur ton PC. Aucun des deux
   n'est lancé avant que Claude l'ait lu.
-- *Agent `verificateur`* : il n'existe pas ; le plugin a `archiviste`, `eclaireur` et `ouvrier`. Il est créé à
-  l'étape 38.
+- *Agent `verificateur`* : il n'existait pas ; le plugin avait `archiviste`, `eclaireur` et `ouvrier`. Créé à
+  l'étape 38 (8.53.0).
 - *Sauvegardes* : ta règle (« tout retrait = désactivation + sauvegarde dans `~/.claude/backups/<date>` + commande
   de retour ») s'applique au Bloc I. Elle s'ajoute à la sauvegarde du cerveau (E7) sans la remplacer.
 - *Le plugin est publié à tes amis* : un pôle du plugin ne garde que la méthode générale. Ce qui est à toi (ta
@@ -2054,8 +2055,9 @@ principal, et le lien se lit dans une table du code. Aucun souvenir n'est rééc
 3. Il propose la liste des coupes, chacune avec sa commande de retour. **Arrêt** : tu la valides ligne par ligne.
 - Critère : le tableau existe, chaque ligne cite la commande dont elle vient, et rien n'a changé sur ton PC.
 
-**Étape 38 — Nettoyer** (ta phase 1 ; ton PC, puis un peu de code). Taille M. Rien ne se fait sans ton oui sur la
-liste de l'étape 37.
+**Étape 38 — Nettoyer** (ta phase 1 ; ton PC, puis un peu de code). Taille M. **Code fait le 04/12** (cerveau
+8.53.0) : l'outil du point 1, les points 4 et 5. Restent sur ton PC, après ton oui : la fusion des doublons (point 1)
+et les coupes (points 2 et 3). Rien ne se fait sans ton oui sur la liste de l'étape 37.
 1. *Doublons perso / `cerveau:`* : `ecommerce`, `obsidian`, `recherche`, `securite`, `logo-design`, `public-apis`,
    `replica`, `youtube`, plus ceux que l'étape 37 trouve.
    - Tu pousses tes skills perso dans la branche `refonte/skills-perso` (E36, commande donnée à ce moment-là).
@@ -2066,20 +2068,40 @@ liste de l'étape 37.
    réversible par `--annuler` ou `--rendre`. Candidats de ton plan : skills et MCP AWS, gassist, nvidia-app,
    perplexity, outils MCP d'OmniRoute remplacés par `aide.py`.
 3. *Superpowers* (E35).
-4. *Sessions longues* : un hook `UserPromptSubmit` lit le dernier `usage` du transcript, seulement sa fin.
-   - Au-delà de `sessions.alerte_k` (150 000 tokens par défaut, E37), il ajoute une ligne : contexte à N k,
-     passation proposée, puis `/clear`.
-   - L'alerte revient une fois par tranche de 50 000 tokens, pas à chaque message.
+4. *Sessions longues* : l'alerte existait déjà (vu en écrivant l'étape). Le hook `UserPromptSubmit` lit le dernier
+   `usage` du transcript, seulement sa fin, et prévient l'utilisateur à chaque palier de `eco.alerte_contexte`
+   (150 000 et 300 000 tokens par défaut, E37), une fois par palier et par session.
+   - Ajouté : son message propose d'abord la passation, puis `/clear` (même sujet), ou `/clear` seul (nouveau sujet).
+   - Pas de deuxième réglage `sessions.alerte_k` : un seul suffit, et une alerte tous les 50 000 tokens se règle par
+     `brain config eco.alerte_contexte "[150000, 200000, 250000, 300000]"`.
 5. *Agent `verificateur`* : Sonnet, en lecture et commandes de test seulement, description de 200 caractères au plus.
    Il relit la preuve de fin de chaque étape.
-- Fichiers : `brainkit/skills.py` (ou un nouveau `skills_compare.py`), `brainkit/hooks_message.py`, `agents/`,
-  `brainkit/reglages_doc.py`.
+- Fichiers : un nouveau `brainkit/skills_compare.py` (`skills.py` frôle les 1 000 lignes), `brainkit/hooks_message.py`,
+  `agents/`, `brainkit/reglages_doc.py`.
 - Tests :
   - nouveau `tests/test_skills_compare.py` ;
-  - nouveau `tests/test_alerte_contexte.py`, qui couvre un transcript à 149 k puis à 151 k, une seule alerte, puis la
-    suivante à 201 k ;
+  - l'alerte : `test_eco` la couvrait déjà (transcript sous et au-dessus du palier, une seule alerte, palier suivant,
+    réarmée après `/clear`) ; il vérifie en plus que la passation est proposée avant `/clear` ;
   - `test_vitesse_message` (le hook reste sous 150 ms) et `test_consommation`.
 - Critère : contexte de démarrage mesuré avant et après (`/context`, `brain context`) ; `brain bench` sans régression.
+- ✅ Code fait le 04/12 (cerveau 8.53.0) :
+  - `brain skill compare <A> <B>` (`brainkit/skills_compare.py`) : A et B sont un nom de `brain skill ls`, un dossier
+    ou un fichier. Il lit tous les `.md` de la skill, sans dossier caché ni lien symbolique, et découpe en consignes :
+    phrases, puces, lignes de tableau, commandes citées, description de l'en-tête. Deux consignes sont identiques
+    après normalisation (accents, casse, gras, liens), ou reformulées si leurs mots se recouvrent à 60 %. Il liste ce
+    qui n'est que d'un côté, avec `fichier:ligne`. Code 0 si une version contient l'autre (on peut garder celle-là),
+    1 si chacune a ses consignes, 2 si l'une est introuvable, vide ou si l'usage est faux. 0,15 s sur `design` contre
+    `composants` (722 et 152 consignes).
+  - L'alerte de contexte propose `/cerveau:passation`, puis `/clear`, quand le sujet continue.
+  - Agent `cerveau:verificateur` (Sonnet ; Read, Grep, Glob, Bash ; description de 187 caractères) : il relance les
+    preuves, ne modifie rien, rend « prouvé », « non prouvé » ou « faux ». Il est absent de la ligne de démarrage
+    (`delegation.ON_DEMAND` : le texte du démarrage ne s'allonge pas), et la skill `preuve-avant-fini` le cite.
+  - Tests : nouveau `test_skills_compare` (27 vérifications, en échec sans le module) ; `test_eco` (passation avant
+    `/clear`) et `test_delegation` (vérificateur : aucun outil d'écriture, hors de la ligne de démarrage) échouent
+    sans le changement. `brain bench` : rappel 58/62, 0 faux rappel sur 38, hooks à 130, 82 et 55 ms (démarrage,
+    message, fin de tâche).
+  - Reste, sur ton PC et après ton oui : la fusion des doublons (point 1), les coupes (points 2 et 3). La mesure
+    `/context` avant et après se fait à la porte ci-dessous.
 
 **Porte après l'étape 38** (ta recommandation) : une semaine d'usage normal, puis les commandes « Phase 0 »
 relancées. Si le gain est faible, le problème vient des sessions longues et non des skills : l'étape 39 est revue
@@ -2222,9 +2244,9 @@ Croissance 100 % gratuite, aucune pub payante.
 | E32 | Langage de la refonte (Bloc I) | **Tranché le 04/12 : tu pousses `refonte-rust`.** Claude la lit, puis écrit un complément : ce que couvre le Rust, sa construction en CI (D2), les étapes du Bloc I qui s'y écrivent. E12 est revu à ce moment-là ; jusque-là, Python partout et `brain.exe` intouché |
 | E33 | Pôles et domaines (Bloc I) | **Tranché le 04/12 : deux axes reliés** (table I.3), aucun souvenir réécrit. À toi de corriger la table |
 | E34 | Installer sans te demander une skill trouvée par `brain skill manque` (étape 48) | Seulement si elle est en Markdown pur, sous licence permissive **et** jugée « sûre ». Elle arrive **sur demande seulement**, le démarrage suivant te la montre, et elle ne se déclenche seule qu'après ton oui. Un texte Markdown est justement le vecteur d'injection, et « sûre » veut dire « aucun signal trouvé », pas une garantie |
-| E35 | Superpowers (étape 38) | Désactiver le plugin entier par `brain eco --desactiver`, réversible : un hook d'un plugin ne se coupe pas seul `[VERIFICATION REQUIRED]`. `verification-before-completion` existe déjà (`preuve-avant-fini`). `systematic-debugging` et `writing-plans` deviennent des skills perso sur demande, licence vérifiée |
+| E35 | Superpowers (étape 38) | Désactiver le plugin entier par `brain eco --desactiver`, réversible : un hook d'un plugin ne se coupe pas seul. Source : doc de Claude Code, code.claude.com/docs/en/hooks.md, lue le 04/12/2026 (« There is no way to disable an individual hook while keeping it in the configuration » ; seuls existent le plugin entier, `enabledPlugins`, et `disableAllHooks` pour tous les hooks). Les skills d'un plugin désactivé ne sont plus chargées (plugins/loading.md, même date). `verification-before-completion` existe déjà (`preuve-avant-fini`). `systematic-debugging` et `writing-plans` deviennent des skills perso sur demande, licence vérifiée |
 | E36 | Tes skills perso à fusionner (étapes 38 et 40 à 47) | Tu les pousses dans la branche `refonte/skills-perso`. Ce qui est général et sous licence compatible entre dans le plugin. Ce qui est à toi (boutique, chiffres, clients) reste perso ou va dans ton wiki, jamais dans le plugin publié |
-| E37 | Seuil de l'alerte de contexte (étape 38) | 150 000 tokens (ton plan), réglable par `sessions.alerte_k`, sous l'`autoCompactWindow` de 200 000 ; une alerte par tranche de 50 000 |
+| E37 | Seuil de l'alerte de contexte (étape 38) | 150 000 tokens (ton plan), sous l'`autoCompactWindow` de 200 000. L'alerte existait déjà : paliers `eco.alerte_contexte` (150 000 et 300 000), une fois chacun. Une alerte tous les 50 000 : `brain config eco.alerte_contexte "[150000, 200000, 250000, 300000]"` |
 | E38 | Ordre du Bloc I | 37 puis 38, une semaine d'usage normal, puis 39 ; les pôles 40 à 47 dans l'ordre de ton plan ; 48 à 50 ensuite. Une étape par session |
 
 Toujours ouvertes depuis le plan v2 : D4 (ton nom dans l'historique public), D5 (ordre des domaines),

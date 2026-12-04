@@ -209,6 +209,7 @@ check(ctx.index("Cerveau persistant") < ctx.index("↪ Délégation") and len(ct
       "démarrage : ajoutée à la fin, sous le plafond de contexte d'un hook", len(ctx))
 line = next(ln for ln in ctx.splitlines() if ln.startswith("↪ Délégation"))
 check(len(line) <= 420, f"démarrage : la ligne de délégation reste courte ({len(line)} car.)", line)
+check("verificateur" not in line, "démarrage : le vérificateur, agent à la demande, n'allonge pas la ligne", line)
 ctx, out = S.context("session-start", "d1", source="resume")
 check("↪ Délégation" not in ctx, "reprise d'une session : la ligne n'est pas réinjectée (elle est encore dans l'historique)", ctx[-300:])
 ctx, out = S.context("session-start", "d1", source="compact")
@@ -411,6 +412,13 @@ check(sorted(names) == sorted(delegation.AGENTS), "agents livrés = agents que l
 meta, body = skills.frontmatter((CODE / "agents" / "eclaireur.md").read_text(encoding="utf-8"))
 check(not {"Edit", "Write", "NotebookEdit"} & {t.strip() for t in meta["tools"].split(",")},
       "éclaireur : aucun outil d'écriture de fichier")
+meta, body = skills.frontmatter((CODE / "agents" / "verificateur.md").read_text(encoding="utf-8"))
+check(not {"Edit", "Write", "NotebookEdit", "Agent"} & {t.strip() for t in meta["tools"].split(",")}
+      and "Bash" in meta["tools"] and "Lecture seule" in body and "non prouvé" in body
+      and len(meta["description"]) <= 200,
+      "vérificateur (étape 38) : relance les commandes (Bash), aucun outil d'écriture, verdict prouvé / non prouvé", meta)
+check("cerveau:verificateur" in (CODE / "skills" / "preuve-avant-fini" / "SKILL.md").read_text(encoding="utf-8"),
+      "vérificateur : cité par la skill preuve-avant-fini, là où il sert")
 hooks_json = json.loads((CODE / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
 pre = hooks_json.get("PreToolUse") or [{}]
 check(pre[0].get("matcher") == "Agent" and pre[0]["hooks"][0]["args"][-2:] == ["hook", "pre-agent"]
@@ -446,7 +454,8 @@ check((install.CLAUDE_HOME / "agents" / "eclaireur.md").read_text(encoding="utf-
 check(install.sync_agents() == [x for x in lines if "laissé" in x], "installation classique : rien réécrit quand rien n'a changé")
 gone = install.sync_agents(uninstall=True)
 check(not (install.CLAUDE_HOME / "agents" / "eclaireur.md").exists() and (install.CLAUDE_HOME / "agents" / "ouvrier.md").exists()
-      and len(gone) == 2, "désinstallation : seuls les agents posés par le cerveau sont retirés", gone)
+      and sorted(gone) == sorted(f"✓ agent {n} retiré" for n in delegation.AGENTS if n != "ouvrier"),
+      "désinstallation : seuls les agents posés par le cerveau sont retirés", gone)
 install.CLAUDE_HOME = old_home
 os.environ["CLAUDE_CONFIG_DIR"] = str(TMP / "unite" / "claude")
 
