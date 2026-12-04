@@ -52,6 +52,12 @@ ce message, je ne peux pas dire que ça marche.
 | « L'agent dit que c'est bon » | Vérifier soi-même. |
 | « Un contrôle partiel suffit » | Un contrôle partiel ne prouve rien du reste. |
 
+## Un regard neuf
+Travail long, sur plusieurs fichiers, ou rendu par un autre agent : confier la contre-vérification à
+`cerveau:verificateur` (Sonnet, lecture seule), avec la demande d'origine et la commande de vérification du projet.
+Il relance les preuves dans un contexte à part et rend « prouvé », « non prouvé » ou « faux » ; de son rapport, on
+retient la sortie qu'il cite, pas son seul verdict.
+
 ## Quand une vérification est impossible
 (pas d'accès, outil absent, action que seul l'utilisateur peut faire) : le dire tel quel, avec ce qui a été
 vérifié et ce qui ne l'a pas été, et la commande ou le geste qui le prouvera. Ne jamais l'arrondir en « fini ».
