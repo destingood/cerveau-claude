@@ -228,7 +228,7 @@ Des réglages officiels de Claude Code posés une fois dans ~/.claude/settings.j
   Valeur posée dans autoCompactWindow : la taille, en tokens, à laquelle la conversation est résumée.
   Ex. `brain config eco.auto_compact_window <nombre>`
 - **`eco.alerte_contexte`** · liste · défaut `[150000, 300000]`
-  Tailles de conversation (tokens) à partir desquelles tu es prévenu, une fois chacune par session : chaque message relit toute la conversation. [] : jamais.
+  Tailles de conversation (tokens) à partir desquelles tu es prévenu, une fois chacune par session : chaque message relit toute la conversation. L'alerte propose la passation, puis /clear. [] : jamais.
   Ex. `brain config eco.alerte_contexte '[]'`
 - **`eco.alerte_pause`** · oui/non (true ou false) · défaut `true`
   Te prévenir quand tu reprends après une pause qui a vidé le cache de Claude (le message suivant coûte plein tarif).
