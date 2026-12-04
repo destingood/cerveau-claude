@@ -2330,6 +2330,59 @@ La branche `refonte-rust` (E32), poussée seulement si `cerveau-dev` pointe bien
 $d = "$env:USERPROFILE\Documents\cerveau-dev"; if ((git -C $d remote get-url origin) -match 'destingood/cerveau-claude') { git -C $d push origin refonte-rust } else { "origin de cerveau-dev n'est pas destingood/cerveau-claude : rien poussé" }
 ```
 
+**Étape 38, les coupes** (points 2 et 3). Elles marchent déjà avec ton cerveau actuel : rien n'y dépend de la
+8.53.0. Ce sont les candidats de ton plan :
+AWS, perplexity, OmniRoute, gassist, nvidia-app et Superpowers (E35). Le bloc commence par une sauvegarde datée dans
+`~\.claude\backups\<date>`. Il cherche ensuite trois sortes de candidats :
+- les plugins actifs ;
+- tes skills perso ;
+- les serveurs MCP vus par le cerveau.
+
+Il pose la question pour chacun et ne fait rien sans un « oui » tapé.
+- Superpowers : `writing-plans` et `systematic-debugging` peuvent être d'abord copiées en skills perso, avec la
+  licence MIT du plugin (E35). `systematic-debugging` existe peut-être déjà dans tes skills claude.ai : réponds
+  « non » dans ce cas.
+- Pas lancé sous Windows avant de te le donner. Chaque commande du cerveau qu'il appelle a été essayée le 04/12 sur
+  un faux PC : `eco --desactiver`, `--annuler`, `--refuser` et `--rendre`.
+
+```powershell
+$env:PYTHONUTF8 = 1; [Console]::OutputEncoding = [Text.Encoding]::UTF8
+$b = "$env:USERPROFILE\.claude\brain\brain.py"; $c = "$env:USERPROFILE\.claude"; $d = "$c\backups\$(Get-Date -Format yyyy-MM-dd)"; $m = 'aws|perplexity|omniroute|gassist|nvidia|superpowers'
+New-Item -ItemType Directory -Force "$d\skills" | Out-Null; Copy-Item "$c\settings.json" "$d\settings.json"; "Sauvegarde : $d"
+# 1. Plugins (Superpowers : deux skills gardées d'abord, si tu le veux)
+$s = Get-Content "$c\settings.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+foreach ($p in @($s.enabledPlugins.PSObject.Properties | Where-Object { $_.Value -eq $true -and $_.Name -match $m })) {
+  if ($p.Name -match 'superpowers') {
+    foreach ($k in 'writing-plans', 'systematic-debugging') {
+      $src = Get-ChildItem "$c\plugins\cache" -Recurse -Directory -Filter $k -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'superpowers' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+      if ($src -and -not (Test-Path "$c\skills\$k") -and ((Read-Host "Garder $k en skill perso avant de couper Superpowers ? (oui/non)") -eq 'oui')) {
+        Copy-Item $src.FullName "$c\skills\$k" -Recurse; Copy-Item "$($src.Parent.Parent.FullName)\LICENSE*" "$c\skills\$k" -ErrorAction SilentlyContinue; "copiée : $c\skills\$k"
+      }
+    }
+  }
+  if ((Read-Host "Désactiver le plugin $($p.Name) ? (oui/non)") -eq 'oui') { python $b eco --desactiver $p.Name }
+}
+# 2. Tes skills perso : rangées dans la sauvegarde, pas effacées
+foreach ($k in @(Get-ChildItem "$c\skills" -Directory | Where-Object { $_.Name -match $m })) {
+  if ((Read-Host "Ranger ta skill perso $($k.Name) dans la sauvegarde ? (oui/non)") -eq 'oui') { Move-Item $k.FullName "$d\skills\"; "rangée : $d\skills\$($k.Name)" }
+}
+# 3. Serveurs MCP vus par le cerveau : leurs outils sortent du contexte (règle de refus)
+$o = "$c\brain\state\outils.json"
+if (Test-Path $o) { foreach ($n in @((Get-Content $o -Raw -Encoding UTF8 | ConvertFrom-Json).servers.PSObject.Properties.Name | Where-Object { $_ -match $m })) {
+  if ((Read-Host "Retirer du contexte les outils du serveur MCP $n ? (oui/non)") -eq 'oui') { python $b eco --refuser "mcp__$n" }
+} }
+```
+
+Retour arrière, élément par élément (`<date>` : celle de la sauvegarde, au format 2026-12-04) :
+- un plugin : `claude plugin enable nom@marketplace` ; tous les plugins coupés par le cerveau à la fois :
+  `python "$env:USERPROFILE\.claude\brain\brain.py" eco --annuler`, qui annule aussi le reste du mode éco ;
+- tout `settings.json` d'un coup : `Copy-Item "$env:USERPROFILE\.claude\backups\<date>\settings.json" "$env:USERPROFILE\.claude\settings.json" -Force` ;
+- une skill perso : `Move-Item "$env:USERPROFILE\.claude\backups\<date>\skills\<nom>" "$env:USERPROFILE\.claude\skills\"` ;
+- un serveur MCP : `python "$env:USERPROFILE\.claude\brain\brain.py" eco --rendre mcp__<serveur>`.
+
+Tout prend effet au prochain démarrage de Claude Code. Ensuite : `/context`, pour comparer avec la mesure de la
+phase 0.
+
 Les 15 vieilles branches (ton accord du 21/11 ; la session cloud n'a pas le droit de les supprimer), une seule commande,
 dans ton clone du dépôt :
 
