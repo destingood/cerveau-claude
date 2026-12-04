@@ -471,7 +471,7 @@ check(c == 0 and msg and "systemMessage" in msg and "≈155 k tokens" in msg["sy
       and "/clear" in msg["systemMessage"] and "/compact" in msg["systemMessage"] and "hookSpecificOutput" not in msg,
       "contexte > 150 k : message à l'utilisateur seulement (systemMessage), rien dans le contexte de Claude", out)
 check(msg and re.search(r"Même sujet \? /(cerveau:)?passation, puis /clear", msg.get("systemMessage", "")),
-      "contexte > 150 k, même sujet : la passation est proposée avant /clear (étape 38)", out)
+      "contexte > 150 k, même sujet : la passation est proposée avant /clear (étape 41)", out)
 c, msg, out = ask()
 check(c == 0 and not out.strip(), "même palier au message suivant : pas de 2e alerte", out)
 talk(310000)

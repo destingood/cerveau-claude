@@ -1,4 +1,4 @@
-"""`brain skill compare A B` (étape 38 du plan, Bloc I) : avant de fusionner deux versions d'une skill, les consignes qui
+"""`brain skill compare A B` (étape 41 du plan, Bloc J) : avant de fusionner deux versions d'une skill, les consignes qui
 ne sont que d'un côté. Découpage en consignes, égalité malgré la mise en forme, reformulation proche, version qui
 contient l'autre, recherche par nom (skill perso), dossiers cachés et liens symboliques ignorés, codes de sortie 0/1/2.
 

@@ -1,4 +1,4 @@
-"""`brain skill compare A B` (étape 38 du plan, Bloc I) : avant de fusionner deux versions d'une skill (la perso et
+"""`brain skill compare A B` (étape 41 du plan, Bloc J) : avant de fusionner deux versions d'une skill (la perso et
 celle d'un plugin, par exemple), les consignes qui ne sont que d'un côté. C'est la preuve de « zéro règle perdue » :
 la version gardée doit contenir toutes celles de l'autre.
 

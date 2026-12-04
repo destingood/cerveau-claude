@@ -416,7 +416,7 @@ meta, body = skills.frontmatter((CODE / "agents" / "verificateur.md").read_text(
 check(not {"Edit", "Write", "NotebookEdit", "Agent"} & {t.strip() for t in meta["tools"].split(",")}
       and "Bash" in meta["tools"] and "Lecture seule" in body and "non prouvé" in body
       and len(meta["description"]) <= 200,
-      "vérificateur (étape 38) : relance les commandes (Bash), aucun outil d'écriture, verdict prouvé / non prouvé", meta)
+      "vérificateur (étape 41) : relance les commandes (Bash), aucun outil d'écriture, verdict prouvé / non prouvé", meta)
 check("cerveau:verificateur" in (CODE / "skills" / "preuve-avant-fini" / "SKILL.md").read_text(encoding="utf-8"),
       "vérificateur : cité par la skill preuve-avant-fini, là où il sert")
 hooks_json = json.loads((CODE / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]

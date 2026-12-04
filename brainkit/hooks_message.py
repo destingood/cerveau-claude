@@ -130,7 +130,7 @@ def context_alert(data, cfg) -> str:
     if reached != done:
         st["eco_alerte"] = reached  # plus bas qu'avant (compaction, /clear) : les paliers se réarment
         save_state(sid, st)
-        if reached > done and not note:  # même sujet : la passation le reprend dans une session neuve (étape 38)
+        if reached > done and not note:  # même sujet : la passation le reprend dans une session neuve (étape 41)
             note = (f"💡 Conversation à ≈{round(size / 1000)} k tokens : chaque message la relit en entier. Même sujet ? "
                     f"{PASSATION}, puis /clear et colle sa phrase de reprise. Nouveau sujet ? /clear (le cerveau garde "
                     "l'essentiel) ou /compact.")

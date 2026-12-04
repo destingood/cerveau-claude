@@ -248,7 +248,7 @@ def cmd_skill(a):
                              f"{' '.join(a.description.split())} Fichier : {path}. Se déclenche seule (réflexe de "
                              "skills du cerveau) ; tester : `brain skill test \"…\"`.", tags=["skill", name])
             print(f"✓ fiche dans le cerveau : `{node['id']}`")
-    elif act == "compare":  # étape 38 : avant de fusionner deux versions d'une skill, rien de perdu
+    elif act == "compare":  # étape 41 : avant de fusionner deux versions d'une skill, rien de perdu
         if len(args) != 2:
             die("usage : brain skill compare <A> <B>   (nom de skill, dossier ou fichier ; ex. ecommerce cerveau:ecommerce)",
                 2)  # 1 = « chacune a ses consignes » : une erreur d'usage ne doit pas s'y confondre

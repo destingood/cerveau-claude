@@ -36,7 +36,7 @@ AGENTS = {"eclaireur": "haiku", "ouvrier": "sonnet", "archiviste": "sonnet",  # 
 ROLES = {"eclaireur": "chercher, lire, résumer", "ouvrier": "modification déjà décidée", "archiviste": "entretien du cerveau",
          "verificateur": "preuve avant « fini »"}
 # Absents de la ligne de démarrage : Claude Code liste déjà leur description, et la ligne ne s'allonge pas
-# (test_consommation). Le vérificateur est cité là où il sert, dans la skill preuve-avant-fini (étape 38).
+# (test_consommation). Le vérificateur est cité là où il sert, dans la skill preuve-avant-fini (étape 41).
 ON_DEMAND = ("verificateur",)
 MODES = ("auto", "max", "conseil", "off")
 ALIASES = ("haiku", "sonnet", "opus", "fable")
