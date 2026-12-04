@@ -2036,7 +2036,7 @@ principal, et le lien se lit dans une table du code. Aucun souvenir n'est rééc
 
 | Pôle | Domaine | Skills du plugin qui y passent | À fusionner depuis tes skills perso (ton plan, à confirmer par l'étape 37) |
 |---|---|---|---|
-| 1. SEO + GEO | contenu | `ecommerce` (partie SEO et GEO) | `takumi-expert`, MCP `gsc` |
+| 1. SEO + GEO | contenu | `ecommerce` (partie SEO et GEO) | ta skill d'expert SEO de la boutique (nom perso, hors du dépôt public), MCP `gsc` |
 | 2. Algos des plateformes | contenu | `youtube` (partie algorithme), `fortnite` (Discover) | `social`, `influencer-marketing` |
 | 3. Vidéo et montage | contenu | `youtube` (script, coupes, Shorts), `animation` | `animate`, `motion-design` |
 | 4. Vente | business | `carriere-commerciale` (débrief d'appel) | `copywriting`, `cro`, `offers`, `marketing-psychology`, `emails` |
