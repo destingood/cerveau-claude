@@ -1,0 +1,187 @@
+{
+  "annee": "2026",
+  "verifie_le": "2026-12-04",
+  "note": "Valeurs de 2026 lues sur les sources officielles le 04/12/2026 (détail et citations : regles.md). Le barème de l'impôt est celui des revenus 2025 (loi de finances pour 2026) ; celui des revenus 2026 dépend de la loi de finances pour 2027, pas encore adoptée le 04/12/2026.",
+  "abattement_minimum": {
+    "valeur": 305,
+    "source": "CGI, art. 50-0, 1 et art. 102 ter, 1 (610 € en activité mixte)"
+  },
+  "activites": {
+    "vente": {
+      "cotisations": {
+        "valeur": 12.3,
+        "source": "CSS, art. D613-4, a (décret 2025-943, depuis le 01/01/2026) https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000046714712"
+      },
+      "cfp": {
+        "valeur": 0.1,
+        "source": "C. trav., art. L6331-48 (commerçants)"
+      },
+      "chambre": {
+        "valeur": 0.015,
+        "source": "CGI, art. 1600, III (CCI, ventes ; exonérée si CA <= 5 000 €) https://entreprendre.service-public.gouv.fr/vosdroits/F37483"
+      },
+      "versement_liberatoire": {
+        "valeur": 1,
+        "source": "CGI, art. 151-0, II, 1° https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000033812110"
+      },
+      "abattement": {
+        "valeur": 71,
+        "source": "CGI, art. 50-0, 1 https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000042159220/"
+      },
+      "tva_franchise": {
+        "valeur": 85000,
+        "source": "CGI, art. 293 B https://www.impôts.gouv.fr/professionnel/questions/en-tant-que-micro-entrepreneur-puis-je-etre-redevable-de-la-tva (modifié le 18/11/2026)"
+      },
+      "tva_franchise_majore": {
+        "valeur": 93500,
+        "source": "CGI, art. 293 B https://www.impôts.gouv.fr/professionnel/questions/en-tant-que-micro-entrepreneur-puis-je-etre-redevable-de-la-tva"
+      },
+      "plafond_micro": {
+        "valeur": 203100,
+        "source": "CGI, art. 50-0, 1 https://www.autoentrepreneur.urssaf.fr/portail/accueil/sinformer-sur-le-statut/toutes-les-actualites/2026--modification-des-seuils-de.html"
+      }
+    },
+    "services": {
+      "cotisations": {
+        "valeur": 21.2,
+        "source": "CSS, art. D613-4, d https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000046714712"
+      },
+      "cfp": {
+        "valeur": 0.1,
+        "source": "C. trav., art. L6331-48 (commerçants ; artisans 0,3 %, non calculé)"
+      },
+      "chambre": {
+        "valeur": 0.044,
+        "source": "CGI, art. 1600, III (CCI, services ; chambre de métiers 0,48 % pour un artisan, non calculée) https://entreprendre.service-public.gouv.fr/vosdroits/F37483"
+      },
+      "versement_liberatoire": {
+        "valeur": 1.7,
+        "source": "CGI, art. 151-0, II, 2°"
+      },
+      "abattement": {
+        "valeur": 50,
+        "source": "CGI, art. 50-0, 1"
+      },
+      "tva_franchise": {
+        "valeur": 37500,
+        "source": "CGI, art. 293 B https://www.impôts.gouv.fr/professionnel/questions/en-tant-que-micro-entrepreneur-puis-je-etre-redevable-de-la-tva"
+      },
+      "tva_franchise_majore": {
+        "valeur": 41250,
+        "source": "CGI, art. 293 B"
+      },
+      "plafond_micro": {
+        "valeur": 83600,
+        "source": "CGI, art. 50-0, 1"
+      }
+    },
+    "bnc": {
+      "cotisations": {
+        "valeur": 25.6,
+        "source": "CSS, art. D613-4, e (Cipav : 23,2 %, art. D613-4, b, non calculé)"
+      },
+      "cfp": {
+        "valeur": 0.2,
+        "source": "C. trav., art. L6331-48 (professions libérales)"
+      },
+      "chambre": {
+        "valeur": 0,
+        "source": "CGI, art. 1600 (pas de taxe CCI pour une activité libérale)"
+      },
+      "versement_liberatoire": {
+        "valeur": 2.2,
+        "source": "CGI, art. 151-0, II, 3°"
+      },
+      "abattement": {
+        "valeur": 34,
+        "source": "CGI, art. 102 ter, 1 https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053546823"
+      },
+      "tva_franchise": {
+        "valeur": 37500,
+        "source": "CGI, art. 293 B"
+      },
+      "tva_franchise_majore": {
+        "valeur": 41250,
+        "source": "CGI, art. 293 B"
+      },
+      "plafond_micro": {
+        "valeur": 83600,
+        "source": "CGI, art. 102 ter, 1"
+      }
+    }
+  },
+  "acre": {
+    "paliers": {
+      "valeur": [
+        {
+          "depuis": "2020-01-01",
+          "part_du_taux": 0.5
+        },
+        {
+          "depuis": "2026-07-01",
+          "part_du_taux": 0.75
+        }
+      ],
+      "source": "CSS, art. D131-6-3 ; décret n° 2026-69, art. 2 et 3 (75 % pour une création depuis le 01/07/2026) https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000053449085"
+    }
+  },
+  "impot": {
+    "revenus": 2025,
+    "tranches": {
+      "valeur": [
+        {
+          "jusqu_a": 11600,
+          "taux": 0
+        },
+        {
+          "jusqu_a": 29579,
+          "taux": 11
+        },
+        {
+          "jusqu_a": 84577,
+          "taux": 30
+        },
+        {
+          "jusqu_a": 181917,
+          "taux": 41
+        },
+        {
+          "jusqu_a": null,
+          "taux": 45
+        }
+      ],
+      "source": "CGI, art. 197, I-1 (loi n° 2026-103 du 19/02/2026, revenus 2025) https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053542636"
+    },
+    "plafond_demi_part": {
+      "valeur": 1807,
+      "source": "CGI, art. 197, I-2"
+    },
+    "decote": {
+      "valeur": {
+        "seul": 897,
+        "couple": 1483,
+        "coefficient": 45.25
+      },
+      "source": "CGI, art. 197, I-4-a ; BOI-IR-LIQ-20-20-30-20260407 https://bofip.impôts.gouv.fr/bofip/2495-PGP.html/identifiant%3DBOI-IR-LIQ-20-20-30-20260407"
+    }
+  },
+  "versement_liberatoire": {
+    "rfr_par_part": {
+      "valeur": {
+        "2026": 29315,
+        "2027": 29579
+      },
+      "source": "CGI, art. 151-0, I-2° (RFR de l'avant-dernière année, par part) https://www.impôts.gouv.fr/professionnel/questions/en-tant-que-micro-entrepreneur-sous-quelles-conditions-puis-je-opter-pour-l (modifié le 14/10/2026)"
+    },
+    "taux_effectif": {
+      "valeur": true,
+      "source": "CGI, art. 197 C https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000036432022"
+    }
+  },
+  "regles_seuils": {
+    "base_depasse": "Franchise de TVA : au-dessus du seuil de base sans dépasser le seuil majoré, la franchise reste acquise cette année et se perd au 1er janvier suivant (CGI, art. 293 B ; CIBS, art. L. 233-3 en 2027).",
+    "majore_depasse": "Seuil majoré dépassé : la TVA est due dès l'opération qui le fait dépasser. Facturer avec TVA à partir de là et la déclarer (regles.md §4).",
+    "an_passe_depasse": "CA de l'an passé au-dessus du seuil de base : la TVA est due depuis le 1er janvier de cette année.",
+    "plafond_deux_ans": "Plafond de CA dépassé deux années de suite : sortie du régime micro au 1er janvier suivant (CGI, art. 50-0). Préparer la suite avec un expert-comptable."
+  }
+}

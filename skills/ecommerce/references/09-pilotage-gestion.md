@@ -130,7 +130,7 @@ déclaration URSSAF.
 | ACRE | Publics éligibles seulement (demandeurs d'emploi, RSA, 18-25 ans, QPV, ZFRR…) ; demande sous 60 jours ; 12 mois ; 75 % du taux normal pour une création depuis le 01/07/2026 | CSS, L131-6-4, D131-6-1, D131-6-3 [FAIT] |
 | Déclarations | Mensuelle (dernier jour du mois suivant) ou trimestrielle (30/04, 31/07, 31/10, 31/01) ; déclarer « néant » si CA nul ; pénalité par déclaration manquante | CSS, L613-8, R613-8 à R613-10 [FAIT] |
 | Compte bancaire dédié | Obligatoire si le CA dépasse 10 000 € pendant 2 années consécutives | CSS, L613-10 [FAIT] |
-| Précompte par les marketplaces ⚠ | Cotisations et impôt prélevés par les plateformes de mise en relation sur le CA réalisé dès 2027 (date à confirmer par arrêté) | CSS, L613-6-1 [FAIT] |
+| Précompte par les marketplaces ⚠ | Cotisations prélevées par les plateformes numériques sur le CA réalisé dès le 01/01/2027 ; un arrêté doit fixer un délai après le début d'activité ; report à 2028 pour la vente de biens voté au Sénat, non définitif au 04/12/2026 | CSS, L613-6 et L613-6-1 ; urssaf.fr [FAIT] |
 
 Vérification en un clic : simulateur officiel de l'URSSAF (son code est public : dépôt betagouv/mon-entreprise).
 

@@ -21,7 +21,9 @@ dans l'en-tête `metadata.triggers`, hors de la liste des skills que Claude Code
   y mène, « je déménage mes fichiers » non ;
 - étape 23 (le conseil) : cinq avis indépendants, relecture anonyme, verdict, branchés sur la mémoire
   (rappel avant, verdict retenu) ; écrite de zéro, source sans licence citée sans son texte ; le mot « conseil » seul
-  ne la déclenche pas ; la liste des 25 skills tient dans le même plafond.
+  ne la déclenche pas ; la liste des 25 skills tient dans le même plafond ;
+- étape 40 du Bloc I (acquérir une skill qui manque) : une fiche de securite, pas une skill de plus (la liste reste
+  à 25 skills sous le même plafond) ; « trouve-moi une skill pour… » y mène, « crée une skill » non.
 
 Lancement : python tests/test_skills_regroupees.py   (sortie : « N vérifications OK, M échec(s) »)"""
 import json
@@ -288,6 +290,13 @@ ROUTES = [  # (message, skill attendue) : demandes du plan, anciens noms de skil
     ("je n'arrive vraiment pas à trancher entre les deux offres", "cerveau:conseil"),
     ("council this: should I pivot?", "cerveau:conseil"),
     ("/cerveau:conseil dois-je embaucher ?", "cerveau:conseil"),
+    # étape 40 (Bloc I) : acquérir une skill qui manque (fiche de securite)
+    ("trouve-moi une skill pour monter mes vidéos", "cerveau:securite"),
+    ("il me manque une skill pour la trésorerie", "cerveau:securite"),
+    ("existe-t-il une skill pour les sous-titres ?", "cerveau:securite"),
+    ("aucune skill ne fait ça, cherche une skill sur github", "cerveau:securite"),
+    ("mets à jour mes skills installées", "cerveau:securite"),
+    ("find a skill for invoice parsing", "cerveau:securite"),
 ]
 
 
@@ -330,7 +339,11 @@ def reflexe():
                        ("le conseil municipal se réunit jeudi", "cerveau:conseil"),
                        ("le conseil d'administration lance le vote", "cerveau:conseil"),
                        ("mets mon idée à l'épreuve", "cerveau:conseil"),
-                       ("fais un stress test de mon serveur", "cerveau:conseil")):
+                       ("fais un stress test de mon serveur", "cerveau:conseil"),
+                       ("crée une skill pour mes devis", "cerveau:securite"),
+                       ("écris une skill pour mes relances", "cerveau:securite"),
+                       ("j'ai acquis une maison l'an dernier", "cerveau:securite"),
+                       ("trouve-moi un hôtel pour samedi", "cerveau:securite")):
         got = [r["name"] for r in skills.match(msg, cat) if r["name"].startswith(never)]
         check(not got, f"« {msg} » : pas de {never.rstrip(':') if never != 'cerveau:' else 'skill du cerveau'} "
               "(un mot seul ne déclenche rien)", got)
@@ -487,6 +500,11 @@ def etape18():
     check("](audit-skills/fiche.md)" in sec and (SKILLS / "securite" / "audit-skills" / "scripts" / "auditer.py").is_file()
           and (CODE / "brainkit" / "skills_audit.py").is_file(),
           "securite : l'auditeur de skills tierces lié depuis la skill, son script et son moteur présents")
+    acq = (SKILLS / "securite" / "acquerir" / "fiche.md").read_text(encoding="utf-8")
+    check("](acquerir/fiche.md)" in sec and (CODE / "brainkit" / "acquerir.py").is_file()
+          and "> Quand la suivre :" in acq and "](../audit-skills/fiche.md)" in acq
+          and all(f"brain acquerir {c}" in acq for c in ("chercher", "installer", "accepter", "liste", "maj", "retirer")),
+          "securite : l'acquisition (étape 40) liée depuis la skill, sa fiche, ses commandes et son moteur présents")
     for name, script in (("ecommerce", "scripts/tirage.py"), ("carriere-commerciale", "scripts/appel.py"),
                          ("factures-recus", "scripts/factures.py"), ("demenagement", "scripts/demenagement.py")):
         body = (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")

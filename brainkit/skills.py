@@ -35,6 +35,7 @@ AI_SKILLS = "anthropic-skills"  # skills du compte claude.ai : « anthropic-skil
 OFF_VALUES = ("off", "user-invocable-only")  # skillOverrides : skill que Claude ne charge pas de lui-même
 OWN_PLUGIN = "cerveau"  # ce plugin-ci : ses skills métier (ecommerce…) toujours connues, sa skill « brain » jamais
 COPY_MARK = ".cerveau"  # = install.SKILL_MARK : skill métier copiée dans ~/.claude/skills par le cerveau classique
+ACQUIRED_MARK = ".cerveau-acquise"  # skill d'un tiers installée par `brain acquerir` (acquerir.py) : jamais « à toi »
 CACHE_FILE = STATE_DIR / "skills_index.bin"  # (marshal : relu à chaque message ; avant skills_index.json)
 STATS_FILE = STATE_DIR / "skills.json"
 CACHE_V = 7  # 7 : déclencheurs de metadata.triggers, nom des plugins synchronisés, SKILL.md à la racine d'un plugin

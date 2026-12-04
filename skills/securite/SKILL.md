@@ -1,14 +1,20 @@
 ---
 name: securite
-description: "Avant de livrer ou relire du code exposé (site, API, formulaire, upload, connexion, webhook, prompt nourri de contenu externe) ou d'installer une skill tierce. Pas pour un script local."
+description: "Avant de livrer ou relire du code exposé (site, API, formulaire, upload, webhook, prompt nourri de contenu externe), ou de trouver et installer une skill tierce. Pas pour un script local."
 metadata:
   triggers: >-
     « sécurise ce code » « faille / XSS / injection SQL / CSRF » « est-ce que c'est sécurisé » « audite cette skill »
     « cette skill est-elle sûre » « vérifie cette skill avant de l'installer » « skill tierce » « skill-security-auditor »
-    « je peux installer cette skill » Ne pas utiliser pour un script local sans entrée extérieure, ni pour « sécurité sociale » « porte de sécurité » « ceinture de sécurité ».
+    « je peux installer cette skill » « trouve-moi une skill » « cherche une skill » « il me manque une skill »
+    « existe-t-il une skill » « acquiers une skill » « pas de skill pour ça » « une skill sur github »
+    « mets à jour mes skills installées » « désinstalle la skill » « find a skill for » « install a skill from github »
+    Ne pas utiliser pour un script local sans entrée extérieure, ni pour « sécurité sociale » « porte de sécurité » « ceinture de sécurité » « crée une skill » « écris une skill ».
 ---
 
-# Sécurité : liste de contrôle du code exposé, audit des skills tierces
+# Sécurité : liste de contrôle du code exposé, audit et acquisition des skills tierces
+
+Une skill qui manque, ou une skill d'ailleurs à installer, mettre à jour ou retirer : suivre
+[acquerir/fiche.md](acquerir/fiche.md) (`brain acquerir` : quarantaine, audit, version épinglée, retour arrière).
 
 Principe : prendre l'outil qui rend la faille impossible par défaut (protection intégrée du framework d'abord,
 sinon une bibliothèque de la liste) plutôt que de compter sur la vigilance à chaque ligne. Le moins de code qui marche

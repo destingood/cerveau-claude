@@ -62,11 +62,23 @@ def bare_history():
 
 
 def quiet(who):
-    """Attend (60 s au plus) qu'aucune synchro de `who` ne tienne le verrou git : les tâches de fond des étapes
-    précédentes finissent d'abord."""
-    glock = TMP / who / "brain" / "state" / "commun-git.lock"
-    t = time.time()
-    while time.time() - t < 60 and glock.exists():
+    """Attend (60 s au plus) que les tâches de fond de `who` des étapes précédentes aient fini : ni verrou git du
+    cerveau commun, ni verrou du graphe, ni synchro différée encore à venir (« scheduled »), et cela pendant 2 s de
+    suite — une synchro lancée en arrière-plan peut mettre plus d'une seconde à démarrer (vu sur macOS en CI)."""
+    st = TMP / who / "brain" / "state"
+    locks = (st / "commun-git.lock", TMP / who / "brain" / ".graph.lock")
+    t, calm = time.time(), None
+    while time.time() - t < 60:
+        try:
+            scheduled = float(json.loads((st / "commun.json").read_text(encoding="utf-8")).get("scheduled") or 0)
+        except (OSError, ValueError):
+            scheduled = 0.0
+        if any(p.exists() for p in locks) or time.time() < scheduled + 1:
+            calm = None
+        elif calm is None:
+            calm = time.time()
+        elif time.time() - calm >= 2:
+            return
         time.sleep(0.3)
 
 
@@ -416,6 +428,7 @@ def lock(path, *a, **k):
 commun.FileLock = lock
 print("\n".join(commun.sync()))
 """
+quiet(A)  # une synchro de fond d'alice qui pousse pendant le départ de bob ferait refuser son envoi
 quiet(B)
 r = subprocess.run([sys.executable, "-I", "-S", "-X", "utf8", "-c", QUITTE_EN_ROUTE, str(CODE)], capture_output=True,
                    cwd=str(TMP / B / "work"), env=env(B), timeout=180)
