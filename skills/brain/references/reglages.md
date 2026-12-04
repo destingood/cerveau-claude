@@ -7,7 +7,7 @@ Chaque réglage du cerveau, ce qu'il fait et quand le changer. Page générée d
 - Cette page : `brain config --page` ; un seul réglage ou une section : `brain config --page recall`.
 - `brain` = `python "$HOME/.claude/brain/brain.py"` (Bash et PowerShell).
 
-123 réglages, plus 16 entrées tenues par le cerveau lui-même (dernière section).
+124 réglages, plus 16 entrées tenues par le cerveau lui-même (dernière section).
 
 ## Sommaire
 
@@ -33,6 +33,7 @@ Chaque réglage du cerveau, ce qu'il fait et quand le changer. Page générée d
 - delegation — La délégation
 - apprendre — L'apprentissage
 - echange — L'échange de skills
+- acquerir — Les skills acquises
 - auto — La veille automatique
 - commun — Le cerveau commun
 - publish — La publication du plugin
@@ -482,6 +483,14 @@ Entre membres du cerveau commun (`brain echange`) : rien ne part sans ton oui, a
   Empreintes des scripts de skills reçues que tu as approuvés : un script ne tourne jamais sans ton accord. Se gère avec `brain echange`, pas à la main.
 - **`echange.acceptees`** · objet JSON · défaut `{}`
   Skills d'amis que tu as adoptées. Se gère avec `brain echange`, pas à la main.
+
+## acquerir — Les skills acquises
+
+Une skill qui manque, trouvée sur GitHub ou prompts.chat (`brain acquerir`) : lue sans rien lancer, mise en quarantaine, auditée, version épinglée, tracée dans le cerveau, et retirable.
+
+- **`acquerir.auto`** · oui/non (true ou false) · défaut `true`
+  Installer seule une skill d'un tiers que l'audit juge « sûre » (`brain acquerir installer`) ; false : elle attend ton oui, comme une « à vérifier ». Une « refusée » n'est jamais installée.
+  Ex. `brain config acquerir.auto false`
 
 ## auto — La veille automatique
 
