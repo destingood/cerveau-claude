@@ -2283,14 +2283,21 @@ git -C $d branch --list refonte-rust 2>&1 | Out-File $o -Append -Encoding utf8
 ccusage sur 30 jours. Cette commande télécharge ccusage 20.1.2 par npm et l'exécute : passe-la si tu ne veux pas.
 
 ```powershell
-$o = "$env:USERPROFILE\Documents\phase0-ccusage.txt"; "===== ccusage" | Out-File $o -Encoding utf8; npx.cmd -y ccusage@20.1.2 daily --since 20261104 2>&1 | Out-File $o -Append -Encoding utf8; npx.cmd -y ccusage@20.1.2 session --since 20261104 2>&1 | Out-File $o -Append -Encoding utf8
+[Console]::OutputEncoding = [Text.Encoding]::UTF8; $D = "$env:USERPROFILE\Documents"
+npx.cmd -y ccusage@20.1.2 daily --since 20261104 --json | Out-File "$D\phase0-ccusage-jours.json" -Encoding utf8
+npx.cmd -y ccusage@20.1.2 session --since 20261104 --json | Out-File "$D\phase0-ccusage-sessions.json" -Encoding utf8
 ```
 
-Les trois fichiers, copiés pour me les coller (ou joins-les) une fois que la fenêtre du premier bloc a rendu la
-main :
+Ces sorties sont trop grosses pour être collées : le 04/12, 258 Ko pour le cerveau et 504 Ko pour les tableaux de
+ccusage. Une fois que la fenêtre du premier bloc a rendu la main, `Documents\resume-phase0.py` en tire
+`Documents\resume-phase0.txt`, de quelques kilo-octets. Ce script a été donné dans la session du 04/12 :
+- pour `skill ls`, une ligne par skill perso ou du plugin, une ligne par autre plugin, les doublons ;
+- pour ccusage, les jours, puis les 15 plus grosses sessions.
+
+C'est ce résumé qui se colle, avec `/context`. L'étape 50 (`brain revue`) le remplacera.
 
 ```powershell
-Get-Content "$env:USERPROFILE\Documents\phase0-*.txt" -Raw -Encoding UTF8 | Set-Clipboard
+python "$env:USERPROFILE\Documents\resume-phase0.py"; notepad "$env:USERPROFILE\Documents\resume-phase0.txt"
 ```
 
 Puis, dans Claude Code : `/context`, et colle aussi sa sortie.
