@@ -2248,8 +2248,10 @@ git --version
 
 Dans Claude Code : `/context` (ce que coûtent les skills et les outils) et `/doctor`.
 
-**Phase 0 (étape 37, Bloc I)**, en lecture seule. Les trois premières commandes écrivent dans
-`Documents\phase0-mesure.txt`. Le banc d'essai prend quelques minutes.
+**Phase 0 (étape 37, Bloc I)**, en lecture seule. Chacune des trois premières commandes écrit dans son propre
+fichier, `Documents\phase0-*.txt`, donc elles peuvent tourner en même temps. Le banc d'essai prend plusieurs
+minutes. Tant qu'il tourne, `phase0-mesure.txt` reste ouvert et aucune autre commande ne peut y écrire (constaté le
+04/12).
 
 Le cerveau :
 
@@ -2266,8 +2268,8 @@ foreach ($cmd in 'doctor', 'context', 'tokens --hours 720', 'skill ls tout', 'ou
 Les plugins actifs, les hooks, les deux scripts cités par ton plan et la branche `refonte-rust` :
 
 ```powershell
-$o = "$env:USERPROFILE\Documents\phase0-mesure.txt"; $c = "$env:USERPROFILE\.claude"; $d = "$env:USERPROFILE\Documents\cerveau-dev"
-"`n===== plugins et hooks" | Out-File $o -Append -Encoding utf8
+$o = "$env:USERPROFILE\Documents\phase0-reglages.txt"; $c = "$env:USERPROFILE\.claude"; $d = "$env:USERPROFILE\Documents\cerveau-dev"
+"===== plugins et hooks" | Out-File $o -Encoding utf8
 $s = Get-Content "$c\settings.json" -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($s.enabledPlugins) { $s.enabledPlugins.PSObject.Properties | ForEach-Object { "plugin $($_.Name) = $($_.Value)" } | Out-File $o -Append -Encoding utf8 }
 if ($s.hooks) { $s.hooks.PSObject.Properties | ForEach-Object { "hook de settings.json : $($_.Name)" } | Out-File $o -Append -Encoding utf8 }
@@ -2281,13 +2283,14 @@ git -C $d branch --list refonte-rust 2>&1 | Out-File $o -Append -Encoding utf8
 ccusage sur 30 jours. Cette commande télécharge ccusage 20.1.2 par npm et l'exécute : passe-la si tu ne veux pas.
 
 ```powershell
-$o = "$env:USERPROFILE\Documents\phase0-mesure.txt"; "`n===== ccusage" | Out-File $o -Append -Encoding utf8; npx.cmd -y ccusage@20.1.2 daily --since 20261104 2>&1 | Out-File $o -Append -Encoding utf8; npx.cmd -y ccusage@20.1.2 session --since 20261104 2>&1 | Out-File $o -Append -Encoding utf8
+$o = "$env:USERPROFILE\Documents\phase0-ccusage.txt"; "===== ccusage" | Out-File $o -Encoding utf8; npx.cmd -y ccusage@20.1.2 daily --since 20261104 2>&1 | Out-File $o -Append -Encoding utf8; npx.cmd -y ccusage@20.1.2 session --since 20261104 2>&1 | Out-File $o -Append -Encoding utf8
 ```
 
-Le résultat, copié pour me le coller (ou joins le fichier) :
+Les trois fichiers, copiés pour me les coller (ou joins-les) une fois que la fenêtre du premier bloc a rendu la
+main :
 
 ```powershell
-Get-Content "$env:USERPROFILE\Documents\phase0-mesure.txt" -Raw -Encoding UTF8 | Set-Clipboard
+Get-Content "$env:USERPROFILE\Documents\phase0-*.txt" -Raw -Encoding UTF8 | Set-Clipboard
 ```
 
 Puis, dans Claude Code : `/context`, et colle aussi sa sortie.
