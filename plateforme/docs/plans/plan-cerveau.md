@@ -71,8 +71,8 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
     Idées reprises, pas le code : khoj est sous AGPL.
 11. **Les skills : trier, combler, acquérir** (04/12, Bloc I du §9), quatre étapes, de 37 à 40 :
     - mesurer ton PC (toi) ;
-    - couper les plugins et skills qui ne servent pas (toi, puis `brain eco --plugins`) ;
-    - combler la vidéo, la finance et la vente (tes skills perso) ;
+    - couper les plugins et skills qui ne servent pas (toi ; liste faite le 04/12 : 5 gardés, 47 coupés) ;
+    - combler la finance (**faite le 04/12** : skill perso `finance-micro-entreprise`), puis la vidéo et la vente ;
     - acquérir seul une skill qui manque : **fait le 04/12** (`brain acquerir`, 8.53.0).
 
 ## 1. Ce que tu as demandé
@@ -118,6 +118,7 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
 | 03/12 | « Go étape 24 » | Étape 26 du déménagement faite (cerveau 8.49.0) : qui prévenir (`organismes.csv`), lettres à compléter, état des lieux par logement, départ d'un logement-foyer ; 20 démarches et 14 organismes sur fiches officielles lues |
 | 03/12 | « Go étape 25 » | Étape 27 du déménagement faite (cerveau 8.50.0) : inventaire et volume, utilitaire et trajets, box, cartons au marqueur, « où est… », devis à volume égal, jour J. Tes réponses : meubles en partie au foyer, un box, utilitaire à choisir, étiquettes au marqueur |
 | 03/12 | « Go étape 26 » | Étape 28 du déménagement faite (cerveau 8.51.0) : budget prévu et réel, qui doit combien à qui au centime, activité à part ; aides posées en questions avec leur fiche (aide au logement, FSL, Loca-Pass, Visale, chèque énergie, prime). Tes réponses : prises en compte hors du dépôt |
+| 04/12 | « shopify et seo seulement, commence par la finance, micro-entreprise » | Étape 38 : 5 plugins gardés, 47 à couper (liste dans le Bloc I) ; étape 39 : skill perso `finance-micro-entreprise` faite (`skills-perso/`) ; vidéo et vente ensuite |
 | 04/12 | Un plan pour moins de tokens avec autant de skills, combler les manques et acquérir seul les skills ; « d'accord avec tes recommandations, commence l'étape 4 » | Bloc I, étapes 37 à 40 (E32, E33) ; étape 40 faite (8.53.0) : `brain acquerir` |
 | 03/12 | « Fusionne tout les chose de claude et comite » | Les huit PR ouvertes réunies (#53 à #60) : le 29/02 d'une année bissextile, `test_temps` indépendant du calendrier, le rappel plus juste, la recherche filtrée, le conseil et le déménagement. Quatre « étape 23 » renumérotées : conseil 23 et rappel 24 (déjà dans `main`), déménagement 25 à 29, khoj 30 à 36 (Bloc H) ; une version par étape faite, jusqu'à 8.52.0 |
 
@@ -1987,18 +1988,49 @@ des skills), l'auditeur (étape 18), la veille sur ce qui ne sert pas (`brain ec
 **Étape 37 — Mesurer sur ton PC** (toi). `brain eco`, `brain context`, `brain skill ls`, puis `/context` dans
 Claude Code ; les chiffres de départ notés dans le cerveau. À faire.
 
-**Étape 38 — Couper ce qui ne sert pas** (toi dans claude.ai, puis `brain eco --plugins`).
-- Les plugins claude.ai hors de tes usages : la liste est à faire d'après ta réponse (Shopify, Fortnite, vidéo,
-  vente, juridique…). Proposé : un seul plugin Shopify ; legal, commercial-legal, human-resources, finance,
-  cv-builder et kindle-companion coupés si tu ne t'en sers pas.
-- Les copies de l'ancienne installation dans `~/.claude/skills` (obsidian, recherche, securite, replica, youtube,
-  ecommerce, logo-design, en double avec le plugin) : probable, à vérifier avec `brain skill ls`.
+**Étape 38 — Couper ce qui ne sert pas** (toi, dans claude.ai). Ta réponse du 04/12 : « shopify et seo seulement ».
+Liste faite le 04/12 sur les 52 plugins de ton compte (lus dans une session cloud) :
+- Gardés, 5 plugins et 36 skills :
+  - shopify-plugin : outils Shopify officiels (documentation, GraphQL, Liquid) ;
+  - ecom : catalogue et SEO d'une boutique Shopify ;
+  - seo-audit : audit SEO et Search Console ;
+  - liquid-lsp : aide à l'écriture du Liquid, sans skill ;
+  - playwright : navigateur, sans skill.
+- Coupés, 47 plugins et 476 skills, dans claude.ai, Personnaliser → Plugins, interrupteur « Disable plugin ». Claude
+  Code les retire à son prochain démarrage, et le même interrupteur les remet.
+  - Les cinq autres plugins Shopify, faits pour créer des apps ou des thèmes : shopify-app-builder, shopify-devkit,
+    storefront-theme-kit, liquid-skills, shopify-polaris.
+  - Les autres plugins de SEO : searchfit-seo, et ceux qui font aussi du SEO en plus de leur métier : marketing,
+    brightdata-plugin, nimble.
+  - Tous les autres : adspirer-ads-agent, agent-estimate, analytics-skills, assistantlabs, brand-voice, canva,
+    caveman, commercial-legal, common-room, cowork-plugin-management, customer-support, cv-builder, data, design,
+    desktop-commander, engineering, enterprise-search, figma, finance, human-resources, humanizer, kindle-companion,
+    learn-with-coursera, legal, noibu, operations, pdf-viewer, postiz, product-management, product-tracking-skills,
+    productivity, sales, seal-copilot, supermetrics-marketing, unreal-engine-skills-for-claude-code, vercel, vpai,
+    writing-skills.
+- Skills perso de claude.ai à éteindre (Personnaliser → Skills) : ecommerce-dropshipping, seo-marketing,
+  business-vente-funnel et video, que cerveau-ecommerce dit remplacer.
+- Ensuite, sur ton PC : `brain eco --plugins` pour les plugins installés sans claude.ai et jamais utilisés depuis
+  30 jours, s'il en reste.
 
-Réussi quand chaque skill restante garde sa description dans la liste. À faire.
+Réussi quand chaque skill restante garde sa description dans la liste (`/context` le montre). À faire (toi).
 
-**Étape 39 — Combler les manques** (tes skills perso claude.ai, écrites dans une session, importées par toi) :
-vidéo et montage, finance (marges, trésorerie, fiscalité avec ses articles de loi), vente. À donner : l'ordre, et
-ton statut (micro-entreprise, SASU, EURL…), dont dépendent les articles de loi. À faire.
+**Étape 39 — Combler les manques** (tes skills perso claude.ai, écrites dans une session, importées par toi). Ta
+réponse du 04/12 : la finance d'abord ; tu es en micro-entreprise.
+- Finance : skill `finance-micro-entreprise`, **faite le 04/12**.
+  - Fichiers : la source dans `skills-perso/`, l'archive à importer faite par `skills-perso/emballer.py`, les tests
+    dans `tests/test_skills_perso.py`.
+  - Elle ne refait pas ce que la skill ecommerce du cerveau a déjà (marge par commande, trésorerie sur 13 semaines).
+  - Elle ajoute un calculateur (`scripts/micro.py`) : ce que prend l'URSSAF, ce qui reste, la somme à mettre de
+    côté, l'impôt avec ou sans versement libératoire, et la date à laquelle les seuils de TVA et de CA seront
+    atteints.
+  - Elle explique aussi la CFE, les registres, les factures, les échéances, et quand regarder vers une société.
+  - Les valeurs de 2026 ont été vérifiées le 04/12, chacune avec son article et sa source. Celles qu'elle partage
+    avec la skill ecommerce sont identiques, et un test les compare : les deux se mettent à jour ensemble, chaque
+    janvier.
+- Vidéo, puis vente : à faire.
+- À faire par toi : importer l'archive dans claude.ai (Personnaliser → Skills → Ajouter), puis lui donner ton profil
+  une fois (activité, date de début, ACRE, versement libératoire, CA de l'année).
 
 **Étape 40 — Acquérir une skill qui manque** (cerveau 8.53.0) : **faite le 04/12**. Les étapes 29 et 31 à 36 prennent
 chacune la version suivante (8.54.0 à 8.60.0).

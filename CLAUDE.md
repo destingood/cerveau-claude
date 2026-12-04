@@ -2,7 +2,9 @@
 
 Ce dépôt est le plugin « cerveau » de Claude Code (mémoire persistante), à la racine. `plateforme/` est un projet
 à part, avec son propre `CLAUDE.md` et sa propre CI ; `fortnite-ile/` et `fortnite-arene-prestige/` sont des
-projets de l'utilisateur. Plan unique, plugin compris : `plateforme/docs/plans/plan-cerveau.md` (Bloc E = cerveau 4D).
+projets de l'utilisateur ; `skills-perso/` garde la source de ses skills perso de claude.ai (archive à importer :
+`python skills-perso/emballer.py <skill> <dossier>`), que le plugin ne charge pas. Plan unique, plugin compris :
+`plateforme/docs/plans/plan-cerveau.md` (Bloc E = cerveau 4D).
 
 ## Carte
 
@@ -26,7 +28,7 @@ projets de l'utilisateur. Plan unique, plugin compris : `plateforme/docs/plans/p
   wiki `test_wiki`, `test_wiki_conflits` · vue 3D `test_vue3d` · réglages `test_page_reglages` ·
   skills `test_skills_regroupees`, `test_scripts_skills`, `test_declencheurs` · regrouper `test_regroupe` · pertes `test_pertes` ·
   partage `test_partage`, `test_echange`, `test_commun` · e-commerce `test_ecommerce`, `test_boutique` ·
-  temps `test_temps`, `test_justesse` · filtres de la recherche `test_filtres` · sessions et journal des textes `test_oubli_session` · « retiens que… » rapide `test_retiens_vite` · déménagement `test_demenagement`, `test_demarches`, `test_logistique`, `test_budget` · protection `test_protection` · serveur MCP `test_serveur_mcp` · acquisition de skills `test_acquerir`.
+  temps `test_temps`, `test_justesse` · filtres de la recherche `test_filtres` · sessions et journal des textes `test_oubli_session` · « retiens que… » rapide `test_retiens_vite` · déménagement `test_demenagement`, `test_demarches`, `test_logistique`, `test_budget` · protection `test_protection` · serveur MCP `test_serveur_mcp` · acquisition de skills `test_acquerir` · skills perso `test_skills_perso`.
 
 ## Règles
 
