@@ -36,6 +36,7 @@ Pages des amis : s'en servir, les citer ; pour compléter, écrire sa propre pag
 | Échange : état · ce qui partirait · accord d'envoi (après le oui de l'utilisateur) · réception | `echange` · `echange apercu` · `echange oui\|non` · `echange recevoir oui\|non` |
 | Skills reçues : liste · détail · adopter (devient une skill perso) · approuver ses scripts — toujours sur le oui de l'utilisateur | `echange liste` · `echange voir <ami/nom>` · `echange adopter <ami/nom> --oui [--scripts] [--empreinte …]` · `echange approuver <ami/nom> --oui [--empreinte …]` |
 | Mes skills : partager une skill écrite à la main · en garder une pour soi · la proposer pour le plugin | `echange partager\|garder\|proposer <nom> [--non]` |
+| Skill qui manque (GitHub, prompts.chat, dossier) : chercher · installer (quarantaine, audit ; seule si « sûre ») · accepter une « à vérifier », après le oui de l'utilisateur · liste · mettre à jour · retirer | `acquerir chercher "…"` · `acquerir installer <source>` · `acquerir accepter <nom> --empreinte …` · `acquerir liste` · `acquerir maj [nom]` · `acquerir retirer <nom> [--precedente]` |
 | Propriétaire du plugin : candidates · faire entrer une skill dans le plugin · retours des membres | `echange propositions` · `echange promouvoir <ami/nom> --vers <dossier>` · `echange retours` |
 
 Part dans l'échange (après `echange oui`) : les skills rédigées par le cerveau, celles désignées par `partager`, les

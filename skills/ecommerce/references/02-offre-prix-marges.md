@@ -59,9 +59,10 @@ services [FAIT — impots.gouv.fr, BOFiP 2026 ; le seuil unique de 25 000 € n'
 30/06/2028 ; à partir du 01/01/2027, la référence devient « TVA non applicable, article L. 233-3 du CIBS »
 [FAIT — ordonnances 2025-1247 et 2026-671, BOFiP du 07/10/2026].
 
-**Marketplaces à partir de 2027** : les plateformes de mise en relation (Etsy, Vinted, Amazon…) prélèveront
-cotisations et impôt à la source et verseront des montants nets (CSS, art. L613-6-1) [FAIT ; date de démarrage à
-confirmer par arrêté] → prévoir le décalage de trésorerie.
+**Marketplaces à partir de 2027** : les plateformes numériques (Etsy, Vinted, Amazon…) prélèveront les cotisations
+à la source sur le CA réalisé dès le 01/01/2027 et verseront des montants nets (CSS, art. L613-6 et L613-6-1 ;
+urssaf.fr, 14/09/2026) [FAIT ; un arrêté doit fixer un délai après le début d'activité sur une plateforme ; report à
+2028 pour la vente de biens voté au Sénat, non définitif au 04/12/2026] → prévoir le décalage de trésorerie.
 
 **Prix plancher** : le prix TTC qui garantit la marge visée après tous les frais (`--marge-cible`). N'écris jamais
 de seuil fiscal ni de taux de cotisation de mémoire : reprends ce tableau en le datant, ou vérifie en direct.
