@@ -252,6 +252,38 @@ def cmd_skill(a):
         die("usage : brain skill [ls | test \"message\" | check | new <nom> -d \"…\" | trig <nom> \"déclencheur\" …]")
 
 
+def cmd_acquerir(a):
+    """Skill qui manque : chercher, installer (quarantaine, audit), accepter, liste, maj, retirer (acquerir.py)."""
+    from . import acquerir
+    act, args = a.action or "liste", list(a.args)
+    one = args[0] if len(args) == 1 else None
+    if act == "chercher":
+        if not args:
+            die('usage : brain acquerir chercher "ce que la skill doit savoir faire" [--hors-ligne] [-n 5]')
+        code, lines = acquerir.chercher(" ".join(args), reseau=not a.hors_ligne, n=a.n)
+    elif act == "installer":
+        if not one:
+            die("usage : brain acquerir installer <source> [--forcer] — github:<propriétaire>/<dépôt>[/<chemin>][@<ref>], "
+                "adresse github.com, prompts.chat:<id> ou dossier local")
+        code, lines = acquerir.installer(one, forcer=a.forcer)
+    elif act in ("voir", "accepter"):
+        if not one:
+            die(f"usage : brain acquerir {act} <nom>" + (" --empreinte <empreinte montrée>" if act == "accepter" else ""))
+        code, lines = acquerir.voir(one) if act == "voir" else acquerir.accepter(one, a.empreinte)
+    elif act == "retirer":
+        if not one:
+            die("usage : brain acquerir retirer <nom> [--precedente]")
+        code, lines = acquerir.retirer(one, precedente=a.precedente)
+    elif act == "maj":
+        if len(args) > 1:
+            die("usage : brain acquerir maj [nom] [--forcer]")
+        code, lines = acquerir.maj(one, forcer=a.forcer)
+    else:
+        code, lines = acquerir.liste()
+    print("\n".join(lines))
+    return code
+
+
 def cmd_outils(a):
     import time
     from . import outils

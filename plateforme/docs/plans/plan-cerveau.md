@@ -69,6 +69,11 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
     - les personas.
 
     Idées reprises, pas le code : khoj est sous AGPL.
+11. **Les skills : trier, combler, acquérir** (04/12, Bloc I du §9), quatre étapes, de 37 à 40 :
+    - mesurer ton PC (toi) ;
+    - couper les plugins et skills qui ne servent pas (toi, puis `brain eco --plugins`) ;
+    - combler la vidéo, la finance et la vente (tes skills perso) ;
+    - acquérir seul une skill qui manque : **fait le 04/12** (`brain acquerir`, 8.53.0).
 
 ## 1. Ce que tu as demandé
 
@@ -113,6 +118,7 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
 | 03/12 | « Go étape 24 » | Étape 26 du déménagement faite (cerveau 8.49.0) : qui prévenir (`organismes.csv`), lettres à compléter, état des lieux par logement, départ d'un logement-foyer ; 20 démarches et 14 organismes sur fiches officielles lues |
 | 03/12 | « Go étape 25 » | Étape 27 du déménagement faite (cerveau 8.50.0) : inventaire et volume, utilitaire et trajets, box, cartons au marqueur, « où est… », devis à volume égal, jour J. Tes réponses : meubles en partie au foyer, un box, utilitaire à choisir, étiquettes au marqueur |
 | 03/12 | « Go étape 26 » | Étape 28 du déménagement faite (cerveau 8.51.0) : budget prévu et réel, qui doit combien à qui au centime, activité à part ; aides posées en questions avec leur fiche (aide au logement, FSL, Loca-Pass, Visale, chèque énergie, prime). Tes réponses : prises en compte hors du dépôt |
+| 04/12 | Un plan pour moins de tokens avec autant de skills, combler les manques et acquérir seul les skills ; « d'accord avec tes recommandations, commence l'étape 4 » | Bloc I, étapes 37 à 40 (E32, E33) ; étape 40 faite (8.53.0) : `brain acquerir` |
 | 03/12 | « Fusionne tout les chose de claude et comite » | Les huit PR ouvertes réunies (#53 à #60) : le 29/02 d'une année bissextile, `test_temps` indépendant du calendrier, le rappel plus juste, la recherche filtrée, le conseil et le déménagement. Quatre « étape 23 » renumérotées : conseil 23 et rappel 24 (déjà dans `main`), déménagement 25 à 29, khoj 30 à 36 (Bloc H) ; une version par étape faite, jusqu'à 8.52.0 |
 
 ## 2. Comment l'audit a été fait, et ses limites
@@ -1568,7 +1574,7 @@ Ce qui était prévu :
    à vérifier à l'étape. Chaque aide possible devient un à-faire avec sa date limite.
 - Tests : soldes entre 2 et 4 personnes, écart prévu-réel, aucune aide proposée hors de ses conditions.
 
-**Étape 29 — Après, et la preuve** (S à M, 8.53.0).
+**Étape 29 — Après, et la preuve** (S à M, 8.54.0).
 1. De J+1 à J+60 : ce qui a un délai après le déménagement (certificat d'immatriculation, dépôt de garantie, prime) ;
    `demenagement.py bilan` : fait, en retard, prévu contre réel.
 2. Mémoire à jour : les souvenirs qui portent l'ancienne adresse ou un ancien contrat sont listés, et remplacés après
@@ -1726,7 +1732,7 @@ La skill `/brain` et le README sont générés (`install.write_brain_skill`, `pu
     fin n'est plus avant le début. L'échec se produit aussi sans cette étape. Corrigé dans `main` par la PR #54 (la
     fin est la veille du début enregistré), reçu ici par la fusion de `main`.
 
-**Étape 31 — Le wiki interrogeable par passages** (cerveau 8.54.0). Vient de `markdown_to_entries.py`,
+**Étape 31 — Le wiki interrogeable par passages** (cerveau 8.55.0). Vient de `markdown_to_entries.py`,
 `text_to_entries.py` et des outils `regex_search_files`, `view_file` et `list_files` de khoj (`helpers.py:3267`,
 `utils/helpers.py:490`). Taille M.
 
@@ -1777,7 +1783,7 @@ d'un bloc. Le but : Claude lit le bon passage, avec sa ligne, au lieu du fichier
 - Fini quand : sur le wiki d'essai, le bon passage est dans les 5 premiers pour 18 questions sur 20 au moins. La
   réindexation d'un wiki de 500 pages où une seule a changé prend moins d'une seconde.
 
-**Étape 32 — Pages proches et modifications proposées** (cerveau 8.55.0). Vient de la vue « Similar Documents » et des
+**Étape 32 — Pages proches et modifications proposées** (cerveau 8.56.0). Vient de la vue « Similar Documents » et des
 modifications proposées (`<khoj_edit>`) du module Obsidian de khoj (`similar_view.ts`, `interact_with_files.ts`).
 Taille M.
 
@@ -1808,7 +1814,7 @@ Taille M.
 - Fini quand : aucune page écrite à la main n'est changée sans ton accord (vérifié sur un wiki d'essai après un rêve, un
   `regroupe --appliquer` et une ingestion).
 
-**Étape 33 — Le rappel « récent + pertinent », mesuré** (cerveau 8.56.0). Vient de `pull_memories` et `search_memories`
+**Étape 33 — Le rappel « récent + pertinent », mesuré** (cerveau 8.57.0). Vient de `pull_memories` et `search_memories`
 de khoj (`adapters/__init__.py:2292`). Taille S. Livrée seulement si la mesure la confirme, comme les piliers de
 l'étape 12.
 
@@ -1838,7 +1844,7 @@ l'étape 12.
 - Tests : `test_rappel`, `test_demarrage`, `test_consommation`, `test_hooks_situations` (session automatique : pas de
   rappel de mémoriser).
 
-**Étape 34 — Une recherche approfondie plus rigoureuse** (skill `recherche`, cerveau 8.57.0). Vient de la boucle de
+**Étape 34 — Une recherche approfondie plus rigoureuse** (skill `recherche`, cerveau 8.58.0). Vient de la boucle de
 recherche de khoj (`routers/research.py`, prompts `extract_questions` et `plan_function_execution`). Taille S-M.
 
 1. *Une question éclatée en 3 à 5 requêtes*, une notion par requête, sous plusieurs angles (qui, quoi, où, quand,
@@ -1863,7 +1869,7 @@ recherche de khoj (`routers/research.py`, prompts `extract_questions` et `plan_f
   - `test_declencheurs` (aucun faux déclenchement de plus) ;
   - la liste des skills sous 5 000 caractères.
 
-**Étape 35 — La veille sur demande, sans modèle** (cerveau 8.58.0). Vient des automatisations de khoj : une phrase en
+**Étape 35 — La veille sur demande, sans modèle** (cerveau 8.59.0). Vient des automatisations de khoj : une phrase en
 langage courant devient une tâche planifiée (`crontime_prompt`), avec le filtre « faut-il vraiment prévenir ? »
 (`to_notify_or_not`). Ici, tout est déterministe : aucun modèle (ta réponse du 03/12). Taille M-L.
 
@@ -1917,7 +1923,7 @@ langage courant devient une tâche planifiée (`crontime_prompt`), avec le filtr
 - Fini quand : une règle « page web » posée sur le serveur de test prévient une fois après un changement, et ne dit rien
   sans changement.
 
-**Étape 36 — Les personas** (cerveau 8.59.0). Vient des agents de khoj (`models/__init__.py:248`) : des consignes, des
+**Étape 36 — Les personas** (cerveau 8.60.0). Vient des agents de khoj (`models/__init__.py:248`) : des consignes, des
 outils permis, un savoir et une mémoire propres. Taille M-L.
 
 1. *Créer une persona* : `brain persona cree <nom> --consignes "…" --savoir <pages ou dossier du wiki | projet>
@@ -1958,6 +1964,72 @@ outils permis, un savoir et une mémoire propres. Taille M-L.
 
 Chaque étape est indépendante des blocs B à D.
 
+### Bloc I — Les skills : trier, combler, acquérir (étapes 37 à 40)
+
+Ta demande du 04/12 : consommer moins de tokens avec autant de skills et d'outils (sur ton PC, environ 130 skills,
+190 outils MCP et 938 souvenirs), combler les domaines qui manquent, et que le cerveau acquière seul une skill qui
+lui manque. Tes réponses du 04/12 : d'accord avec les recommandations (E32, E33), puis « commence l'étape 4 »
+(l'étape 40 ici).
+
+Mesuré le 04/12 dans une session cloud, donc sur ton compte claude.ai et pas sur ton PC (aucun dossier de ton PC
+n'est ouvert aux sessions cloud) :
+- 49 sources, 580 skills et 68 commandes ; leurs descriptions feraient environ 73 000 tokens si toutes étaient
+  chargées (estimation haute : certaines copies sont comptées deux fois) ;
+- Claude Code n'en montre qu'une trentaine avec leur description, les autres par leur seul nom : elles ne se
+  déclenchent presque plus d'elles-mêmes ;
+- doublons de thème : 7 plugins Shopify (81 skills), 5 sources SEO, 5 de données marketing, deux skills de
+  navigateur qui se recouvrent.
+
+Une partie du plan proposé existait déjà : le tri (`brain eco`, `--plugins`, `--refuser`), le routeur (le réflexe
+des skills), l'auditeur (étape 18), la veille sur ce qui ne sert pas (`brain eco --plugins-auto`) et le cerveau en
+4D (Bloc E). Restent ces quatre étapes.
+
+**Étape 37 — Mesurer sur ton PC** (toi). `brain eco`, `brain context`, `brain skill ls`, puis `/context` dans
+Claude Code ; les chiffres de départ notés dans le cerveau. À faire.
+
+**Étape 38 — Couper ce qui ne sert pas** (toi dans claude.ai, puis `brain eco --plugins`).
+- Les plugins claude.ai hors de tes usages : la liste est à faire d'après ta réponse (Shopify, Fortnite, vidéo,
+  vente, juridique…). Proposé : un seul plugin Shopify ; legal, commercial-legal, human-resources, finance,
+  cv-builder et kindle-companion coupés si tu ne t'en sers pas.
+- Les copies de l'ancienne installation dans `~/.claude/skills` (obsidian, recherche, securite, replica, youtube,
+  ecommerce, logo-design, en double avec le plugin) : probable, à vérifier avec `brain skill ls`.
+
+Réussi quand chaque skill restante garde sa description dans la liste. À faire.
+
+**Étape 39 — Combler les manques** (tes skills perso claude.ai, écrites dans une session, importées par toi) :
+vidéo et montage, finance (marges, trésorerie, fiscalité avec ses articles de loi), vente. À donner : l'ordre, et
+ton statut (micro-entreprise, SASU, EURL…), dont dépendent les articles de loi. À faire.
+
+**Étape 40 — Acquérir une skill qui manque** (cerveau 8.53.0) : **faite le 04/12**. Les étapes 29 et 31 à 36 prennent
+chacune la version suivante (8.54.0 à 8.60.0).
+- Commande `brain acquerir chercher | installer | voir | accepter | liste | maj | retirer` (`brainkit/acquerir.py`,
+  `acquerir_sources.py`). Codes de sortie : 0 fait, 1 attend ton oui, 2 refusée, 3 erreur.
+- Pas une skill de plus : une fiche de securite (`skills/securite/acquerir/fiche.md`), qui renvoie à l'auditeur. La
+  liste des 25 skills passe de 4 996 à 4 998 caractères, sous son plafond de 5 000 : la description de securite dit
+  aussi « trouver et installer une skill tierce » et perd « connexion », et 11 déclencheurs s'ajoutent hors de la
+  liste (`metadata.triggers`).
+- `chercher` montre d'abord ce que tu as déjà (skills perso, plugins, compte claude.ai), puis prompts.chat et GitHub ;
+  les textes des sites sont nettoyés et présentés comme des données.
+- Sources : GitHub (la branche est résolue une fois en commit, l'arbre lu en une demande, chaque fichier à ce
+  commit, à une adresse construite par le cerveau et jamais reprise d'une réponse), prompts.chat (`get_skill`),
+  dossier local. Bornes : 200 fichiers, 1 Mo chacun, 10 Mo en tout. Un dépôt sans chemin liste ses skills.
+- Rien n'est lancé : les octets vont en quarantaine (`acquerir/quarantaine/`), puis à l'audit de l'étape 18, plus ce
+  que la lecture a écarté (lien symbolique ou chemin qui sort du dossier : refusée ; sous-module, fichier trop gros
+  ou nom impossible sous Windows : à vérifier).
+- Verdicts (E32) : sûre, installée seule dans `~/.claude/skills/<nom>/` (réglage `acquerir.auto`) ; à vérifier,
+  gardée en quarantaine jusqu'à `accepter <nom> --empreinte <e>` après ton oui, l'accord étant lié aux octets
+  montrés ; refusée, jamais (aucune option ne force), la source notée.
+- Trace : registre `acquerir/registre.json` (source, commit, empreinte, verdict, accord) ; marque `.cerveau-acquise`
+  (une skill acquise n'est jamais envoyée par l'échange comme si elle était à toi) ; fiche « reference » dans le
+  cerveau, remplacée à chaque mise à jour, terminée au retrait.
+- Retour arrière : `retirer` met le dossier de côté (`acquerir/retirees/`), `retirer --precedente` remet la version
+  d'avant la dernière mise à jour. Jamais écrasées : une skill à toi, un nom de skill du cerveau, une skill acquise
+  modifiée chez toi (sauf `--forcer`, ta version devenant la version d'avant).
+- Tests : nouveau `tests/test_acquerir.py` (42 vérifications ; GitHub et prompts.chat simulés, vraie commande sur des
+  dossiers locaux) ; `test_skills_regroupees` (6 phrases mènent à securite, 4 n'y mènent pas, la fiche est liée).
+- Pas fait : les outils en ligne de commande (paquets npm ou pip) par le même circuit ; le repérage d'une lacune par
+  un hook (c'est Claude qui la repère, guidé par la fiche) ; le catalogue skills.sh (find-skills), non branché.
+
 ## 10. Décisions demandées
 
 | # | Décision | Ma recommandation |
@@ -1993,6 +2065,8 @@ Chaque étape est indépendante des blocs B à D.
 | E29 | Ce que voit une persona (étape 36) | Ses souvenirs, ton profil et tes préférences générales, jamais « perso » sans demande ; ses souvenirs restent hors du rappel principal |
 | E30 | Où arrivent les résultats de la veille (étape 35) | Au démarrage suivant (3 lignes au plus, rien sans résultat), dans la page « Cerveau » et dans `brain veille ls`. Pas de notification Windows |
 | E31 | Ordre du Bloc H | 30, 31, 32, puis 33 et 34, puis 35 et 36 |
+| E32 | Liberté de l'acquisition (étape 40) | **Tranché le 04/12** : « sûre » s'installe seule, avec une trace et un retour arrière ; « à vérifier » attend ton oui ; « refusée » jamais |
+| E33 | Où ranger les nouvelles skills (Bloc I) | **Tranché le 04/12** : l'acquisition dans le plugin (code et tests), en fiche de securite pour tenir sous le plafond de la liste ; vidéo, finance et vente dans tes skills perso claude.ai |
 
 Toujours ouvertes depuis le plan v2 : D4 (ton nom dans l'historique public), D5 (ordre des domaines),
 D6 (ta boutique), D7 (réseaux sociaux visés), D8 (canal des approbations), D9 (modèle local),

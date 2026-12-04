@@ -150,6 +150,9 @@ DEFAULT_CONFIG = {
     # empreintes approuvées). `partager` / `garder` : skills écrites à la main à envoyer / skills à ne jamais envoyer.
     "echange": {"envoi": None, "reception": "oui", "declencheurs": "oui", "partager": [], "garder": [], "proposees": [],
                 "scripts": {}, "acceptees": {}},
+    # Skills d'un tiers (`brain acquerir`, brainkit/acquerir.py) : quarantaine, audit, puis `auto` installe seule celle
+    # que l'audit juge « sûre » (false : elle attend `accepter`, comme une « à vérifier ») ; une « refusée », jamais.
+    "acquerir": {"auto": True},
 }
 
 

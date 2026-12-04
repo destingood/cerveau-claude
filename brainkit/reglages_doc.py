@@ -61,6 +61,9 @@ SECTIONS = {
     "echange": ("L'échange de skills",
                 "Entre membres du cerveau commun (`brain echange`) : rien ne part sans ton oui, aucun script ne tourne "
                 "sans ton accord."),
+    "acquerir": ("Les skills acquises",
+                 "Une skill qui manque, trouvée sur GitHub ou prompts.chat (`brain acquerir`) : lue sans rien lancer, "
+                 "mise en quarantaine, auditée, version épinglée, tracée dans le cerveau, et retirable."),
     "auto": ("La veille automatique", "`brain auto` : entretien, sauvegarde et synchro quand Claude n'est pas ouvert."),
     "commun": ("Le cerveau commun", "Le dépôt partagé avec tes amis (`brain commun`)."),
     "publish": ("La publication du plugin", "Réglages locaux de `brain publish` (jamais publiés)."),
@@ -260,6 +263,9 @@ TEXTES = {
     "echange.scripts": "Empreintes des scripts de skills reçues que tu as approuvés : un script ne tourne jamais sans "
                        "ton accord. Se gère avec `brain echange`, pas à la main.",
     "echange.acceptees": "Skills d'amis que tu as adoptées. Se gère avec `brain echange`, pas à la main.",
+    # --- acquerir
+    "acquerir.auto": "Installer seule une skill d'un tiers que l'audit juge « sûre » (`brain acquerir installer`) ; "
+                     "false : elle attend ton oui, comme une « à vérifier ». Une « refusée » n'est jamais installée.",
     # --- hors des défauts
     "auto.enabled": "Veille automatique (`brain auto`, lancée toutes les 30 min par la tâche planifiée sous Windows). "
                     "false la coupe sans retirer la tâche.",

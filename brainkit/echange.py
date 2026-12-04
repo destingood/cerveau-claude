@@ -158,9 +158,9 @@ def _show(name) -> str:
 # ------------------------------------------------------------------------------------------ mes skills (envoi)
 def local_skills() -> list:
     """Skills personnelles d'ici → [{"name", "dir", "appris"}] : ni celles d'un plugin ou du compte claude.ai, ni les
-    copies posées par le cerveau classique, ni celles adoptées d'un ami."""
+    copies posées par le cerveau classique, ni celles adoptées d'un ami ou acquises d'un tiers (`brain acquerir`)."""
     from .apprendre import MARK
-    from .skills import COPY_MARK, NAME_RE, SKILLS_DIR
+    from .skills import ACQUIRED_MARK, COPY_MARK, NAME_RE, SKILLS_DIR
     out = []
     try:
         dirs = sorted(d for d in SKILLS_DIR.iterdir() if d.is_dir() and not d.is_symlink())
@@ -169,7 +169,7 @@ def local_skills() -> list:
     for d in dirs:
         if d.name == "synced" or d.name[:1] in "._" or not NAME_RE.match(d.name) or not (d / "SKILL.md").is_file():
             continue
-        if (d / COPY_MARK).exists() or (d / ADOPTED).exists():
+        if (d / COPY_MARK).exists() or (d / ADOPTED).exists() or (d / ACQUIRED_MARK).exists():
             continue
         out.append({"name": d.name, "dir": d, "appris": (d / MARK).exists()})
     return out

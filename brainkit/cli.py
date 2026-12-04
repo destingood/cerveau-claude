@@ -39,9 +39,9 @@ def _plus_tard(module, names):
     "cmd_regroupe cmd_consolidate cmd_dream cmd_export cmd_viz cmd_vues cmd_stats cmd_doctor cmd_backup "
     "cmd_history cmd_restore")
 (cmd_bench, cmd_neurone, cmd_tokens, cmd_optimize, cmd_eco, cmd_delegation, cmd_apprendre, cmd_compact,
- cmd_prompts, cmd_skill, cmd_outils, cmd_pc) = _plus_tard("cli_outils",
+ cmd_prompts, cmd_skill, cmd_acquerir, cmd_outils, cmd_pc) = _plus_tard("cli_outils",
     "cmd_bench cmd_neurone cmd_tokens cmd_optimize cmd_eco cmd_delegation cmd_apprendre cmd_compact cmd_prompts "
-    "cmd_skill cmd_outils cmd_pc")
+    "cmd_skill cmd_acquerir cmd_outils cmd_pc")
 (cmd_echange, cmd_wiki, cmd_auto, cmd_boutique, cmd_commun, cmd_import) = _plus_tard("cli_partage",
     "cmd_echange cmd_wiki cmd_auto cmd_boutique cmd_commun cmd_import")
 (cmd_oublier_session,) = _plus_tard("oubli", "cmd_oublier_session")
@@ -351,6 +351,20 @@ def build_parser():
     s.add_argument("--body-file")
     s.add_argument("--force", action="store_true", help="remplacer une skill existante (trig : la liste)")
     s.add_argument("--no-memory", action="store_true", help="ne pas créer de fiche dans le cerveau")
+    s = cmd("acquerir", cmd_acquerir, "skill qui manque : chercher \"besoin\" (ce que tu as déjà, prompts.chat, GitHub) · "
+            "installer <source> (lue sans rien lancer, quarantaine, audit ; installée seule si « sûre ») · voir <nom> · "
+            "accepter <nom> --empreinte … (« à vérifier », après le oui de l'utilisateur) · liste · maj [nom] · "
+            "retirer <nom> [--precedente] — codes : 0 fait, 1 attend l'utilisateur, 2 refusée, 3 erreur",
+            ["acquisition"])
+    s.add_argument("action", nargs="?", default="liste",
+                   choices=["chercher", "installer", "voir", "accepter", "liste", "maj", "retirer"])
+    s.add_argument("args", nargs="*")
+    s.add_argument("--empreinte", help="accepter : l'empreinte montrée par installer ou voir")
+    s.add_argument("--precedente", action="store_true", help="retirer : remettre la version d'avant la dernière mise à jour")
+    s.add_argument("--forcer", action="store_true", help="installer, maj : remplacer une skill acquise modifiée chez toi "
+                   "(ta version est gardée comme version d'avant)")
+    s.add_argument("--hors-ligne", action="store_true", help="chercher : seulement dans tes skills, sans réseau")
+    s.add_argument("-n", type=_positive(int, 5), default=5, help="chercher : résultats par site (défaut 5)")
     s = cmd("outils", cmd_outils, "connecteurs et serveurs MCP branchés (Gmail, Agenda, Shopify…) : ls (état), test "
             "\"message\" (lequel le réflexe proposerait), trig <connecteur> \"phrase\" … (en ajouter), scan [n] (relire "
             "les n derniers transcripts)", ["outil", "connecteurs", "connecteur"])
