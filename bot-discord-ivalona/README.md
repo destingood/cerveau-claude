@@ -124,8 +124,9 @@ d'autre de ton compte GitHub. Pour couper les mises à jour automatiques sans co
 
 **Publier une version** : change le code dans ce dossier, monte `version` dans `package.json` (et
 `package-lock.json`), écris ce qu'elle apporte en tête de `NOUVEAUTES.md` (un test vérifie les deux), puis pousse
-le dossier sur la branche `main` de `bot-ivalona`. Le bot la signale dans les logs ; elle s'installe quand un
-admin tape `/maj`.
+le dossier sur une branche `claude/version-x.y.z` de `bot-ivalona` et ouvre une PR vers `main`. Le
+propriétaire du dépôt la relit et la fusionne : c'est ce qui publie la version. Le bot la signale dans les logs ;
+elle s'installe quand un admin tape `/maj`.
 
 ## Toutes les commandes
 

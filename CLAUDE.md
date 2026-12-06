@@ -4,7 +4,8 @@ Ce dépôt est le plugin « cerveau » de Claude Code (mémoire persistante), à
 à part, avec son propre `CLAUDE.md` et sa propre CI ; `fortnite-ile/`, `fortnite-arene-prestige/` et
 `bot-discord-ivalona/` (bot Discord de son serveur Minecraft, Node.js, tests `npm test`, CI `bot-ivalona.yml` ;
 le bot installé suit le dépôt privé `destingood/bot-ivalona` avec `/maj` : pour publier, monter `version` et
-`NOUVEAUTES.md`, puis pousser `git subtree split --prefix=bot-discord-ivalona` sur sa branche `main`)
+`NOUVEAUTES.md`, pousser `git subtree split --prefix=bot-discord-ivalona` sur une branche
+`claude/version-x.y.z` de ce dépôt et y ouvrir une PR vers `main`, que l'utilisateur fusionne : un hook interdit de pousser sur `main`)
 sont des projets de l'utilisateur ; `skills-perso/` garde la source de ses skills perso de claude.ai (archive à importer :
 `python skills-perso/emballer.py <skill> <dossier>`), que le plugin ne charge pas. Plan unique, plugin compris :
 `plateforme/docs/plans/plan-cerveau.md` (Bloc E = cerveau 4D).
