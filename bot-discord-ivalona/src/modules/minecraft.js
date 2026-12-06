@@ -7,6 +7,7 @@ const { config } = require('../config');
 const { embed, repondreErreur, couper, remplir } = require('../outils/embeds');
 const { statutServeur, urlIcone } = require('../outils/minecraft');
 const { profilMojang, pseudoValide, images } = require('../outils/mojang');
+const { image } = require('../outils/images');
 
 const reglagesPing = () => ({ ip: config.serveur.ip, port: config.serveur.port, apiSecours: config.statut.apiSecours });
 const version = (etat) => config.serveur.versionAffichee || etat.version || 'inconnue';
@@ -74,7 +75,9 @@ const ip = {
         `3. Adresse du serveur : \`${s.ip}\``,
         `4. Rejoins-nous ! ${etat.enLigne ? `(${etat.joueurs.enLigne} joueurs en ligne)` : ''}`,
       ].join('\n'));
-    await interaction.editReply({ embeds: [carte], components: boutonsLiens() });
+    const visuel = image('banniere');
+    if (visuel.url) carte.setImage(visuel.url);
+    await interaction.editReply({ embeds: [carte], components: boutonsLiens(), files: visuel.fichiers });
   },
 };
 

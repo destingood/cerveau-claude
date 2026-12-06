@@ -106,11 +106,11 @@ class Harnais {
       return undefined;
     }
     if ((m = route.match(/^\/webhooks\/\d+\/[^/]+\/messages\/@original$/)) && methode === 'PATCH') {
-      this.reponses.push({ type: 'edition', data: corps });
+      this.reponses.push({ type: 'edition', data: corps, fichiers: options.files || [] });
       return this.messageBrut(ID.general, corps);
     }
     if (route.match(/^\/webhooks\/\d+\/[^/]+$/) && methode === 'POST') {
-      this.reponses.push({ type: 'suivi', data: corps });
+      this.reponses.push({ type: 'suivi', data: corps, fichiers: options.files || [] });
       return this.messageBrut(ID.general, corps);
     }
     if ((m = route.match(/^\/channels\/(\d+|dm-\d+)\/messages$/))) {
@@ -168,6 +168,9 @@ class Harnais {
     if ((m = route.match(/^\/guilds\/\d+\/bans\/(\d+)$/))) {
       if (methode === 'GET') throw erreur404();
       return undefined;
+    }
+    if (route === '/users/@me' && methode === 'PATCH') {
+      return { ...this.utilisateurs.get(ID.bot), avatar: corps.avatar ? 'a1b2c3' : null };
     }
     if ((m = route.match(/^\/users\/(\d+)$/))) {
       const utilisateur = this.utilisateurs.get(m[1]);

@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { ChannelType, PermissionFlagsBits: P } = require('discord.js');
 const { Harnais, ID, texte, configurer, sous, opt, STRING, USER, CHANNEL, ROLE } = require('./harnais');
+const { definirAvatar } = require('../src/demarrage');
 
 test('config : installer crée les salons, voir les affiche, un mauvais type est refusé', async (t) => {
   const h = new Harnais();
@@ -44,6 +45,8 @@ test('tickets : ouverture, limite, prise en charge, ajout, fermeture avec transc
   await h.commande('ticket', { par: ID.proprio, options: sous('panneau') });
   const panneau = h.dernierMessage(ID.general);
   assert.equal(panneau.components.flatMap((l) => l.components).length, 6);
+  assert.equal(panneau.embeds[0].image.url, 'attachment://tickets.jpg', 'image « Besoin d\'aide ? » du pack');
+  assert.equal(panneau.fichiers[0].nom, 'tickets.jpg');
 
   await h.bouton('ticket:ouvrir:signalement', panneau);
   const modal = h.derniereReponse();
@@ -138,6 +141,8 @@ test('vérification : règlement, pseudo vérifié chez Mojang, rôles et surnom
   await h.commande('verification', { par: ID.proprio, options: sous('panneau') });
   const panneau = h.dernierMessage(ID.general);
   assert.match(texte(panneau), /Pas de triche/);
+  assert.equal(panneau.embeds[0].image.url, 'attachment://banniere.jpg');
+  assert.equal(panneau.fichiers[0].nom, 'banniere.jpg');
 
   t.mock.method(globalThis, 'fetch', async (url) => {
     const pseudo = decodeURIComponent(String(url).split('/').pop());
@@ -177,11 +182,27 @@ test('arrivées et départs : rôle automatique, message de bienvenue, logs', as
   const bienvenue = h.dernierMessage(salons.bienvenue);
   assert.match(texte(bienvenue), /Bienvenue <@1100000000000000099> sur \*\*Ivalona\*\*/);
   assert.match(texte(bienvenue), /play\.ivalona\.fr/);
+  assert.equal(bienvenue.embeds[0].image.url, 'attachment://accueil.jpg', 'image « Bienvenue » du pack');
+  assert.equal(bienvenue.embeds[0].color, 0x86CE0B, 'couleur du logo');
+  assert.equal(bienvenue.fichiers[0].nom, 'accueil.jpg');
   assert.match(texte(h.dernierMessage(salons.logs)), /Arrivée/);
 
   for (const gestionnaire of h.ctx.evenements.get('guildMemberRemove')) await gestionnaire(nouveau, h.ctx);
   assert.match(texte(h.dernierMessage(salons.bienvenue)), /💀 \*\*Nouveau\*\*/);
   assert.match(texte(h.dernierMessage(salons.logs)), /Départ/);
+});
+
+test('le bot sans photo de profil prend le logo, une seule fois', async (t) => {
+  const h = new Harnais();
+  t.after(() => h.fermer());
+  t.mock.method(console, 'log', () => {});
+  assert.equal(await definirAvatar(h.client), true);
+  const envoi = h.appelsVers(/^\/users\/@me$/, 'PATCH');
+  assert.equal(envoi.length, 1);
+  assert.match(envoi[0].corps.avatar, /^data:image\/\w+;base64,iVBORw0KGgo/, 'le PNG du logo est envoyé');
+  assert.equal(h.client.user.avatar, 'a1b2c3');
+  assert.equal(await definirAvatar(h.client), false, 'un avatar déjà en place n\'est plus touché');
+  assert.equal(h.appelsVers(/^\/users\/@me$/, 'PATCH').length, 1);
 });
 
 test('une erreur inattendue donne une réponse propre au membre', async (t) => {

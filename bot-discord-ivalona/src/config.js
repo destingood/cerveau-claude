@@ -36,6 +36,8 @@ function verifierConfig(config) {
   const niveaux = config.niveaux || {};
   exiger(niveaux.xpMin >= 1 && niveaux.xpMax >= niveaux.xpMin, 'niveaux.xpMin et niveaux.xpMax : 1 ≤ xpMin ≤ xpMax');
   exiger((config.verification?.regles || []).join('\n').length <= 3500, 'verification.regles : texte trop long pour un message (3 500 caractères max)');
+  const { verifierImages } = require('./outils/images'); // ici : outils/images lit lui-même ce module
+  erreurs.push(...verifierImages(config.images));
   return erreurs;
 }
 

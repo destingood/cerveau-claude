@@ -7,6 +7,7 @@ const { config } = require('../config');
 const { embed, repondre, repondreErreur, repondreSucces, couper } = require('../outils/embeds');
 const { estStaff } = require('../outils/permissions');
 const { niveauDepuisXp } = require('../outils/niveaux');
+const { image } = require('../outils/images');
 
 const annoncesEnAttente = new Map(); // id du membre → réglages de l'annonce en cours d'écriture
 
@@ -35,7 +36,9 @@ const aide = {
       .setCustomId('aide:categorie')
       .setPlaceholder('Choisis une catégorie')
       .addOptions(modules.map((m) => ({ label: m.categorie.replace(/^\S+\s/, ''), value: m.categorie, emoji: m.categorie.split(' ')[0] })));
-    await repondre(interaction, { embeds: [accueil], components: [new ActionRowBuilder().addComponents(menu)] });
+    const visuel = image('aide');
+    if (visuel.url) accueil.setImage(visuel.url);
+    await repondre(interaction, { embeds: [accueil], components: [new ActionRowBuilder().addComponents(menu)], files: visuel.fichiers });
   },
 };
 
@@ -43,6 +46,8 @@ async function composantAide(interaction, ctx) {
   const module = ctx.modules.find((m) => m.categorie === interaction.values?.[0]);
   if (!module) return;
   const page = embed().setTitle(module.categorie).setDescription(couper(lignesAide(module).join('\n'), 4000));
+  const visuel = image('aide'); // la pièce jointe reste sur le message : l'image garde sa place sur chaque page
+  if (visuel.url) page.setImage(visuel.url);
   await interaction.update({ embeds: [page] });
 }
 

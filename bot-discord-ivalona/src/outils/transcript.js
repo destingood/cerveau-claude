@@ -1,5 +1,6 @@
 // Transcript d'un ticket : une page HTML lisible dans n'importe quel navigateur, envoyée en pièce jointe.
 const { AttachmentBuilder } = require('discord.js');
+const { config } = require('../config');
 
 const MAX_MESSAGES = 2000;
 
@@ -46,13 +47,13 @@ function htmlTranscript({ titre, sousTitre, messages }) {
 <html lang="fr"><head><meta charset="utf-8"><title>${echapper(titre)}</title>
 <style>
 body{background:#313338;color:#dbdee1;font-family:system-ui,sans-serif;margin:0;padding:24px}
-h1{color:#ffaa00;margin:0 0 4px}p.info{color:#949ba4;margin:0 0 24px}
+h1{color:${config.couleurs.principale};margin:0 0 4px}p.info{color:#949ba4;margin:0 0 24px}
 .message{display:flex;gap:12px;padding:8px 0;border-top:1px solid #3f4147}
 .avatar{width:40px;height:40px;border-radius:50%;background:#1e1f22}
 .auteur{font-weight:600;color:#f2f3f5}.auteur.bot{color:#55ffff}
 .date{color:#949ba4;font-size:12px;margin-left:8px}
 .texte{white-space:pre-wrap;margin-top:2px}
-.embed{border-left:4px solid #ffaa00;background:#2b2d31;padding:8px 12px;margin-top:4px;border-radius:4px;white-space:pre-wrap}
+.embed{border-left:4px solid ${config.couleurs.principale};background:#2b2d31;padding:8px 12px;margin-top:4px;border-radius:4px;white-space:pre-wrap}
 .fichier a{color:#00a8fc}
 </style></head><body>
 <h1>${echapper(titre)}</h1><p class="info">${echapper(sousTitre)}</p>

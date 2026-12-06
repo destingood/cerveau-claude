@@ -8,6 +8,7 @@ const {
 const { config, verifierConfig } = require('./config');
 const { Stockage } = require('./stockage');
 const { erreur } = require('./outils/embeds');
+const { cheminLocal } = require('./outils/images');
 
 const MODULES = [
   require('./modules/general'),
@@ -101,6 +102,17 @@ async function router(interaction, ctx) {
   }
 }
 
+/** Un bot sans photo de profil prend le logo du pack, une seule fois : ensuite son avatar n'est plus touché. */
+async function definirAvatar(client) {
+  const logo = config.images?.logo;
+  if (client.user.avatar || !logo) return false;
+  const chemin = cheminLocal(logo); // null pour une adresse https://
+  if (chemin && !fs.existsSync(chemin)) return false;
+  await client.user.setAvatar(chemin ?? logo);
+  console.log(`🖼️ Photo de profil du bot : ${logo}`);
+  return true;
+}
+
 async function enregistrerCommandes(guilde, ctx) {
   const donnees = [...ctx.commandes.values()].map((c) => c.data.toJSON());
   try {
@@ -149,6 +161,7 @@ function demarrer() {
     const invitation = client.generateInvite({ scopes: [OAuth2Scopes.Bot, OAuth2Scopes.ApplicationsCommands], permissions: PERMISSIONS_BOT });
     console.log(`🔗 Lien d'invitation : ${invitation}`);
     if (client.guilds.cache.size === 0) console.log('   Le bot n\'est sur aucun serveur : ouvre ce lien pour l\'inviter.');
+    await definirAvatar(client).catch((e) => console.warn(`Photo de profil non changée : ${e.message}`));
     for (const guilde of client.guilds.cache.values()) await enregistrerCommandes(guilde, ctx);
     for (const module of MODULES) {
       try {
@@ -194,4 +207,4 @@ function demarrer() {
   });
 }
 
-module.exports = { demarrer, assembler, router, chargerEnv, MODULES, PERMISSIONS_BOT };
+module.exports = { demarrer, assembler, router, chargerEnv, definirAvatar, MODULES, PERMISSIONS_BOT };

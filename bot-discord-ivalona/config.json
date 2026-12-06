@@ -13,8 +13,15 @@
       "wiki": ""
     }
   },
+  "images": {
+    "logo": "images/logo.png",
+    "banniere": "images/banniere.jpg",
+    "accueil": "images/accueil.jpg",
+    "tickets": "images/tickets.jpg",
+    "aide": "images/aide.jpg"
+  },
   "couleurs": {
-    "principale": "#FFAA00",
+    "principale": "#86CE0B",
     "succes": "#55FF55",
     "erreur": "#FF5555",
     "info": "#55FFFF",

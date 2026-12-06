@@ -204,6 +204,8 @@ test('Minecraft : /statut, /ip, statut en direct, compteur de joueurs, /skin', a
   assert.match(texte(statut), /🟢 Ivalona est en ligne[\s\S]*\*\*3\*\* \/ 500[\s\S]*1\.7\.2 à 26\.3/);
   await h.commande('ip');
   assert.match(texte(h.derniereReponse()), /Rejoindre Ivalona[\s\S]*3 joueurs en ligne/);
+  assert.equal(h.derniereReponse().data.embeds[0].image.url, 'attachment://banniere.jpg');
+  assert.equal(h.derniereReponse().fichiers[0].name, 'banniere.jpg');
 
   await h.commande('config', { par: ID.proprio, options: sous('installer') });
   const salons = h.stockage.guilde(ID.guilde).config.salons;
@@ -230,9 +232,12 @@ test('général : /aide par catégorie, /membre, /sondage, /annonce', async (t) 
   t.after(() => h.fermer());
   await h.commande('aide');
   const aide = h.derniereReponse().data;
+  assert.equal(aide.embeds[0].image.url, 'attachment://aide.jpg', 'image « Aide & commandes » du pack');
+  assert.equal(h.derniereReponse().fichiers[0].name, 'aide.jpg');
   const valeur = aide.components[0].components[0].options.find((o) => o.value.includes('Modération')).value;
   await h.selection('aide:categorie', [valeur], { ...h.messageBrut(ID.general, aide), flags: 64 });
   assert.match(texte(h.derniereReponse()), /\/ban\*\* 🔒/);
+  assert.equal(h.derniereReponse().data.embeds[0].image.url, 'attachment://aide.jpg', 'l\'image reste sur chaque page');
 
   await configurer(h, { roles: { staff: ID.roleStaff } });
   h.stockage.guilde(ID.guilde).profils[ID.autre] = { pseudo: 'Herobrine' };

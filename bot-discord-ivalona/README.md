@@ -17,13 +17,22 @@ JavaScript avec discord.js 14 et n'a besoin d'aucune base de données : tout est
 | 💡 Suggestions | Votes 👍/👎 (un par personne), fil de discussion, réponse du staff (acceptée, refusée…) envoyée à l'auteur |
 | ℹ️ Général | `/aide` par catégorie, `/membre`, `/serveur`, `/sondage` (sondage natif de Discord), `/annonce` (formulaire avec mise en forme) |
 
+Le bot porte les visuels du pack Ivalona (dossier `images/`) : la bannière « Bienvenue » sur chaque arrivée, le
+visuel « Besoin d'aide ? » sur le panneau des tickets, « Aide & commandes » sur `/aide`, la bannière du serveur
+sur `/ip` et le règlement. Ses messages sont au vert du logo, et le logo devient sa photo de profil au premier
+démarrage s'il n'en a pas encore.
+
 Le statut du serveur passe par un ping direct (avec l'enregistrement SRV qui envoie `play.ivalona.fr` vers le
 port 25003). Si ton hébergeur bloque ce ping, le bot passe tout seul par l'API publique mcsrvstat.us.
+
+Pour présenter le bot aux membres ou guider la personne qui l'installe, des messages prêts à coller dans
+Discord sont dans [`docs/messages-discord.md`](docs/messages-discord.md).
 
 ## 1. Créer le bot sur Discord
 
 1. Va sur <https://discord.com/developers/applications> → **New Application** → nomme-la « Ivalona ».
 2. Onglet **Bot** :
+   - la photo de profil peut rester vide : au premier démarrage, le bot prend le logo `images/logo.png` ;
    - **Reset Token**, puis copie le jeton (garde-le secret : il donne le contrôle total du bot) ;
    - active **SERVER MEMBERS INTENT** et **MESSAGE CONTENT INTENT**, puis **Save Changes**.
 3. Onglet **General Information** : copie l'**Application ID**.
@@ -38,7 +47,7 @@ port 25003). Si ton hébergeur bloque ce ping, le bot passe tout seul par l'API 
 1. Crée un serveur **Node.js** (souvent appelé « Node.js », « Discord.js » ou « Generic Node »). Dans
    **Startup**, choisis l'image **Node 22** (18.17 au minimum) et laisse le fichier de démarrage sur `index.js`.
 2. Dans **Files**, envoie le contenu de ce dossier (`index.js`, `package.json`, `package-lock.json`,
-   `config.json`, le dossier `src`). Pas besoin d'envoyer `tests` ni `node_modules`.
+   `config.json`, les dossiers `src` et `images`). Pas besoin d'envoyer `tests` ni `node_modules`.
 3. Toujours dans **Files**, **New File**, nomme-le `.env` et écris dedans :
 
    ```
@@ -107,7 +116,13 @@ Modifie `config.json` dans le panneau puis redémarre le bot :
 
 - `serveur` : nom, IP (`port: null` = automatique), mode, `versionAffichee` (vide = version lue au ping),
   liens `site`, `boutique`, `vote`, `wiki` (des boutons apparaissent sous `/ip` et `/statut` dès qu'un lien est rempli) ;
-- `couleurs` : couleurs des messages (format `#FFAA00`) ;
+- `couleurs` : couleurs des messages (format `#86CE0B`, le vert du logo pour `principale`) ;
+- `images` : les visuels du pack, chemins dans le dossier du bot (`images/accueil.jpg`) ou adresses `https://`.
+  `logo` (photo de profil, prise seulement si le bot n'en a pas), `banniere` (`/ip`, règlement), `accueil`
+  (arrivées), `tickets` (panneau des tickets), `aide` (`/aide`). Mets `""` pour enlever une image. Pour en
+  changer une, remplace le fichier dans `images/` (PNG, JPG, GIF ou WebP, idéalement moins de 300 Ko : il est
+  envoyé avec chaque message d'arrivée). Un panneau déjà posté garde son ancienne image : relance
+  `/ticket panneau` ou `/verification panneau` ;
 - `tickets.types` : les boutons du panneau et leurs questions (5 au plus, 45 caractères par question, style `court` ou `long`) ;
 - `bienvenue`, `verification.regles` : textes d'arrivée, messages de départ, règlement ;
 - `verification.demanderPseudo`, `verifierPseudoMojang`, `renommerAvecPseudo` : mets `false` pour désactiver ;
@@ -139,6 +154,6 @@ npm install
 npm test
 ```
 
-Les 30 tests tournent sans jeton ni connexion : ils utilisent de vrais objets discord.js et une API Discord
+Les 33 tests tournent sans jeton ni connexion : ils utilisent de vrais objets discord.js et une API Discord
 simulée (`tests/harnais.js`), et un faux serveur Minecraft pour le ping. Le code est dans `src/` : `demarrage.js`
 (connexion et routage), un fichier par fonction dans `src/modules/`, les outils partagés dans `src/outils/`.

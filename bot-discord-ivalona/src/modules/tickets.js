@@ -10,6 +10,7 @@ const { estStaff } = require('../outils/permissions');
 const { envoyerLog } = require('../outils/logs');
 const { fabriquerTranscript } = require('../outils/transcript');
 const { ecrireDuree } = require('../outils/duree');
+const { image } = require('../outils/images');
 
 const P = PermissionFlagsBits;
 const typeTicket = (id) => config.tickets.types.find((t) => t.id === id);
@@ -23,6 +24,8 @@ function panneau() {
     .setTitle(config.tickets.titrePanneau)
     .setDescription(config.tickets.textePanneau)
     .addFields(types.map((t) => ({ name: `${t.emoji || '🎫'} ${t.nom}`, value: t.description || '​', inline: true })));
+  const visuel = image('tickets');
+  if (visuel.url) carte.setImage(visuel.url);
   const lignes = [];
   for (let i = 0; i < types.length; i += 5) {
     lignes.push(new ActionRowBuilder().addComponents(types.slice(i, i + 5).map((t) => {
@@ -31,7 +34,7 @@ function panneau() {
       return bouton;
     })));
   }
-  return { embeds: [carte], components: lignes };
+  return { embeds: [carte], components: lignes, files: visuel.fichiers };
 }
 
 function formulaire(type) {

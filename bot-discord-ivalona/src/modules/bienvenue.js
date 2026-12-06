@@ -9,6 +9,7 @@ const { embed, repondreErreur, repondreSucces, remplir } = require('../outils/em
 const { envoyerLog } = require('../outils/logs');
 const { refusRole } = require('../outils/permissions');
 const { pseudoValide, profilMojang, images } = require('../outils/mojang');
+const { image } = require('../outils/images');
 
 const V = config.verification;
 const hasard = (liste) => liste[Math.floor(Math.random() * liste.length)];
@@ -24,10 +25,14 @@ async function arrivee(membre, ctx) {
   const salon = salons.bienvenue && membre.guild.channels.cache.get(salons.bienvenue);
   if (salon?.isTextBased()) {
     const valeurs = { membre: `${membre}`, pseudo: membre.user.username, serveur: config.serveur.nom, ip: config.serveur.ip, nombre: membre.guild.memberCount };
+    const carte = embed().setTitle(config.bienvenue.titre).setDescription(remplir(config.bienvenue.message, valeurs))
+      .setThumbnail(membre.user.displayAvatarURL({ size: 256 })).setTimestamp();
+    const visuel = image('accueil');
+    if (visuel.url) carte.setImage(visuel.url);
     await salon.send({
       content: `${membre}`,
-      embeds: [embed().setTitle(config.bienvenue.titre).setDescription(remplir(config.bienvenue.message, valeurs))
-        .setThumbnail(membre.user.displayAvatarURL({ size: 256 })).setTimestamp()],
+      embeds: [carte],
+      files: visuel.fichiers,
       allowedMentions: { users: [membre.id] },
     }).catch((e) => console.warn(`Bienvenue : ${e.message}`));
   }
@@ -54,8 +59,10 @@ function panneauVerification() {
   const carte = embed()
     .setTitle(V.titre)
     .setDescription(`${V.regles.map((r, i) => `**${i + 1}.** ${r}`).join('\n')}\n\nClique sur le bouton pour accéder au serveur.`);
+  const visuel = image('banniere');
+  if (visuel.url) carte.setImage(visuel.url);
   const bouton = new ButtonBuilder().setCustomId('verif:accepter').setLabel(V.texteBouton).setEmoji('✅').setStyle(ButtonStyle.Success);
-  return { embeds: [carte], components: [new ActionRowBuilder().addComponents(bouton)] };
+  return { embeds: [carte], components: [new ActionRowBuilder().addComponents(bouton)], files: visuel.fichiers };
 }
 
 const formulairePseudo = () => new ModalBuilder().setCustomId('verif:pseudo').setTitle('Vérification').addLabelComponents(

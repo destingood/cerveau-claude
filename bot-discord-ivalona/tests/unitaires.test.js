@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { config, verifierConfig } = require('../src/config');
-const { assembler, chargerEnv, MODULES } = require('../src/demarrage');
+const { assembler, chargerEnv, MODULES, PERMISSIONS_BOT } = require('../src/demarrage');
 const { lireDuree, ecrireDuree } = require('../src/outils/duree');
 const niv = require('../src/outils/niveaux');
 const mc = require('../src/outils/minecraft');
@@ -18,6 +18,7 @@ const { voter } = require('../src/modules/suggestions');
 const { tirer } = require('../src/modules/giveaways');
 const { INVITATION } = require('../src/modules/moderation');
 const { fauxServeurMinecraft } = require('./faux-minecraft');
+const { image } = require('../src/outils/images');
 
 // ------------------------------------------------------------------------------------ config
 test('config.json est valide et vise play.ivalona.fr', () => {
@@ -31,11 +32,55 @@ test('verifierConfig repère les erreurs courantes', () => {
   casse.tickets.types[0].questions.push(...Array(5).fill({ label: 'x', style: 'court' }));
   casse.tickets.types[1].id = casse.tickets.types[0].id;
   casse.moderation.sanctionsAuto.push({ avertissements: 9, action: 'exil' });
+  casse.images.accueil = 'images/absente.png';
+  casse.images.aide = 'images/aide.bmp';
   const erreurs = verifierConfig(casse).join('\n');
-  for (const attendu of ['couleurs.principale', '5 questions au plus', 'id déjà utilisé', 'exil']) assert.match(erreurs, new RegExp(attendu));
+  for (const attendu of ['couleurs.principale', '5 questions au plus', 'id déjà utilisé', 'exil', 'images.accueil : fichier', 'images.aide : format']) {
+    assert.match(erreurs, new RegExp(attendu));
+  }
+});
+
+test('le pack d\'images est en place et le bot est aux couleurs du logo', () => {
+  for (const nom of ['logo', 'banniere', 'accueil', 'tickets', 'aide']) {
+    const visuel = image(nom);
+    assert.match(visuel.url, new RegExp(`^attachment://${nom}\\.(png|jpg)$`), nom);
+    assert.equal(visuel.fichiers.length, 1);
+    assert.ok(fs.statSync(visuel.fichiers[0].attachment).size < 300_000, `${nom} reste léger à envoyer`);
+  }
+  assert.equal(config.couleurs.principale, '#86CE0B');
+  const sauvegarde = config.images;
+  config.images = { aide: 'https://exemple.fr/aide.png', tickets: '' };
+  try {
+    assert.deepEqual(image('aide'), { url: 'https://exemple.fr/aide.png', fichiers: [] });
+    assert.deepEqual(image('tickets'), { url: null, fichiers: [] });
+    assert.deepEqual(image('inconnue'), { url: null, fichiers: [] });
+  } finally {
+    config.images = sauvegarde;
+  }
 });
 
 // ---------------------------------------------------------------------------------- commandes
+test('les messages Discord prêts à envoyer tiennent dans Discord et citent de vraies commandes', () => {
+  const doc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'messages-discord.md'), 'utf8');
+  const messages = [...doc.matchAll(/^````\n([\s\S]*?)\n````$/gm)].map((m) => m[1]);
+  assert.equal(messages.length, 9, '3 messages de présentation et 6 d\'installation');
+  const { commandes } = assembler();
+  const existe = (nom, sous) => {
+    const json = commandes.get(nom)?.data.toJSON();
+    return Boolean(json) && (!sous || (json.options || []).some((o) => o.type === 1 && o.name === sous));
+  };
+  for (const [i, message] of messages.entries()) {
+    assert.ok(message.length <= 2000, `message ${i + 1} : ${message.length} caractères (2 000 au plus sans Nitro)`);
+    for (const [, nom, sous] of message.matchAll(/`\/([a-z]+)(?: ([a-z]+))?/g)) {
+      assert.ok(existe(nom, sous), `message ${i + 1} : /${nom}${sous ? ` ${sous}` : ''} n'existe pas`);
+    }
+  }
+  assert.match(messages[0], /play\.ivalona\.fr/);
+  assert.match(messages.join('\n'), /permissions=564359105866838/, 'le lien d\'invitation donne les permissions du bot');
+  assert.equal(PERMISSIONS_BOT.reduce((a, b) => a | b, 0n), 564359105866838n);
+  assert.match(messages[5], new RegExp(`${commandes.size} commandes slash`), 'la console annoncée compte les vraies commandes');
+});
+
 test('les commandes slash respectent les limites de Discord', () => {
   const { commandes, composants } = assembler();
   assert.ok(commandes.size >= 25 && commandes.size <= 100, `${commandes.size} commandes`);
