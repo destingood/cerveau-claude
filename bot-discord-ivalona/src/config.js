@@ -35,6 +35,11 @@ function verifierConfig(config) {
   }
   const niveaux = config.niveaux || {};
   exiger(niveaux.xpMin >= 1 && niveaux.xpMax >= niveaux.xpMin, 'niveaux.xpMin et niveaux.xpMax : 1 ≤ xpMin ≤ xpMax');
+  if (config.maj) {
+    exiger(/^[\w.-]+\/[\w.-]+$/.test(config.maj.depot || ''), 'maj.depot doit être « propriétaire/dépôt » (ex. destingood/bot-ivalona)');
+    exiger(typeof config.maj.branche === 'string' && config.maj.branche.trim(), 'maj.branche : la branche suivie (ex. main)');
+    exiger(Number(config.maj.verificationHeures) >= 0, 'maj.verificationHeures : nombre d\'heures entre deux vérifications (0 = jamais)');
+  }
   exiger((config.verification?.regles || []).join('\n').length <= 3500, 'verification.regles : texte trop long pour un message (3 500 caractères max)');
   const { verifierImages } = require('./outils/images'); // ici : outils/images lit lui-même ce module
   erreurs.push(...verifierImages(config.images));

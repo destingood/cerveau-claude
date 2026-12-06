@@ -1,2 +1,3 @@
 // Point d'entrée : c'est le fichier que lancent les hébergeurs de bots (Pterodactyl : « index.js »).
-require('./src/demarrage').demarrer();
+// Le superviseur lance le bot (src/bot.js) et le relance après une mise à jour faite avec /maj.
+require('./src/superviseur').lancer();

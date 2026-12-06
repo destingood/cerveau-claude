@@ -63,7 +63,7 @@ test('le pack d\'images est en place et le bot est aux couleurs du logo', () => 
 test('les messages Discord prêts à envoyer tiennent dans Discord et citent de vraies commandes', () => {
   const doc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'messages-discord.md'), 'utf8');
   const messages = [...doc.matchAll(/^````\n([\s\S]*?)\n````$/gm)].map((m) => m[1]);
-  assert.equal(messages.length, 9, '3 messages de présentation et 6 d\'installation');
+  assert.equal(messages.length, 10, '3 messages de présentation et 7 d\'installation');
   const { commandes } = assembler();
   const existe = (nom, sous) => {
     const json = commandes.get(nom)?.data.toJSON();

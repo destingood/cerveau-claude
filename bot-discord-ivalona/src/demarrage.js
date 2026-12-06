@@ -9,6 +9,7 @@ const { config, verifierConfig } = require('./config');
 const { Stockage } = require('./stockage');
 const { erreur } = require('./outils/embeds');
 const { cheminLocal } = require('./outils/images');
+const { CODE_REDEMARRER } = require('./outils/maj');
 
 const MODULES = [
   require('./modules/general'),
@@ -21,6 +22,7 @@ const MODULES = [
   require('./modules/giveaways'),
   require('./modules/suggestions'),
   require('./modules/configuration'),
+  require('./modules/maj'),
 ];
 
 // Permissions demandées dans le lien d'invitation : juste ce dont le bot se sert.
@@ -155,6 +157,13 @@ function demarrer() {
   const client = creerClient();
   const stockage = new Stockage();
   const ctx = { client, stockage, config, modules: MODULES, ...assembler() };
+  if (process.env.IVALONA_SUPERVISEUR === '1') {
+    // Après /maj : sauvegarde, déconnexion, puis le superviseur relance le bot avec la nouvelle version.
+    ctx.redemarrer = () => {
+      stockage.sauverMaintenant();
+      client.destroy().finally(() => process.exit(CODE_REDEMARRER));
+    };
+  }
 
   client.once(Events.ClientReady, async () => {
     console.log(`✅ Connecté en tant que ${client.user.tag}`);

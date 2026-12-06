@@ -172,5 +172,10 @@
   },
   "suggestions": {
     "delaiSecondes": 120
+  },
+  "maj": {
+    "depot": "destingood/bot-ivalona",
+    "branche": "main",
+    "verificationHeures": 6
   }
 }

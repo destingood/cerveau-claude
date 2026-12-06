@@ -3,7 +3,7 @@
 Deux séries de messages à copier-coller dans Discord :
 
 - **Présentation du bot** (3 messages) : pour les membres, dans le salon des annonces ;
-- **Guide d'installation** (6 messages) : pour la personne qui installe le bot, en message privé.
+- **Guide d'installation** (7 messages) : pour la personne qui installe le bot, en message privé.
 
 Pour chaque message : copie tout le texte entre les deux lignes de quatre accents graves (sans ces lignes),
 colle-le dans Discord, ajoute la pièce jointe indiquée (glisse le fichier dans la fenêtre de Discord), puis envoie.
@@ -75,7 +75,7 @@ Qui atteindra l'End en premier ? 🟩
 
 ## Guide d'installation
 
-### Installation 1/6 — pièces jointes : `ivalona-logo.png` et `bot-ivalona.zip`
+### Installation 1/7 — pièces jointes : `ivalona-logo.png` et `bot-ivalona.zip`
 
 ````
 # 🛠️ Installer le bot Ivalona
@@ -91,18 +91,20 @@ Les étapes, dans l'ordre (un message chacune) :
 **1.** Créer le bot sur le portail des développeurs Discord
 **2.** L'envoyer sur l'hébergeur
 **3.** Le régler sur le Discord avec `/config`
+**4.** Activer les mises à jour par `/maj`
 Ensuite : les commandes du staff, et quoi faire si ça bloque.
 
 > ⚠️ **Le jeton (token) du bot ne s'envoie jamais sur Discord**, ni à moi ni à personne. Il se colle seulement dans le fichier `.env` sur l'hébergeur. Celui qui a le jeton contrôle tout le bot.
 ````
 
-### Installation 2/6 — sans pièce jointe
+### Installation 2/7 — sans pièce jointe
 
 ````
 ## 1️⃣ Créer le bot sur Discord
 1. Va sur <https://discord.com/developers/applications> → **New Application** → nom : `Ivalona`.
 2. Onglet **Bot** :
  - **Reset Token**, puis copie le jeton et garde-le de côté (Discord ne le réaffiche pas) ;
+ - désactive **Public Bot** : le bot reste privé, personne d'autre que toi ne peut l'inviter ;
  - active **SERVER MEMBERS INTENT** et **MESSAGE CONTENT INTENT** ;
  - **Save Changes**.
  La photo de profil peut rester vide : au premier démarrage, le bot met tout seul le logo Ivalona.
@@ -113,7 +115,7 @@ Ensuite : les commandes du staff, et quoi faire si ça bloque.
 -# Le bot affiche aussi ce lien, déjà rempli, dans sa console à chaque démarrage.
 ````
 
-### Installation 3/6 — sans pièce jointe
+### Installation 3/7 — sans pièce jointe
 
 ````
 ## 2️⃣ Le mettre sur l'hébergeur (Pterodactyl)
@@ -127,12 +129,12 @@ DISCORD_TOKEN=colle_ton_jeton_ici
 ```
 ✅ Connecté en tant que Ivalona#1234
 🔗 Lien d'invitation : https://discord.com/oauth2/authorize?...
-  ✔ 29 commandes slash sur « Ivalona »
+  ✔ 30 commandes slash sur « Ivalona »
 ```
 Si la console dit `Cannot find module 'discord.js'` : dans **Startup**, active l'installation automatique des paquets (ou mets `discord.js` dans « Additional Node packages »), puis redémarre.
 ````
 
-### Installation 4/6 — sans pièce jointe
+### Installation 4/7 — sans pièce jointe
 
 ````
 ## 3️⃣ Le régler sur le Discord (5 minutes)
@@ -150,7 +152,28 @@ Avec un compte qui a **Gérer le serveur**, dans l'ordre :
 7. `/config voir` résume tout. ✅ C'est prêt !
 ````
 
-### Installation 5/6 — sans pièce jointe
+### Installation 5/7 — sans pièce jointe
+
+````
+## 4️⃣ Les mises à jour, sans renvoyer de fichier
+Le bot se met à jour depuis son dépôt GitHub privé. À faire une seule fois :
+1. Le propriétaire du dépôt crée un **jeton GitHub** en lecture seule, limité à ce dépôt.
+2. Dans **Files**, ouvre `.env` et ajoute une deuxième ligne :
+```
+GITHUB_TOKEN=colle_le_jeton_github_ici
+```
+3. **Restart**.
+> ⚠️ Ce jeton ne passe pas par Discord non plus : le plus simple, c'est que le propriétaire du dépôt le colle lui-même dans le panneau.
+
+Ensuite :
+- quand une version sort, le bot le dit dans le salon des logs (il regarde toutes les 6 heures) ;
+- un admin tape `/maj` : le bot montre les nouveautés, puis bouton **Installer et redémarrer** ;
+- le bot redémarre seul en quelques secondes et le confirme dans les logs ;
+- si la nouvelle version plante au démarrage, il revient tout seul à l'ancienne.
+-# Les réglages de `config.json`, le `.env` et les données du bot ne sont jamais écrasés.
+````
+
+### Installation 6/7 — sans pièce jointe
 
 ````
 ## 🛡️ Commandes du staff
@@ -163,13 +186,14 @@ Avec un compte qui a **Gérer le serveur**, dans l'ordre :
 `/sondage` `/annonce` : sondage Discord, annonce mise en forme
 `/ticket ajouter / retirer / renommer` : gérer un ticket
 `/xp donner / retirer / reinitialiser` : gérer l'XP
+`/maj` : installer la dernière version du bot (administrateurs)
 
 ## 🎨 Personnaliser
 Tout se règle dans `config.json` (panneau → **Files**), puis **Restart** : liens du site, de la boutique et du vote (des boutons apparaissent sous `/ip` et `/statut`), types de tickets et leurs questions, textes de bienvenue, règlement, couleurs, images.
 -# Au démarrage, le bot vérifie `config.json` et dit quelle ligne corriger si quelque chose cloche.
 ````
 
-### Installation 6/6 — sans pièce jointe
+### Installation 7/7 — sans pièce jointe
 
 ````
 ## 🧯 Si ça bloque
@@ -179,6 +203,7 @@ Tout se règle dans `config.json` (panneau → **Files**), puis **Restart** : li
 **« Le rôle … est au-dessus du mien »** → étape 3, point 1 : monte le rôle du bot.
 **Le serveur Minecraft apparaît hors ligne** → attends une minute : si l'hébergeur bloque le ping, le bot passe tout seul par une API de secours.
 **Un membre ne reçoit pas les messages privés du bot** → ses MP sont fermés ; le bot continue sans erreur.
+**`/maj` dit que GitHub refuse le jeton** → il a expiré : le propriétaire du dépôt en crée un nouveau et le remplace dans `.env`, puis **Restart**.
 
 ## 💾 Sauvegarde
 Tout ce que le bot retient (tickets, avertissements, XP, giveaways, réglages `/config`) est dans `data/donnees.json`. Télécharge ce fichier de temps en temps depuis **Files**.

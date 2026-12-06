@@ -34,6 +34,7 @@ Discord sont dans [`docs/messages-discord.md`](docs/messages-discord.md).
 2. Onglet **Bot** :
    - la photo de profil peut rester vide : au premier démarrage, le bot prend le logo `images/logo.png` ;
    - **Reset Token**, puis copie le jeton (garde-le secret : il donne le contrôle total du bot) ;
+   - désactive **Public Bot** : le bot reste privé, seul le propriétaire de l'application peut l'inviter ;
    - active **SERVER MEMBERS INTENT** et **MESSAGE CONTENT INTENT**, puis **Save Changes**.
 3. Onglet **General Information** : copie l'**Application ID**.
 4. Invite le bot en remplaçant `ID_APPLICATION` dans ce lien :
@@ -47,7 +48,8 @@ Discord sont dans [`docs/messages-discord.md`](docs/messages-discord.md).
 1. Crée un serveur **Node.js** (souvent appelé « Node.js », « Discord.js » ou « Generic Node »). Dans
    **Startup**, choisis l'image **Node 22** (18.17 au minimum) et laisse le fichier de démarrage sur `index.js`.
 2. Dans **Files**, envoie le contenu de ce dossier (`index.js`, `package.json`, `package-lock.json`,
-   `config.json`, les dossiers `src` et `images`). Pas besoin d'envoyer `tests` ni `node_modules`.
+   `config.json`, `NOUVEAUTES.md`, les dossiers `src` et `images`), ou le zip du bot puis **Unarchive**. Pas
+   besoin d'envoyer `tests` ni `node_modules`. C'est la seule fois : ensuite, `/maj` fait les mises à jour.
 3. Toujours dans **Files**, **New File**, nomme-le `.env` et écris dedans :
 
    ```
@@ -59,7 +61,7 @@ Discord sont dans [`docs/messages-discord.md`](docs/messages-discord.md).
    ```
    ✅ Connecté en tant que Ivalona#1234
    🔗 Lien d'invitation : https://discord.com/oauth2/authorize?...
-     ✔ 29 commandes slash sur « Ivalona »
+     ✔ 30 commandes slash sur « Ivalona »
    ```
 
    Si la console dit `Cannot find module 'discord.js'`, active l'installation automatique des paquets dans
@@ -85,6 +87,46 @@ Dans l'ordre, avec un compte qui a la permission « Gérer le serveur » :
 6. En option : `/config recompense niveau:10 role:@Mineur confirmé` pour récompenser l'activité.
 7. `/config voir` résume tous les réglages.
 
+## 4. Les mises à jour par `/maj`
+
+Le bot se met à jour depuis son dépôt GitHub privé, **destingood/bot-ivalona** (`maj.depot` dans
+`config.json`), sans renvoyer de fichier :
+
+- toutes les 6 heures, il regarde s'il y a une nouvelle version et le dit dans le salon des logs ;
+- un administrateur tape `/maj` : le bot montre la version, les nouveautés (tirées de `NOUVEAUTES.md`) et les
+  fichiers touchés, puis **Installer et redémarrer** ;
+- il télécharge seulement les fichiers qui ont changé, vérifie chacun (empreinte git, syntaxe), garde
+  l'ancienne version dans `data/maj-sauvegarde`, met la nouvelle en place et redémarre tout seul en quelques
+  secondes (`npm install` d'abord si les dépendances ont changé), puis confirme dans les logs ;
+- si la nouvelle version plante avant d'être prête, il remet l'ancienne et le dit dans les logs.
+
+Jamais touchés : `.env`, `data/` (tout ce que le bot retient), `node_modules/`. Dans `config.json`, un réglage
+changé sur l'hébergeur garde sa valeur et les nouveaux réglages du dépôt s'ajoutent. Un fichier changé sur
+l'hébergeur que le dépôt ne change pas (une image remplacée, par exemple) reste tel quel.
+
+**Une seule fois, le propriétaire du dépôt crée le jeton GitHub** qui permet au bot de lire son dépôt :
+
+1. <https://github.com/settings/personal-access-tokens/new> (GitHub → Settings → Developer settings →
+   Personal access tokens → **Fine-grained tokens** → **Generate new token**).
+2. Nom : `bot Ivalona` ; expiration : la plus longue proposée (note la date, il faudra le renouveler).
+3. **Repository access** → **Only select repositories** → `bot-ivalona`.
+4. **Permissions** → **Repository permissions** → **Contents** : **Read-only**. Rien d'autre.
+5. **Generate token**, copie-le, puis dans le panneau de l'hébergeur ajoute une ligne au fichier `.env` et
+   fais **Restart** :
+
+   ```
+   GITHUB_TOKEN=github_pat_…
+   ```
+
+Comme le jeton du bot, il ne passe jamais par Discord. Il ne donne que la lecture de `bot-ivalona`, rien
+d'autre de ton compte GitHub. Pour couper les mises à jour automatiques sans couper `/maj`, mets
+`maj.verificationHeures` à `0`.
+
+**Publier une version** : change le code dans ce dossier, monte `version` dans `package.json` (et
+`package-lock.json`), écris ce qu'elle apporte en tête de `NOUVEAUTES.md` (un test vérifie les deux), puis pousse
+le dossier sur la branche `main` de `bot-ivalona`. Le bot la signale dans les logs ; elle s'installe quand un
+admin tape `/maj`.
+
 ## Toutes les commandes
 
 🔒 = réservé au staff (Discord les cache aux autres ; tu peux changer qui les voit dans
@@ -109,6 +151,7 @@ Dans l'ordre, avec un compte qui a la permission « Gérer le serveur » :
 | `/roles panneau`, `/verification panneau` 🔒 | Panneaux à boutons |
 | `/xp donner / retirer / reinitialiser` 🔒 | Gérer l'XP |
 | `/config voir / installer / salon / role / recompense / effacer` 🔒 | Réglages |
+| `/maj` 🔒 | Installe la dernière version du bot (administrateurs) |
 
 ## Personnaliser (`config.json`)
 
@@ -128,7 +171,8 @@ Modifie `config.json` dans le panneau puis redémarre le bot :
 - `verification.demanderPseudo`, `verifierPseudoMojang`, `renommerAvecPseudo` : mets `false` pour désactiver ;
 - `niveaux` : XP par message, délai, phases, messages ;
 - `moderation.sanctionsAuto` : nombre d'avertissements → `mute` (avec `duree`), `kick` ou `ban` ;
-- `statut` : fréquence du ping, textes du statut et du compteur.
+- `statut` : fréquence du ping, textes du statut et du compteur ;
+- `maj` : dépôt GitHub suivi (`depot`, `branche`) et heures entre deux vérifications (`verificationHeures`, `0` = jamais).
 
 Au démarrage, le bot vérifie `config.json` et dit précisément quelle ligne corriger si quelque chose cloche.
 
@@ -146,6 +190,11 @@ est dans `data/donnees.json`. Télécharge ce fichier de temps en temps depuis l
 - **Le serveur Minecraft apparaît hors ligne alors qu'il tourne** : laisse `statut.apiSecours` à `true`.
   Si ton serveur change de port sans enregistrement SRV, mets ce port dans `serveur.port`.
 - **Un membre ne reçoit pas les MP du bot** : ses messages privés sont fermés ; le bot continue sans erreur.
+- **`/maj` : « GitHub refuse le jeton »** : le jeton GitHub a expiré ; crée-en un nouveau (étape 4) et
+  remplace la ligne `GITHUB_TOKEN` dans `.env`, puis **Restart**. « Dépôt introuvable » : le jeton n'a pas
+  accès à `bot-ivalona`, ou `maj.depot` est faux.
+- **« La version … a planté au démarrage »** dans les logs : le bot est revenu tout seul à l'ancienne version ;
+  la console de l'hébergeur dit pourquoi. `/maj` la proposera encore, avec un avertissement.
 
 ## Pour les développeurs
 
@@ -154,6 +203,8 @@ npm install
 npm test
 ```
 
-Les 33 tests tournent sans jeton ni connexion : ils utilisent de vrais objets discord.js et une API Discord
-simulée (`tests/harnais.js`), et un faux serveur Minecraft pour le ping. Le code est dans `src/` : `demarrage.js`
-(connexion et routage), un fichier par fonction dans `src/modules/`, les outils partagés dans `src/outils/`.
+Les 45 tests tournent sans jeton ni connexion : ils utilisent de vrais objets discord.js et une API Discord
+simulée (`tests/harnais.js`), un faux serveur Minecraft pour le ping et un faux GitHub pour `/maj`
+(`tests/faux-github.js`). Le code est dans `src/` : `superviseur.js` (lance `bot.js` et le relance après une
+mise à jour), `demarrage.js` (connexion et routage), un fichier par fonction dans `src/modules/`, les outils
+partagés dans `src/outils/` (`maj.js` : téléchargement, vérification, fusion de `config.json`, retour arrière).
