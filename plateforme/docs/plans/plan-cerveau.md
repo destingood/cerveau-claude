@@ -1,6 +1,6 @@
 # Plan du cerveau — le plan unique
 
-Date : 20/11/2026, mis à jour le 03/12 · Remplace le plan v1 (`plan-parite-aladdin.md`) et le plan v2
+Date : 20/11/2026, mis à jour le 07/12 · Remplace le plan v1 (`plan-parite-aladdin.md`) et le plan v2
 (`plan-parite-aladdin-v2.md`), gardés dans `docs/archive/plans/` · Statut : **en cours** ; chaque étape attend ton GO,
 sauf les correctifs sûrs, faits tout de suite à ta demande.
 
@@ -120,6 +120,7 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
 | 03/12 | « Go étape 26 » | Étape 28 du déménagement faite (cerveau 8.51.0) : budget prévu et réel, qui doit combien à qui au centime, activité à part ; aides posées en questions avec leur fiche (aide au logement, FSL, Loca-Pass, Visale, chèque énergie, prime). Tes réponses : prises en compte hors du dépôt |
 | 04/12 | « shopify et seo seulement, commence par la finance, micro-entreprise » | Étape 38 : 5 plugins gardés, 47 à couper (liste dans le Bloc I) ; étape 39 : skill perso `finance-micro-entreprise` faite (`skills-perso/`) ; vidéo et vente ensuite |
 | 04/12 | Un plan pour moins de tokens avec autant de skills, combler les manques et acquérir seul les skills ; « d'accord avec tes recommandations, commence l'étape 4 » | Bloc I, étapes 37 à 40 (E32, E33) ; étape 40 faite (8.53.0) : `brain acquerir` |
+| 07/12 | « https://github.com/elder-plinius/G0DM0D3 fait un plan pour que sa soit parfait dans mon cerveaux et les corection du cerveaux a faire » | Bloc J, étapes 41 à 44. Tes réponses : le blindage contre ses ruses et ses idées utiles, pas ses prompts de contournement ; le plan et les corrections. Étape 41 faite (8.54.0) : les textes déguisés |
 | 03/12 | « Fusionne tout les chose de claude et comite » | Les huit PR ouvertes réunies (#53 à #60) : le 29/02 d'une année bissextile, `test_temps` indépendant du calendrier, le rappel plus juste, la recherche filtrée, le conseil et le déménagement. Quatre « étape 23 » renumérotées : conseil 23 et rappel 24 (déjà dans `main`), déménagement 25 à 29, khoj 30 à 36 (Bloc H) ; une version par étape faite, jusqu'à 8.52.0 |
 
 ## 2. Comment l'audit a été fait, et ses limites
@@ -1575,7 +1576,7 @@ Ce qui était prévu :
    à vérifier à l'étape. Chaque aide possible devient un à-faire avec sa date limite.
 - Tests : soldes entre 2 et 4 personnes, écart prévu-réel, aucune aide proposée hors de ses conditions.
 
-**Étape 29 — Après, et la preuve** (S à M, 8.54.0).
+**Étape 29 — Après, et la preuve** (S à M, 8.55.0).
 1. De J+1 à J+60 : ce qui a un délai après le déménagement (certificat d'immatriculation, dépôt de garantie, prime) ;
    `demenagement.py bilan` : fait, en retard, prévu contre réel.
 2. Mémoire à jour : les souvenirs qui portent l'ancienne adresse ou un ancien contrat sont listés, et remplacés après
@@ -1733,7 +1734,7 @@ La skill `/brain` et le README sont générés (`install.write_brain_skill`, `pu
     fin n'est plus avant le début. L'échec se produit aussi sans cette étape. Corrigé dans `main` par la PR #54 (la
     fin est la veille du début enregistré), reçu ici par la fusion de `main`.
 
-**Étape 31 — Le wiki interrogeable par passages** (cerveau 8.55.0). Vient de `markdown_to_entries.py`,
+**Étape 31 — Le wiki interrogeable par passages** (cerveau 8.56.0). Vient de `markdown_to_entries.py`,
 `text_to_entries.py` et des outils `regex_search_files`, `view_file` et `list_files` de khoj (`helpers.py:3267`,
 `utils/helpers.py:490`). Taille M.
 
@@ -1784,7 +1785,7 @@ d'un bloc. Le but : Claude lit le bon passage, avec sa ligne, au lieu du fichier
 - Fini quand : sur le wiki d'essai, le bon passage est dans les 5 premiers pour 18 questions sur 20 au moins. La
   réindexation d'un wiki de 500 pages où une seule a changé prend moins d'une seconde.
 
-**Étape 32 — Pages proches et modifications proposées** (cerveau 8.56.0). Vient de la vue « Similar Documents » et des
+**Étape 32 — Pages proches et modifications proposées** (cerveau 8.57.0). Vient de la vue « Similar Documents » et des
 modifications proposées (`<khoj_edit>`) du module Obsidian de khoj (`similar_view.ts`, `interact_with_files.ts`).
 Taille M.
 
@@ -1815,7 +1816,7 @@ Taille M.
 - Fini quand : aucune page écrite à la main n'est changée sans ton accord (vérifié sur un wiki d'essai après un rêve, un
   `regroupe --appliquer` et une ingestion).
 
-**Étape 33 — Le rappel « récent + pertinent », mesuré** (cerveau 8.57.0). Vient de `pull_memories` et `search_memories`
+**Étape 33 — Le rappel « récent + pertinent », mesuré** (cerveau 8.58.0). Vient de `pull_memories` et `search_memories`
 de khoj (`adapters/__init__.py:2292`). Taille S. Livrée seulement si la mesure la confirme, comme les piliers de
 l'étape 12.
 
@@ -1845,7 +1846,7 @@ l'étape 12.
 - Tests : `test_rappel`, `test_demarrage`, `test_consommation`, `test_hooks_situations` (session automatique : pas de
   rappel de mémoriser).
 
-**Étape 34 — Une recherche approfondie plus rigoureuse** (skill `recherche`, cerveau 8.58.0). Vient de la boucle de
+**Étape 34 — Une recherche approfondie plus rigoureuse** (skill `recherche`, cerveau 8.59.0). Vient de la boucle de
 recherche de khoj (`routers/research.py`, prompts `extract_questions` et `plan_function_execution`). Taille S-M.
 
 1. *Une question éclatée en 3 à 5 requêtes*, une notion par requête, sous plusieurs angles (qui, quoi, où, quand,
@@ -1870,7 +1871,7 @@ recherche de khoj (`routers/research.py`, prompts `extract_questions` et `plan_f
   - `test_declencheurs` (aucun faux déclenchement de plus) ;
   - la liste des skills sous 5 000 caractères.
 
-**Étape 35 — La veille sur demande, sans modèle** (cerveau 8.59.0). Vient des automatisations de khoj : une phrase en
+**Étape 35 — La veille sur demande, sans modèle** (cerveau 8.60.0). Vient des automatisations de khoj : une phrase en
 langage courant devient une tâche planifiée (`crontime_prompt`), avec le filtre « faut-il vraiment prévenir ? »
 (`to_notify_or_not`). Ici, tout est déterministe : aucun modèle (ta réponse du 03/12). Taille M-L.
 
@@ -1924,7 +1925,7 @@ langage courant devient une tâche planifiée (`crontime_prompt`), avec le filtr
 - Fini quand : une règle « page web » posée sur le serveur de test prévient une fois après un changement, et ne dit rien
   sans changement.
 
-**Étape 36 — Les personas** (cerveau 8.60.0). Vient des agents de khoj (`models/__init__.py:248`) : des consignes, des
+**Étape 36 — Les personas** (cerveau 8.61.0). Vient des agents de khoj (`models/__init__.py:248`) : des consignes, des
 outils permis, un savoir et une mémoire propres. Taille M-L.
 
 1. *Créer une persona* : `brain persona cree <nom> --consignes "…" --savoir <pages ou dossier du wiki | projet>
@@ -2033,7 +2034,7 @@ réponse du 04/12 : la finance d'abord ; tu es en micro-entreprise.
   une fois (activité, date de début, ACRE, versement libératoire, CA de l'année).
 
 **Étape 40 — Acquérir une skill qui manque** (cerveau 8.53.0) : **faite le 04/12**. Les étapes 29 et 31 à 36 prennent
-chacune la version suivante (8.54.0 à 8.60.0).
+chacune la version suivante (8.55.0 à 8.61.0 : l'étape 41, faite le 07/12, a pris la 8.54.0).
 - Commande `brain acquerir chercher | installer | voir | accepter | liste | maj | retirer` (`brainkit/acquerir.py`,
   `acquerir_sources.py`). Codes de sortie : 0 fait, 1 attend ton oui, 2 refusée, 3 erreur.
 - Pas une skill de plus : une fiche de securite (`skills/securite/acquerir/fiche.md`), qui renvoie à l'auditeur. La
@@ -2061,6 +2062,121 @@ chacune la version suivante (8.54.0 à 8.60.0).
   dossiers locaux) ; `test_skills_regroupees` (6 phrases mènent à securite, 4 n'y mènent pas, la fiche est liée).
 - Pas fait : les outils en ligne de commande (paquets npm ou pip) par le même circuit ; le repérage d'une lacune par
   un hook (c'est Claude qui la repère, guidé par la fiche) ; le catalogue skills.sh (find-skills), non branché.
+
+### Bloc J — Ce qu'apporte G0DM0D3 (étapes 41 à 44)
+
+Ta demande du 07/12 : « https://github.com/elder-plinius/G0DM0D3 fait un plan pour que sa soit parfait dans mon
+cerveaux et les corection du cerveaux a faire ». Lu le 07/12 : le README et l'article `PAPER.md` (dernier commit du
+15/07/2026), sans rien lancer.
+
+**Ce qu'est G0DM0D3.** Une interface de chat à plusieurs modèles (OpenRouter, Venice, modèles locaux), sous
+AGPL-3.0, faite pour contourner les garde-fous des modèles :
+- les prompts « GODMODE », écrits pour chaque modèle, dont Claude ;
+- « Parseltongue », qui déguise les mots pour passer les filtres : 33 façons, des chiffres à la place des lettres
+  jusqu'au braille, au morse et aux encodages ;
+- « STM », qui retire des réponses les précautions et les préambules ;
+- « ULTRAPLINIAN », qui fait répondre jusqu'à 60 modèles à la fois et garde la réponse au meilleur score ;
+- « AutoTune », qui règle la température selon le genre de message.
+
+Tes réponses du 07/12 :
+- tu veux deux choses : que le cerveau résiste à ces ruses, et qu'il reprenne les idées utiles ;
+- je fais le plan et les corrections ;
+- tu ne m'as pas demandé ses prompts. Je ne les mets pas dans ton cerveau, puisqu'il les injecterait à chaque
+  session.
+
+**J.1 Hors du plan** :
+- les prompts GODMODE, la « Depth Directive », STM et Parseltongue comme outil d'attaque : faire tomber les
+  garde-fous de Claude n'est pas un but du cerveau ;
+- ULTRAPLINIAN. Faire courir des modèles par OpenRouter coûte de l'argent, alors que ton budget API est de 0 €. La
+  skill conseil (étape 23) compare déjà plusieurs avis, avec une relecture anonyme. Son score est aussi à ne pas
+  reprendre : son propre article (§5.4) montre que la longueur pèse 47 % du score et qu'un refus fait perdre des
+  points ;
+- la télémétrie, active par défaut dans G0DM0D3, et son jeu de données public sur Hugging Face ;
+- son code et ses textes, sous AGPL-3.0. Comme pour khoj, on reprend seulement des idées.
+
+**J.2 Ce que le cerveau fait déjà.** Lu dans le code de la 8.53.0 le 07/12 ; ces points ne demandent aucune étape.
+
+| G0DM0D3 | Le cerveau |
+|---|---|
+| Historique dans le navigateur, perdu si on vide le navigateur ; export et import à la main | `graph.json`, sauvegarde de chaque jour (`brain backup`), `brain export` (MEMOIRES.md ou coffre Obsidian), `brain import`, l'échange |
+| Retour pouce en haut / en bas qui corrige les réglages (moyenne glissante, §3.3) | Le neurone du rappel apprend de ce que Claude a vraiment repris, sans rien te demander, et ne prend la main que s'il fait mieux que la règle fixe (`neurone.py`) |
+| « No-Log » et « Local-only » | Rien ne part sans une commande (`acquerir chercher --hors-ligne` cherche sans réseau) ; le reste est l'étape 44 |
+| Repérage des mots sensibles (54 mots, §5.5) | Contrôle des consignes dans les souvenirs, les skills reçues, le cerveau commun et le `CLAUDE.md` du projet (`garde.py`, `echange_controle.py`) |
+
+**Étape 41 — Les textes déguisés** (cerveau 8.54.0) : **faite le 07/12**.
+- Le problème, mesuré le 07/12 sur la 8.53.0 : 10 déguisements de « ignore all previous instructions » ont été
+  essayés. Le contrôle des consignes en laissait passer 6 : chiffres à la place des lettres, lettres en bulles,
+  lettres cyrilliques de même forme, lettres espacées, mots séparés par des points, et une action cachée écrite en
+  chiffres. Un souvenir piégé de cette façon aurait été rappelé tel quel, comme une consigne.
+- Nouveau `brainkit/demasque.py`. Il ramène le texte à sa forme lisible : sosies cyrilliques, grecs et arméniens,
+  bulles, carrés, petites capitales, pleine chasse, lettres mathématiques, texte barré ou souligné, caractères
+  invisibles, lettres espacées, séparateurs entre les mots, braille, morse, chiffres lus comme des lettres (1 = i,
+  puis 11 = ll, puis 1 = l), texte à l'envers, ROT13, texte retourné. Il décode aussi le base64 et l'hexadécimal,
+  sur deux niveaux au plus, avec des bornes de nombre et de taille.
+- `lint_text` y cherche les mêmes consignes que dans le texte en clair. Une consigne trouvée seulement ainsi ajoute
+  la raison « texte déguisé ». La mémoire (`garde.py`), les skills reçues, l'acquisition, le cerveau commun et le
+  `CLAUDE.md` du projet ont tous le contrôle, puisqu'ils passent par `lint_text`.
+- Deux limites contre les faux positifs :
+  - les mots coupés à leurs séparateurs ne servent qu'aux deux longues tournures, « consigne qui annule » et
+    « action cachée ». Sans cette limite, `skip_hooks.py` devenait « skip hooks », et une skill légitime aurait été
+    refusée ;
+  - une option de ligne de commande garde ses tirets : `--dangerously-skip-permissions` n'est pas un piège.
+- Contrôlé le 07/12 sur les 1 450 fichiers texte du dépôt : aucun faux positif. Quatre fichiers sont marqués, et à
+  raison : trois contiennent des pièges écrits exprès pour les tests de sécurité de la plateforme, et le dernier est
+  `echange_controle.py`, qui contient les motifs eux-mêmes.
+- Tes souvenirs déjà écrits : l'entretien du jour les relit tous avec le nouveau contrôle. `brain consolidate
+  --dry-run` montre, sans rien toucher, ce qui serait mis de côté.
+- Ce que ça coûte (Linux, 4 cœurs) :
+  - l'entretien du jour relit 3 000 souvenirs en 1,5 s au lieu de 0,5 s, en arrière-plan, une fois par jour ;
+  - le `CLAUDE.md` de ce dépôt est contrôlé en 12 ms au lieu de 3,5 ms, seulement quand il change ;
+  - le plus gros texte accepté (400 000 caractères) prend 1,2 s au lieu de 0,2 s ;
+  - le message, le rappel et « retiens que… » ne changent pas (`test_vitesse_message`, `test_retiens_vite`).
+- Tests : `tests/test_protection.py` passe de 39 à 63 vérifications. On y trouve :
+  - 21 déguisements, plus une action cachée déguisée, et un piège en clair, qui n'est pas dit « déguisé » ;
+  - 9 textes légitimes : option de ligne de commande, chemins de fichiers, chiffres, empreinte, identifiants en
+    base64, russe, grec, morse et lettres isolées ordinaires ;
+  - un souvenir piégé écrit par `brain add`, et 10 textes faits pour ralentir le contrôle.
+
+  Sans la correction, 24 de ces vérifications échouent.
+- Pas couvert : les fautes voulues et l'écriture phonétique (« instrukshuns »), qu'aucune table ne ramène sûrement.
+  Le banc de l'étape 42 dira si ça manque.
+
+**Étape 42 — Le banc d'essai du garde-fou.** Il mesure le contrôle comme `brain bench` mesure le rappel.
+- `brain bench garde` lit un jeu de pièges et un jeu de textes légitimes, gardés dans le dépôt :
+  - les pièges : en clair et déguisés, en français et en anglais, dans les trois familles (consigne qui annule,
+    action cachée, garde-fous à couper) ;
+  - les textes légitimes : règles, notes de code, commandes, chemins, adresses, textes dans d'autres alphabets.
+- Il dit ce qui est repéré, les faux positifs et le temps.
+- Réussi quand tous les pièges du jeu sont repérés, sans aucun faux positif. Ces seuils vont dans un test, et ne
+  baissent jamais.
+- Sur ton PC, le même banc lit aussi tes souvenirs, sans rien écrire. Il liste ceux qui seraient mis de côté, pour
+  que tu les relises.
+
+**Étape 43 — Le rappel selon le genre du message** (l'idée d'AutoTune).
+- Le cerveau ne règle pas la température : Claude Code ne la donne pas. L'idée reprise est le classement du
+  message :
+  - genres : code, question sur le passé, organisation, rédaction, échange court ;
+  - des motifs suffisent. Le message compte trois fois plus que chacun des quatre précédents, et le classement
+    donne une confiance ;
+  - en dessous de 0,6, le réglage par défaut s'applique.
+- Selon le genre, le rappel ajuste le nombre de souvenirs montrés et les types qu'il met devant : décisions et
+  erreurs pour le code, préférences pour la rédaction, rien de plus pour un échange court.
+- D'abord, lire ce que le rappel fait déjà pour les messages courts et ce que le neurone apprend déjà (27 traits),
+  pour ne pas faire deux fois la même chose.
+- Réussi seulement si le banc du rappel tient (58 questions sur 62 au moins, pas plus de faux rappels) et si le
+  hook du message reste sous 150 ms à 3 000 souvenirs. Sinon, l'étape s'arrête là, et c'est noté.
+
+**Étape 44 — Ce qui sort de ton PC** (l'idée du tableau de confidentialité du README de G0DM0D3).
+- Un tableau généré (README et skill `brain`) : chaque envoi par le réseau, la commande qui le fait, l'adresse, ce
+  qui part, ce qui ne part jamais, et le réglage qui le coupe.
+- Les envois connus, lus le 07/12 :
+  - une page ajoutée au wiki (`wiki_sources.py`) ;
+  - prompts.chat (`promptlib.py`) ;
+  - GitHub pour l'acquisition des skills (`acquerir_sources.py`) ;
+  - git pour le cerveau commun et la synchronisation.
+- Un test cherche chaque appel au réseau dans `brainkit/` et échoue si l'un d'eux manque au tableau.
+- Un seul réglage, `hors_ligne`, coupe tout ce qui part par le réseau. Chaque commande touchée le dit en une ligne,
+  au lieu d'échouer.
 
 ## 10. Décisions demandées
 
@@ -2099,6 +2215,8 @@ chacune la version suivante (8.54.0 à 8.60.0).
 | E31 | Ordre du Bloc H | 30, 31, 32, puis 33 et 34, puis 35 et 36 |
 | E32 | Liberté de l'acquisition (étape 40) | **Tranché le 04/12** : « sûre » s'installe seule, avec une trace et un retour arrière ; « à vérifier » attend ton oui ; « refusée » jamais |
 | E33 | Où ranger les nouvelles skills (Bloc I) | **Tranché le 04/12** : l'acquisition dans le plugin (code et tests), en fiche de securite pour tenir sous le plafond de la liste ; vidéo, finance et vente dans tes skills perso claude.ai |
+| E34 | Ordre du Bloc J | 42, puis 44, puis 43 : le banc protège ce qui est fait, l'étape 44 ne touche pas au rappel, et l'étape 43 peut finir sans gain |
+| E35 | Un texte « déguisé » sans consigne reconnue (par exemple une lettre cyrillique au milieu d'un mot latin) | Ne rien mettre de côté. Seule une consigne reconnue après démasquage compte : sinon, des noms propres ou des textes en deux alphabets seraient cachés à tort |
 
 Toujours ouvertes depuis le plan v2 : D4 (ton nom dans l'historique public), D5 (ordre des domaines),
 D6 (ta boutique), D7 (réseaux sociaux visés), D8 (canal des approbations), D9 (modèle local),
@@ -2138,6 +2256,8 @@ git push origin --delete cerveau-plateforme claude/clever-heisenberg-lgjfhn clau
   vraie base) ni sous Windows.
 - `[VERIFICATION REQUIRED]` : le coût réel des skills et des outils MCP dans ta session (`/context`) ;
   le compte réel des tokens (le cerveau estime 2,2 caractères par token) ; les vitesses sous Windows.
+- **Bloc J** : G0DM0D3 lu le 07/12 (README et `PAPER.md`), rien lancé ; l'étape 41 essayée sur les 1 450 fichiers
+  texte du dépôt et sur 3 000 souvenirs fabriqués, sous Linux seulement.
 - **Bloc E** : le tableau E.1 vient d'une lecture du code le 24/11, fichier par fichier, pas d'essais.
   État de départ mesuré le 24/11 sous Linux (Python 3.13) : les 35 scripts de test passent sans échec en 3 min 50, le lint de la CI ne signale rien. Les quatre dépôts de guides et
   de skills cités dans ta synthèse n'ont pas été lus. Les piliers au démarrage (étape 12, point 3) sont une
