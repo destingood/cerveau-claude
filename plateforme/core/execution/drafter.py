@@ -7,16 +7,13 @@ up for a sell), then checked against the collar the Gate applies (D17). The pric
 therefore the price the Gate checks, published before the decision (R10). An unknown offset or
 collar blocks the drafter (R7).
 
-Two sources propose the orders (D7):
-
-- a ``candidate`` strategy, which replays its backtest rule each day: its card gives the thesis,
-  the invalidation and the horizon, and the code writes the catalyst, the rule's signal;
-- a committee sitting that decided to act on a rebalancing proposal: the quantities are those of
-  ``rebalance_proposal``, bound to the call the sitting read; the manager's texts give the
-  rationale, and its categories become numbers through fixed tables (ADR-029).
+The orders come from a ``candidate`` strategy, which replays its backtest rule each day: its card
+gives the thesis, the invalidation and the horizon, and the code writes the catalyst, the rule's
+signal. The second source of D7, a committee sitting acting on a rebalancing proposal, was set
+aside with the LangGraph committee (decision E9, ADR-082; branch ``archive/langgraph``).
 
 A text longer than an intent allows is cut at a word, with an ellipsis: the whole text stays in
-the strategy card or in the sitting's record, which the intent's origin names.
+the strategy card, which the intent's origin names.
 """
 
 from __future__ import annotations
@@ -39,14 +36,12 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
-from core.committee.engine import Sitting
-from core.committee.rules import NO_CATALYST, SIZE_PENDING, LimitCheck, final_verdict
-from core.committee.schemas import Horizon, ManagerDecision
+from core.answering.state import Confidence
+from core.committee.schemas import Horizon
 from core.config.loader import ExecutionConfig, PaperRiskLimits
 from core.execution.intent import (
     MAX_HORIZON_DAYS,
     RATIONALE_CHARS,
-    REBALANCE_TOOL,
     IntentOrigin,
     IntentRationale,
     OrderInstrument,
@@ -56,12 +51,9 @@ from core.execution.intent import (
 )
 from core.execution.uuid7 import uuid7
 from core.finance.model import local_date
-from core.finance.rebalance import RebalanceProposal
 from core.finance.research.execution import Order
 from core.finance.research.registry import StrategySpec
-from core.orchestrator.state import Confidence
 from core.risk_gate.snapshot import GateSnapshot
-from core.verification.trace import tool_output
 
 CENT = Decimal("0.01")
 ELLIPSIS = "…"
@@ -258,75 +250,3 @@ def strategy_rationale(spec: StrategySpec, *, signal_date: date) -> IntentRation
 
 def strategy_origin(spec: StrategySpec) -> IntentOrigin:
     return IntentOrigin(kind="strategy", id=spec.id)
-
-
-# Committee source -------------------------------------------------------------------------------
-
-
-def _size_checked(checks: Sequence[LimitCheck]) -> list[LimitCheck]:
-    """The committee's checks once the size is known: the Gate measures it on each intent."""
-    return [
-        LimitCheck(check.name, True, check.reason) if check.reason == SIZE_PENDING else check
-        for check in checks
-    ]
-
-
-def _acting(sitting: Sitting) -> ManagerDecision:
-    """The decision of ``sitting``, if it acts and nothing but the size blocked it."""
-    decision, report = sitting.decision, sitting.controller
-    if not sitting.concluded or decision is None or report is None:
-        raise DraftError(f"séance {sitting.record_id} non conclue : aucune intention")
-    if decision.decision != "agir":
-        raise DraftError(f"séance {sitting.record_id} : décision « {decision.decision} »")
-    verdict, reasons = final_verdict(_size_checked(sitting.checks), report, decision=decision)
-    if verdict != "OK":
-        raise DraftError(f"séance {sitting.record_id} bloquée : {' ; '.join(reasons)}")
-    return decision
-
-
-def committee_orders(
-    sitting: Sitting, proposal: RebalanceProposal, *, call: str
-) -> tuple[TargetOrder, ...]:
-    """The operations of ``proposal``, if it is the one the sitting read in ``call``.
-
-    The proposal is bound to the call by its figures and its texts: a proposal computed again
-    with the same inputs matches, any other does not.
-    """
-    _acting(sitting)
-    read = next((o for o in sitting.tool_outputs() if o.call == call), None)
-    if read is None or read.tool != REBALANCE_TOOL:
-        raise DraftError(f"{call} : aucun appel {REBALANCE_TOOL} de la séance ne porte ce nom")
-    again = tool_output(call, read.tool, proposal.model_dump(mode="json"))
-    if (again.figures, again.texts) != (read.figures, read.texts):
-        raise DraftError(f"{call} : la proposition diffère de celle que la séance a lue")
-    if proposal.trades is None:
-        raise DraftError("proposition sans opérations chiffrées : coûts inconnus (D13, R7)")
-    if not proposal.trades:
-        raise DraftError("proposition sans opération : aucun ordre à rédiger")
-    sizing = SizingSource(tool=REBALANCE_TOOL, call_id=call)
-    orders: list[TargetOrder] = []
-    for trade in proposal.trades:
-        units = trade.quantity.value
-        if not units.is_integer() or units <= 0:
-            raise DraftError(f"{trade.line} : quantité {trade.quantity.display} non entière")
-        signed = int(units) if trade.side == "achat" else -int(units)
-        orders.append(TargetOrder(trade.line, signed, sizing))
-    return tuple(orders)
-
-
-def committee_rationale(sitting: Sitting) -> IntentRationale:
-    """The rationale of a decision to act: the manager's texts, its categories as numbers."""
-    decision = _acting(sitting)
-    if decision.catalyseur is None:  # already a reason of the verdict
-        raise DraftError(NO_CATALYST)
-    return _rationale(
-        thesis=decision.proposition,
-        catalyst=decision.catalyseur.texte,
-        invalidation=" ; ".join(item.condition for item in decision.invalidation),
-        horizon_days=HORIZON_DAYS[decision.horizon],
-        confidence=CONFIDENCE[decision.confiance],
-    )
-
-
-def committee_origin(sitting: Sitting) -> IntentOrigin:
-    return IntentOrigin(kind="committee", id=sitting.record_id)

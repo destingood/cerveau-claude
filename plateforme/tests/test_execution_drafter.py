@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import copy
 import shutil
-from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from fractions import Fraction
@@ -15,22 +13,16 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from core.committee.engine import Sitting
-from core.committee.rules import NO_CATALYST, SIZE_PENDING, LimitCheck
 from core.committee.schemas import ControllerReport, ManagerDecision
 from core.config import load_config
 from core.config.loader import ExecutionConfig, PaperRiskLimits
 from core.execution.drafter import (
     CONFIDENCE,
     ELLIPSIS,
-    HORIZON_DAYS,
     DraftError,
     IntentDrafter,
     TargetOrder,
     clip,
-    committee_orders,
-    committee_origin,
-    committee_rationale,
     limit_price,
     strategy_orders,
     strategy_origin,
@@ -44,12 +36,10 @@ from core.finance.fixtures import REFERENCE_READ_AT, reference_store
 from core.finance.rebalance import RebalanceProposal, rebalance_proposal
 from core.finance.research.execution import Order
 from core.finance.research.registry import StrategySpec
-from core.orchestrator.planner import Session
 from core.risk_gate.gate import evaluate
 from core.risk_gate.snapshot import GateSnapshot
-from core.verification.trace import tool_output
 from plugins.finance_optimize.tests.test_optimize_server import COSTS, KNOWN_COSTS
-from tests.risk_gate.cases import AS_OF, CLOSE_PUBLISHED, MICS, World, base_world, build
+from tests.risk_gate.cases import AS_OF, CLOSE_PUBLISHED, World, base_world, build
 from tests.test_finance_research_registry import candidate
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -304,118 +294,3 @@ def report(verdict: str = "OK") -> ControllerReport:
             "raisons": ["les contrôles du code sont respectés"],
         }
     )
-
-
-def sitting(
-    proposal: RebalanceProposal,
-    *,
-    manager: ManagerDecision | None = None,
-    checks: tuple[LimitCheck, ...] = (LimitCheck("max_order_pct", None, SIZE_PENDING),),
-    verdict: str = "OK",
-    **changes: Any,
-) -> Sitting:
-    read = tool_output(CALL, "rebalance_proposal", proposal.model_dump(mode="json"))
-    session = Session(call_prefix="analyste_portefeuille:", tool_outputs=[read])
-    record = Sitting(
-        record_id=RECORD,
-        question="Faut-il rééquilibrer ?",
-        pack="finance",
-        version="test",
-        status="complete",
-        decision=manager or decision(),
-        controller=report(verdict),
-        checks=checks,
-        sessions={"analyste_portefeuille": session},
-    )
-    return replace(record, **changes)
-
-
-def test_a_decision_to_act_drafts_the_proposal_trades(proposal: RebalanceProposal) -> None:
-    record = sitting(proposal)
-    orders = committee_orders(record, proposal, call=CALL)
-    assert proposal.trades
-    assert [(o.symbol, o.quantity) for o in orders] == [
-        (t.line, int(t.quantity.value) * (1 if t.side == "achat" else -1)) for t in proposal.trades
-    ]
-    assert {o.sizing for o in orders} == {SizingSource(tool="rebalance_proposal", call_id=CALL)}
-    rationale = committee_rationale(record)
-    assert rationale.thesis == "Rééquilibrer vers la parité de risque"
-    assert rationale.catalyst == "La volatilité de FICT-ACME a doublé"
-    assert rationale.invalidation == (
-        "La volatilité revient sous sa moyenne ; Un choc de taux de 100 pb"
-    )
-    assert (rationale.horizon_days, rationale.confidence) == (HORIZON_DAYS["moyen"], 0.5)
-    origin = committee_origin(record)
-    # Every line of the proposal, quoted by the Gate's snapshot: each draft is in its collar.
-    world = base_world()
-    for trade in proposal.trades:
-        world["snapshot"]["instruments"][trade.line] = {
-            "asset_class": "equity",
-            "currency": trade.currency,
-            "sector": "tech",
-            "country": "FR",
-            "mic": MICS[trade.currency],
-        }
-        world["snapshot"]["quotes"][trade.line] = copy.deepcopy(world["snapshot"]["quotes"]["AAA"])
-    intents = drafter().draft(orders, snapshot(world), **PRICE, rationale=rationale, origin=origin)
-    assert [i.instrument.symbol for i in intents] == [o.symbol for o in orders]
-    assert {i.committee_record_id for i in intents} == {RECORD}
-
-
-@pytest.mark.parametrize(
-    ("changes", "message"),
-    [
-        ({"manager": "attendre"}, "décision « attendre »"),
-        ({"status": "incomplete"}, "non conclue"),
-        ({"decision": None}, "non conclue"),
-        ({"verdict": "BLOQUER"}, "le contrôleur de risque bloque"),
-        (
-            {"checks": (LimitCheck("max_order_pct", None, "A_DEFINIR dans config (R7)"),)},
-            r"max_order_pct : limite inconnue",
-        ),
-        ({"checks": ()}, "aucun contrôle de limite"),
-        ({"manager": "sans catalyseur"}, "sans catalyseur"),
-    ],
-)
-def test_only_a_cleared_decision_to_act_drafts(
-    proposal: RebalanceProposal, changes: dict[str, Any], message: str
-) -> None:
-    if changes.get("manager") == "attendre":
-        changes["manager"] = decision(decision="attendre", catalyseur=None)
-    elif changes.get("manager") == "sans catalyseur":
-        changes["manager"] = decision(catalyseur=None)
-    record = sitting(proposal, **changes)
-    with pytest.raises(DraftError, match=message):
-        committee_orders(record, proposal, call=CALL)
-    with pytest.raises(DraftError, match=message):
-        committee_rationale(record)
-
-
-def test_the_missing_catalyst_reason_is_the_committee_one(proposal: RebalanceProposal) -> None:
-    record = sitting(proposal, manager=decision(catalyseur=None))
-    with pytest.raises(DraftError) as raised:
-        committee_rationale(record)
-    assert NO_CATALYST in str(raised.value)
-
-
-def test_the_proposal_must_be_the_one_the_sitting_read(proposal: RebalanceProposal) -> None:
-    record = sitting(proposal)
-    with pytest.raises(DraftError, match="aucun appel rebalance_proposal"):
-        committee_orders(record, proposal, call="analyste_portefeuille:rebalance_proposal#2")
-    assert proposal.trades
-    first = proposal.trades[0]
-    other_quantity = first.quantity.model_copy(update={"value": first.quantity.value + 1})
-    altered = proposal.model_copy(
-        update={"trades": [first.model_copy(update={"quantity": other_quantity})]}
-    )
-    with pytest.raises(DraftError, match="diffère de celle que la séance a lue"):
-        committee_orders(record, altered, call=CALL)
-
-
-def test_a_proposal_without_known_costs_drafts_nothing(proposal: RebalanceProposal) -> None:
-    unpriced = proposal.model_copy(update={"trades": None})
-    with pytest.raises(DraftError, match="coûts inconnus"):
-        committee_orders(sitting(unpriced), unpriced, call=CALL)
-    empty = proposal.model_copy(update={"trades": []})
-    with pytest.raises(DraftError, match="sans opération"):
-        committee_orders(sitting(empty), empty, call=CALL)

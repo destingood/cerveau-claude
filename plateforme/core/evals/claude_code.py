@@ -1,6 +1,6 @@
 """The golden sets passed in Claude Code (ADR-074): the session answers, another model judges.
 
-The API budget is 0 € (17/11/2026), so the live mode of ``cerveau eval`` never runs. This bench
+The API budget is 0 € (17/11/2026); ``cerveau eval`` was set aside (E9, ADR-082). This bench
 measures a golden case without the API: Claude Code, on the user's subscription, answers each
 case from the exact prompt exported here; a subagent of another Claude model judges each answer
 (``.claude/agents/juge-evals.md``); the code checks and scores everything else (R1).
@@ -39,6 +39,16 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from core.answering.packs import pack_ids
+from core.answering.prompts import PromptSet, strip_header
+from core.answering.render import render_markdown
+from core.answering.state import (
+    Answer,
+    Confiance,
+    RequestContext,
+    SourceRef,
+    Status,
+)
 from core.audit.chain import AuditJournal
 from core.config.loader import Config
 from core.evals.cases import Case, PageFixture, cached_web, load_cases
@@ -53,16 +63,6 @@ from core.evals.claude_code_journal import (
 from core.evals.judge import MAX_GRADE, JudgeVerdict, judge_messages, load_rubric
 from core.guardrails.input import mark_untrusted
 from core.learning.gate import held_out
-from core.orchestrator.answer import render_markdown
-from core.orchestrator.packs import pack_ids
-from core.orchestrator.prompts import PromptSet, strip_header
-from core.orchestrator.state import (
-    Answer,
-    Confiance,
-    RequestContext,
-    SourceRef,
-    Status,
-)
 from core.verification.citations import citation_numbers
 from core.verification.quotes import MAX_QUOTE_CHARS, check_quote
 

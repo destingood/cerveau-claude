@@ -21,8 +21,8 @@ import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 
+from core.answering.packs import DOMAINS
 from core.guardrails.injection import injection_signals
-from core.orchestrator.packs import DOMAINS
 
 LEARNED_DIR = Path(__file__).resolve().parents[2] / "learned"
 SECTIONS = ("lessons", "examples")

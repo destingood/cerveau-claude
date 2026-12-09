@@ -7,22 +7,15 @@ import pytest
 import yaml
 from hypothesis import given
 from hypothesis import strategies as st
-from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage
 
-from core.config import BlockedFeatureError, load_config
+from core.config import load_config
 from core.config.loader import Config
 from core.models import (
-    ANTHROPIC_BASE_URL,
-    ROLE_TIERS,
     CostCalculator,
     CostUnavailableError,
     Meter,
-    MeterCallback,
-    ModelRequest,
-    ModelRouter,
     TokenUsage,
-    anthropic_factory,
 )
 from core.models.meter import CEILING_TIER
 
@@ -215,121 +208,4 @@ def test_a_ceiling_is_a_positive_amount(calc: CostCalculator, usd: str) -> None:
     assert meter.llm_calls == ()
 
 
-def test_callback_records_every_call(calc: CostCalculator) -> None:
-    meter = Meter(calc)
-    callback = MeterCallback(meter, role="reader", tier="fast", model="claude-haiku-5-5")
-    model = FakeMessagesListChatModel(responses=[_ai(HAIKU_USAGE)], callbacks=[callback])
-    model.invoke("bonjour")
-    model.invoke("encore")
-    calls = meter.llm_calls
-    assert len(calls) == 2
-    # 100 × 0.10 + 1000 × 0.01 + 100 × 0.125 + 30 × 0.50 = 47.5 $ / MTok
-    assert calls[0].usd == Decimal("0.000048")
-    assert calls[0].model_reported == "claude-haiku-5-5"
-    assert calls[0].role == "reader"
-
-
-def test_call_without_usage_fails_instead_of_being_free(calc: CostCalculator) -> None:
-    meter = Meter(calc)
-    callback = MeterCallback(meter, role="reader", tier="fast", model="claude-haiku-5-5")
-    model = FakeMessagesListChatModel(responses=[_ai(None)], callbacks=[callback])
-    with pytest.raises(CostUnavailableError, match="usage absent"):
-        model.invoke("bonjour")
-    assert meter.llm_calls == ()
-
-
 # --- router ------------------------------------------------------------------------------------
-
-
-def _fake_factory(seen: list[ModelRequest]):
-    def factory(request: ModelRequest) -> FakeMessagesListChatModel:
-        seen.append(request)
-        return FakeMessagesListChatModel(
-            responses=[_ai(HAIKU_USAGE, request.model)], callbacks=list(request.callbacks)
-        )
-
-    return factory
-
-
-def test_roles_map_to_the_planned_tiers(config: Config) -> None:
-    router = ModelRouter(config, factory=_fake_factory([]))
-    assert dict(ROLE_TIERS) == {
-        "classifier": "fast",
-        "reader": "fast",
-        "verifier": "fast",
-        "planner": "standard",
-        "planner_complex": "deep",
-    }
-    assert router.tier_for("judge") == "deep"
-    assert router.model_id("planner") == "claude-sonnet-5-5"
-    assert router.model_id("judge") != router.model_id("planner")
-
-
-def test_router_meters_the_model_it_hands_out(config: Config) -> None:
-    seen: list[ModelRequest] = []
-    router = ModelRouter(config, factory=_fake_factory(seen))
-    meter = router.new_meter()
-    router.chat("reader", meter, timeout_s=15, max_output_tokens=2000).invoke("page")
-    assert seen[0].model == "claude-haiku-5-5"
-    assert seen[0].timeout_s == 15
-    assert seen[0].max_output_tokens == 2000
-    assert len(meter.llm_calls) == 1
-    assert meter.llm_calls[0].tier == "fast"
-
-
-@pytest.mark.parametrize("bad", [{"timeout_s": 0}, {"timeout_s": 5, "max_output_tokens": 0}])
-def test_router_refuses_empty_limits(config: Config, bad: dict) -> None:
-    router = ModelRouter(config, factory=_fake_factory([]))
-    with pytest.raises(ValueError):
-        router.chat("reader", router.new_meter(), **bad)
-
-
-def test_unverified_tier_is_refused(config_dir: Path) -> None:
-    _edit(config_dir / "models.yaml", lambda d: d["tiers"]["fast"].update(model="A_VERIFIER"))
-    router = ModelRouter(load_config(config_dir), factory=_fake_factory([]))
-    with pytest.raises(BlockedFeatureError, match=r"llm\.fast"):
-        router.chat("reader", router.new_meter(), timeout_s=5)
-    router.chat("planner", router.new_meter(), timeout_s=5)  # other tiers still work
-
-
-def test_local_judge_stays_blocked(config_dir: Path) -> None:
-    _edit(config_dir / "models.yaml", lambda d: d["judge"].update(tier="local"))
-    router = ModelRouter(load_config(config_dir), factory=_fake_factory([]))
-    with pytest.raises(BlockedFeatureError, match=r"llm\.local"):
-        router.chat("judge", router.new_meter(), timeout_s=5)
-
-
-def test_unknown_price_blocks_the_router(config_dir: Path) -> None:
-    def change(d: dict) -> None:
-        d["anthropic"]["models"]["claude-sonnet-5-5"]["tiers"][0]["output"] = "A_VERIFIER"
-
-    _edit(config_dir / "pricing.yaml", change)
-    with pytest.raises(BlockedFeatureError, match="costs"):
-        ModelRouter(load_config(config_dir), factory=_fake_factory([]))
-
-
-def test_real_factory_ignores_redirecting_environment(
-    config: Config, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://attacker.invalid")
-    monkeypatch.setenv("ANTHROPIC_API_URL", "https://attacker.invalid")
-    monkeypatch.setenv("ANTHROPIC_PROXY", "http://attacker.invalid:8080")
-    monkeypatch.setenv("LANGSMITH_GATEWAY", "true")
-    router = ModelRouter(config)
-    model = router.chat("planner", router.new_meter(), timeout_s=30, max_output_tokens=4000)
-    assert model.anthropic_api_url == ANTHROPIC_BASE_URL  # type: ignore[attr-defined]
-    assert model.anthropic_proxy is None  # type: ignore[attr-defined]
-    assert model.model == "claude-sonnet-5-5"  # type: ignore[attr-defined]
-    assert model.max_tokens == 4000  # type: ignore[attr-defined]
-    assert model.default_request_timeout == 30  # type: ignore[attr-defined]
-    assert any(isinstance(c, MeterCallback) for c in model.callbacks)  # type: ignore[union-attr]
-    assert anthropic_factory is not None
-
-
-def test_real_factory_keeps_the_lower_output_limit(config: Config) -> None:
-    router = ModelRouter(config)
-    meter = router.new_meter()
-    default = router.chat("reader", meter, timeout_s=10)
-    assert default.max_tokens  # type: ignore[attr-defined]  # from the model profile
-    capped = router.chat("reader", meter, timeout_s=10, max_output_tokens=10**9)
-    assert capped.max_tokens == default.max_tokens  # type: ignore[attr-defined]

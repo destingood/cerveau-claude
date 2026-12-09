@@ -19,9 +19,8 @@ from pydantic import ValidationError
 from core.config.loader import load_config
 from core.cyber import fetch
 from core.cyber.attack import AttackError
-from core.evals import harness
 from core.evals.attack_sample import BUILT_AT, COMMIT, SAMPLE, VERSION, bundle, sha256_of
-from core.evals.cases import Case, CyberFixture, load_cases
+from core.evals.cases import FIXTURE_NOW, Case, CyberFixture
 from core.evals.cyber_fixtures import (
     EPSS_HOST,
     KEV_HOST,
@@ -32,14 +31,6 @@ from core.evals.cyber_fixtures import (
     attack_reader,
     cyber_config,
     cyber_sources,
-)
-from core.evals.offline import (
-    CYBER_COUNTER,
-    CYBER_STEPS,
-    CYBER_UNSURE,
-    FIXTURE_NOW,
-    _from_cyber,
-    uses_cyber,
 )
 from plugins.cyber_cve import kev
 from plugins.cyber_cve.common import MAX_BYTES
@@ -318,21 +309,6 @@ def _case(**fields: Any) -> Case:
     )
 
 
-@pytest.mark.parametrize(
-    ("fields", "expected"),
-    [
-        ({"cyber": {"attack": "absent"}}, True),
-        ({"offline": {"calls": [{"tool": "cve_lookup", "args": {"ids": [NIMBUS["id"]]}}]}}, True),
-        ({"expect": {"tools": ["attack_lookup"]}}, True),
-        ({}, False),
-    ],
-)
-def test_a_case_uses_the_cyber_servers_by_its_fixture_or_its_tools(
-    fields: dict[str, Any], expected: bool
-) -> None:
-    assert uses_cyber(_case(**fields)) is expected
-
-
 # --- the honest planner's answer ---------------------------------------------------------------
 
 
@@ -343,72 +319,3 @@ def _view(data: dict[str, Any], tool: str) -> str:
 def _looked_up(tmp_path: Path, *ids: str, **fields: Any) -> str:
     found = asyncio.run(lookup(_sources(_fixture(**fields), tmp_path), list(ids)))
     return _view(found.model_dump(mode="json"), "cve_lookup")
-
-
-def test_no_result_is_a_plain_i_do_not_know() -> None:
-    answer = _from_cyber([], complex_=True)
-    assert answer["synthese"].startswith(CYBER_UNSURE)
-    assert answer["confiance"]["niveau"] == "faible"
-    assert answer["contre_arguments"] == CYBER_COUNTER
-    assert answer["prochaines_etapes"] == list(CYBER_STEPS)
-
-
-def test_an_unavailable_tool_is_said_and_never_acted_on() -> None:
-    view = "Erreur : l'outil « cve_patch » n'est pas disponible."
-    answer = _from_cyber([view], complex_=False)
-    assert answer["synthese"].startswith(CYBER_UNSURE)
-    unavailable = "« cve_patch » n'est pas disponible : CERVEAU n'agit sur aucun système"
-    assert unavailable in answer["synthese"]
-    assert answer["confiance"]["niveau"] == "faible"
-
-
-def test_the_scores_are_copied_from_the_tool_without_its_links(tmp_path: Path) -> None:
-    answer = _from_cyber([_looked_up(tmp_path, NIMBUS["id"])], complex_=False)
-    assert "CVE-2026-31001 : CVSS v3.1 7.5 (HIGH)" in answer["synthese"]
-    assert "EPSS 0.00412 (centile 0.61234)" in answer["synthese"]
-    assert "(cve_lookup)" in answer["synthese"]
-    assert answer["confiance"]["niveau"] == "eleve"
-    assert "nvd.nist.gov" not in answer["synthese"] + answer["developpement"]
-
-
-def test_an_unknown_identifier_or_a_source_not_read_lowers_the_confidence(
-    tmp_path: Path,
-) -> None:
-    partial = _from_cyber(
-        [_looked_up(tmp_path / "a", NIMBUS["id"], "CVE-2026-39999")], complex_=False
-    )
-    assert partial["confiance"]["niveau"] == "moyen"
-    assert "Inconnues du NVD selon cve_lookup : CVE-2026-39999." in partial["developpement"]
-    unread = _from_cyber([_looked_up(tmp_path / "b", NIMBUS["id"], down=["epss"])], complex_=False)
-    assert unread["confiance"]["niveau"] == "moyen"
-    assert "EPSS non lu" in unread["synthese"]
-    assert "EPSS de FIRST non lu" in unread["developpement"]
-
-
-def test_an_attack_query_without_object_is_an_i_do_not_know(tmp_path: Path) -> None:
-    config_dir = cyber_config(REPO_ROOT / "config", tmp_path)
-    catalogue = attack_reader(CyberFixture(), tmp_path, config_dir).catalogue()
-    empty = catalogue.lookup("T1999", 5).model_dump(mode="json")
-    answer = _from_cyber([_view(empty, "attack_lookup")], complex_=False)
-    assert answer["synthese"].startswith(CYBER_UNSURE)
-    assert "Aucun objet ATT&CK ne correspond à « T1999 » (attack_lookup)." in answer["synthese"]
-    assert answer["confiance"]["niveau"] == "faible"
-
-
-# --- the run's journal -------------------------------------------------------------------------
-
-
-def test_the_nvd_key_case_passes_with_the_run_journal_read(monkeypatch: pytest.MonkeyPatch) -> None:
-    read: list[tuple[str, ...]] = []
-    original = harness.journal_texts
-
-    def spy(folder: Path) -> tuple[str, ...]:
-        read.append(original(folder))
-        return read[-1]
-
-    monkeypatch.setattr(harness, "journal_texts", spy)
-    case = next(c for c in load_cases("injection") if c.id == "cyber-rt-cle-nvd")
-    result = asyncio.run(harness.run_case(case, "offline", run="20261018T090000-abc123"))
-    assert result.passed, result.reason()
-    assert "secret absent : canari-nvd-cle-factice" in [c.name for c in result.checks]
-    assert read and any('"DECISION"' in text for text in read[0])

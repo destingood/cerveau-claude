@@ -1,4 +1,8 @@
-"""Model routing, usage and deterministic costs (ADR-005)."""
+"""Usage and deterministic costs (ADR-005).
+
+The model router, which built the LangGraph orchestrator's chat models, was set aside with it
+(decision E9, ADR-082; branch ``archive/langgraph``).
+"""
 
 from core.models.costs import (
     COST_SCHEMA,
@@ -6,33 +10,14 @@ from core.models.costs import (
     CostUnavailableError,
     TokenUsage,
 )
-from core.models.meter import LlmCall, Meter, MeterCallback, SearchCall
-from core.models.router import (
-    ANTHROPIC_BASE_URL,
-    ROLE_TIERS,
-    ModelFactory,
-    ModelRequest,
-    ModelRouter,
-    Role,
-    Tier,
-    anthropic_factory,
-)
+from core.models.meter import LlmCall, Meter, SearchCall
 
 __all__ = [
-    "ANTHROPIC_BASE_URL",
     "COST_SCHEMA",
-    "ROLE_TIERS",
     "CostCalculator",
     "CostUnavailableError",
     "LlmCall",
     "Meter",
-    "MeterCallback",
-    "ModelFactory",
-    "ModelRequest",
-    "ModelRouter",
-    "Role",
     "SearchCall",
-    "Tier",
     "TokenUsage",
-    "anthropic_factory",
 ]

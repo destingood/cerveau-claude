@@ -24,12 +24,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol, get_args
 
+from core.answering.packs import DOMAINS
 from core.audit.chain import AuditError, AuditJournal, verify
 from core.guardrails.injection import injection_signals
 from core.learning.errors import ERROR_EVENT, ErrorKind
 from core.learning.feedback import FEEDBACK_EVENT
 from core.learning.layer import LEARNED_DIR, check_section, read_section, write_section
-from core.orchestrator.packs import DOMAINS
 
 MIN_SUPPORT_FLOOR = 2  # one feedback alone changes nothing, whatever the configuration
 BAD = "mauvais"

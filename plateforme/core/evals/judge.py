@@ -1,23 +1,18 @@
-"""The judge of the live golden set (ADR-009): a model grades criteria, code computes the score.
+"""The judge of the golden set (ADR-009): a model grades criteria, code computes the score.
 
-The judge is called through the model router (role ``judge``, tier of ``config/models.yaml``), so
-its cost is priced, checked against the budgets first and journaled like any request (ADR-005).
-It has no tool. The pages it reads are wrapped as external data (R5); a case holding personal
-data is never sent to it, since the answer it grades is re-identified.
-
-Known limit: the judge and the evaluated planner are both Anthropic models, and the deep tier also
-serves ``planner_complex``; the weekly human review of 20 judgements (``config/evals.yaml``)
-covers this bias (backlog).
+The rubric, the verdict schema, the score and the messages are shared by the Claude Code evals,
+where Claude Code grades through the subscription. The call through the model router (role
+``judge``, priced and checked against the budgets, ADR-005) was set aside with the LangGraph
+orchestrator (decision E9, ADR-082; branch ``archive/langgraph``). The pages the judge reads are
+wrapped as external data (R5); a case holding personal data is never sent to it.
 """
 
 from __future__ import annotations
 
 import hashlib
 import re
-import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, tzinfo
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
@@ -25,16 +20,11 @@ from typing import Any
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field
 
-from core.audit.chain import AuditJournal
-from core.budget.gate import BudgetGate
-from core.budget.ledger import COST_KEY
+from core.answering.packs import golden_threshold_name
+from core.answering.prompts import strip_header
 from core.config.loader import Config
 from core.evals.cases import PACKS_DIR, REPO_ROOT, Case
 from core.guardrails.input import mark_untrusted
-from core.models.router import ModelRouter
-from core.orchestrator.packs import golden_threshold_name
-from core.orchestrator.prompts import strip_header
-from core.orchestrator.structured import ask_json
 
 GENERAL_PACK = "generaliste"
 
@@ -156,61 +146,3 @@ def judge_messages(
         f"Réponse à noter :\n{mark_untrusted(answer_markdown, source='reponse_evaluee')}"
     )
     return [SystemMessage(rubric.text), HumanMessage(task)]
-
-
-async def judge(
-    case: Case,
-    answer_markdown: str,
-    pages: Sequence[tuple[str, str]],
-    *,
-    config: Config,
-    router: ModelRouter,
-    journal: AuditJournal,
-    now: datetime,
-    tz: tzinfo | None = None,
-    root: Path = REPO_ROOT,
-    pack: str = GENERAL_PACK,
-) -> Judgement:
-    """Grades one answer; raises ``BudgetExceededError`` before any call when a budget is spent.
-
-    ``pages`` are the references the judge reads: the pages served and, for a finance case, the
-    figures the tools computed, all wrapped as external data (R5).
-    """
-    rubric = load_rubric(root, pack)
-    request_id = str(uuid.uuid4())
-    BudgetGate(config, journal, tz=tz).check(now=now, request_id=request_id)
-    meter = router.new_meter()
-    model = router.chat(
-        "judge",
-        meter,
-        timeout_s=config.budgets.per_request.max_seconds,
-        max_output_tokens=JUDGE_MAX_OUTPUT_TOKENS,
-    )
-
-    async def invoke(messages: Sequence[BaseMessage]) -> Any:
-        return await model.ainvoke(list(messages))
-
-    messages = judge_messages(case, answer_markdown, pages, rubric)
-    status = "erreur"
-    try:
-        verdict = await ask_json(invoke, messages, JudgeVerdict, what="juge")
-        status = JUDGE_STATUS
-    finally:  # the money spent reaches the ledger, verdict or not
-        journal.append(
-            actor="orchestrator",
-            event="DECISION",
-            request_id=request_id,
-            versions={
-                "prompt": rubric.version,
-                "model": f"judge={router.model_id('judge')}",
-                "config": config.digest,
-            },
-            payload={"status": status, "eval_case": case.id, COST_KEY: meter.to_payload()},
-        )
-    return Judgement(
-        case_id=case.id,
-        verdict=verdict,
-        score=score(verdict),
-        cost_eur=meter.total_eur,
-        model=router.model_id("judge"),
-    )

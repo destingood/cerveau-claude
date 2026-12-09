@@ -16,6 +16,8 @@ from typing import Annotated, Any
 
 import typer
 
+from core.answering.packs import pack_ids
+from core.answering.prompts import PromptError, PromptSet
 from core.audit import AuditError, AuditJournal, default_journal_path
 from core.config import BlockedFeatureError
 from core.learning.champion import (
@@ -30,8 +32,6 @@ from core.learning.feedback import default_feedback_path
 from core.learning.gate import LEARNING_EVENT, GateError
 from core.learning.layer import SECTIONS, LockedCoreError, read_section
 from core.learning.patterns import PatternError, harvest, propose
-from core.orchestrator.packs import pack_ids
-from core.orchestrator.prompts import PromptError, PromptSet
 from interfaces.cli.common import (
     EXIT_ERROR,
     ConfigDirOpt,
