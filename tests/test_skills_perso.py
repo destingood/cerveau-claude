@@ -256,6 +256,8 @@ noms = z.namelist()
 check(archive.name == "cerveau-ecommerce.zip" and all(n.startswith("cerveau-ecommerce/") for n in noms),
       "cerveau-ecommerce : le dossier de la skill à la racine de l'archive", noms[:5])
 md = z.read("cerveau-ecommerce/SKILL.md").decode("utf-8")
+check("\r" not in md, "cerveau-ecommerce : SKILL.md en fins de ligne Unix, même fabriquée sous Windows",
+      md[:80].encode("unicode_escape"))
 entete = re.match(r"^---\n(.*?)\n---\n", md, re.S)
 check(entete is not None and re.search(r"^name: cerveau-ecommerce$", entete.group(1), re.M) is not None,
       "cerveau-ecommerce : nom claude.ai gardé (l'import remplace l'ancienne version)", md[:200])

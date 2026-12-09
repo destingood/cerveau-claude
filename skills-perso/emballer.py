@@ -119,7 +119,8 @@ def fabriquer(nom: str, dest: Path) -> Path:
         "contexte de la boutique dans la conversation ou dans un Projet. Les outils tournent en Python, sans réseau : "
         "`python scripts/<outil>.py --aide`.", "",
     ]
-    (dossier / "SKILL.md").write_text("\n".join(lignes), encoding="utf-8")
+    # Fins de ligne Unix partout : sous Windows, write_text écrirait \r\n et l'en-tête ne se lirait plus.
+    (dossier / "SKILL.md").write_text("\n".join(lignes), encoding="utf-8", newline="\n")
     return dossier
 
 
