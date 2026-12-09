@@ -65,7 +65,8 @@ PAGES = {
 }
 RISK_FEATURE = "finance.market_risk"
 RISK_MEASURES = ["volatilite", "var", "drawdown", "concentration"]
-EVAL_REPORT = Path("var") / "evals" / "offline" / "report.json"  # written by `cerveau eval`
+# Written by the offline evals until they were set aside with the orchestrator (E9, ADR-082).
+EVAL_REPORT = Path("var") / "evals" / "offline" / "report.json"
 VALUATIONS_SHOWN = 10
 ERRORS_SHOWN = 10
 ERROR_CHARS = 200
@@ -342,13 +343,16 @@ def dashboard_router(
 
     @router.get("/evals", response_class=HTMLResponse)
     def evals() -> HTMLResponse:
-        """The last offline eval run (`make eval`)."""
+        """The last offline eval run, from before the evals were set aside (E9, ADR-082)."""
         now = clock()
         path = root / EVAL_REPORT
         report: dict[str, Any] | None = None
         problem: str | None = None
         if not path.is_file():
-            problem = "aucun run hors ligne : lancer `make eval`"
+            problem = (
+                "aucun run hors ligne : les évals hors ligne ont été mises de côté avec "
+                "l'orchestrateur (décision E9, ADR-082)"
+            )
         else:
             try:
                 report = load_report(path)

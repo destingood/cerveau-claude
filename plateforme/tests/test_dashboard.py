@@ -191,6 +191,7 @@ def test_every_page_renders_on_an_empty_home_and_creates_nothing(
     assert "Aucune demande en attente." in decisions
     assert "Aucun ordre ouvert." in decisions
     assert "aucun run hors ligne" in text(opened, "/dashboard/evals")
+    assert "mises de côté avec l&#39;orchestrateur" in text(opened, "/dashboard/evals")
     plugins = text(opened, "/dashboard/plugins")
     assert "Plugins acceptés (0)" in plugins
     assert "Aucune erreur journalisée." in plugins

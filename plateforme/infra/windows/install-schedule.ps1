@@ -8,8 +8,9 @@
     tournent sous son compte, seulement quand il est connecté, sans mot de passe enregistré.
     Claude Code ne lance jamais ce script.
 
-    - « CERVEAU rapport hebdomadaire » : chaque lundi à 07:00, `cerveau eval` (hors ligne, ni clé
-      ni appel payant) puis `cerveau report weekly`, qui couvre la dernière semaine ISO complète.
+    - « CERVEAU rapport hebdomadaire » : chaque lundi à 07:00, `cerveau report weekly`, qui couvre
+      la dernière semaine ISO complète. Les évals hors ligne qui tournaient avant lui lançaient
+      l'orchestrateur LangGraph, mis de côté (décision E9, ADR-082).
     - « CERVEAU rapport sécurité » : chaque lundi à 07:30, `cerveau report security` seulement si
       le rapport du mois (docs/rapports/securite-AAAA-MM.md) n'existe pas encore ; il tourne donc
       une fois par mois. Le module ScheduledTasks n'a pas de déclencheur mensuel.
@@ -63,14 +64,14 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopIfGoingOnB
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" `
     -LogonType Interactive -RunLevel Limited
 
-$weeklyAction = New-CerveauAction 'uv run --frozen cerveau eval; uv run --frozen cerveau report weekly'
+$weeklyAction = New-CerveauAction 'uv run --frozen cerveau report weekly'
 $securityAction = New-CerveauAction (
     "if (Test-Path ('docs\rapports\securite-' + (Get-Date -Format 'yyyy-MM') + '.md')) " +
     "{ exit 0 }; uv run --frozen cerveau report security"
 )
 
 Register-ScheduledTask -TaskName $Weekly -Force -Action $weeklyAction -Settings $settings `
-    -Principal $principal -Description 'CERVEAU : évals hors ligne et rapport hebdomadaire (ADR-066)' `
+    -Principal $principal -Description 'CERVEAU : rapport hebdomadaire (ADR-066)' `
     -Trigger (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday -At '07:00') | Out-Null
 Register-ScheduledTask -TaskName $Security -Force -Action $securityAction -Settings $settings `
     -Principal $principal -Description 'CERVEAU : rapport de sécurité mensuel (ADR-066)' `
