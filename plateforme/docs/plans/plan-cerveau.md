@@ -1,6 +1,6 @@
 # Plan du cerveau — le plan unique
 
-Date : 20/11/2026, mis à jour le 03/12 · Remplace le plan v1 (`plan-parite-aladdin.md`) et le plan v2
+Date : 20/11/2026, mis à jour le 09/12 · Remplace le plan v1 (`plan-parite-aladdin.md`) et le plan v2
 (`plan-parite-aladdin-v2.md`), gardés dans `docs/archive/plans/` · Statut : **en cours** ; chaque étape attend ton GO,
 sauf les correctifs sûrs, faits tout de suite à ta demande.
 
@@ -69,11 +69,13 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
     - les personas.
 
     Idées reprises, pas le code : khoj est sous AGPL.
-11. **Les skills : trier, combler, acquérir** (04/12, Bloc I du §9), quatre étapes, de 37 à 40 :
+11. **Les skills : trier, combler, acquérir** (04/12, Bloc I du §9), cinq étapes, de 37 à 41 :
     - mesurer ton PC (toi) ;
     - couper les plugins et skills qui ne servent pas (toi ; liste faite le 04/12 : 5 gardés, 47 coupés) ;
     - combler la finance (**faite le 04/12** : skill perso `finance-micro-entreprise`), puis la vidéo et la vente ;
-    - acquérir seul une skill qui manque : **fait le 04/12** (`brain acquerir`, 8.53.0).
+    - acquérir seul une skill qui manque : **fait le 04/12** (`brain acquerir`, 8.53.0) ;
+    - auditer le contexte de Claude (consignes, skills, hooks, compte claude.ai) : **fait le 09/12**, rapport
+      `docs/rapports/audit-contexte-2026-12-09.md` ; restent tes gestes dans claude.ai et les décisions E34, E35.
 
 ## 1. Ce que tu as demandé
 
@@ -1965,7 +1967,7 @@ outils permis, un savoir et une mémoire propres. Taille M-L.
 
 Chaque étape est indépendante des blocs B à D.
 
-### Bloc I — Les skills : trier, combler, acquérir (étapes 37 à 40)
+### Bloc I — Les skills : trier, combler, acquérir (étapes 37 à 41)
 
 Ta demande du 04/12 : consommer moins de tokens avec autant de skills et d'outils (sur ton PC, environ 130 skills,
 190 outils MCP et 938 souvenirs), combler les domaines qui manquent, et que le cerveau acquière seul une skill qui
@@ -2062,6 +2064,28 @@ chacune la version suivante (8.54.0 à 8.60.0).
 - Pas fait : les outils en ligne de commande (paquets npm ou pip) par le même circuit ; le repérage d'une lacune par
   un hook (c'est Claude qui la repère, guidé par la fiche) ; le catalogue skills.sh (find-skills), non branché.
 
+**Étape 41 — Auditer le contexte de Claude** : **faite le 09/12**, sans nouvelle version du plugin (aucun fichier
+livré ne change, comme l'étape 39). Ta demande : audit de tout le contexte, refonte, vraies modifications ; le plugin
+`ecommerce` fait foi. Rapport : `docs/rapports/audit-contexte-2026-12-09.md` (4 critiques, 5 majeurs, 5 mineurs,
+5 manques).
+- Une seule source pour l'e-commerce : `python skills-perso/emballer.py cerveau-ecommerce <dossier>` fabrique
+  l'archive claude.ai depuis `skills/ecommerce` (corps = `assets/prompt-maitre.md`, modules et outils hors ligne
+  identiques, description qui renvoie à `cerveau:ecommerce` dans Claude Code).
+- `juridique-conformite` et `recherche-produit-arbitrage` : sources dans `skills-perso/`, avec quand et quand pas ;
+  leurs directives d'origine gardées mot pour mot.
+- Ordre de priorité des consignes écrit dans les deux CLAUDE.md et l'agent `architect` ; le méga-prompt v1.0 passe
+  derrière les décisions, les ADR et le plan ; la plateforme se travaille dans `plateforme/` (à la racine, trois de
+  ses hooks ne tournent pas).
+- Tests : nouveau `tests/test_contexte.py` (chaque chemin, test, agent, skill, cible `make` et renvoi `cerveau:x`
+  cité existe ; les nombres du CLAUDE.md sont justes) ; `test_skills_perso` (archive e-commerce, en-têtes et renvois
+  de toutes les skills perso) ; `test_verifier` (le hook de fin de tâche lance ces deux tests).
+- À faire par toi : remplacer dans claude.ai `cerveau-ecommerce`, `juridique--conformité`,
+  `recherche-produit--arbitrage` par les archives, réimporter `finance-micro-entreprise` (un renvoi a changé), puis
+  les étapes 38 et 37.
+- Pas fait : repérer seul un doublon entre une skill claude.ai et le plugin (backlog) ; ajouter les hooks de la
+  plateforme à la racine (ils bloqueraient le serveur MCP du cerveau et lanceraient le ruff de la plateforme sur le
+  plugin).
+
 ## 10. Décisions demandées
 
 | # | Décision | Ma recommandation |
@@ -2099,6 +2123,8 @@ chacune la version suivante (8.54.0 à 8.60.0).
 | E31 | Ordre du Bloc H | 30, 31, 32, puis 33 et 34, puis 35 et 36 |
 | E32 | Liberté de l'acquisition (étape 40) | **Tranché le 04/12** : « sûre » s'installe seule, avec une trace et un retour arrière ; « à vérifier » attend ton oui ; « refusée » jamais |
 | E33 | Où ranger les nouvelles skills (Bloc I) | **Tranché le 04/12** : l'acquisition dans le plugin (code et tests), en fiche de securite pour tenir sous le plafond de la liste ; vidéo, finance et vente dans tes skills perso claude.ai |
+| E34 | Ta préférence claude.ai « pose-moi les questions nécessaires… », appliquée à chaque message (étape 41) | La remplacer par : « Pour une tâche complexe, coûteuse ou irréversible, pose-moi d'abord les questions dont dépend la réponse (5 au plus). Sinon, avance avec des hypothèses écrites. » Elle s'accorde alors avec cerveau-efficacite, le style concis et la skill e-commerce |
+| E35 | Cinq skills perso sans rapport avec ton usage : docstring (PyTorch), website-maintainer (site de Repomix), performance-analysis (Claude Flow), skill-installer (Codex), model-usage (CodexBar, macOS) | Les éteindre dans claude.ai ; les rallumer coûte un clic |
 
 Toujours ouvertes depuis le plan v2 : D4 (ton nom dans l'historique public), D5 (ordre des domaines),
 D6 (ta boutique), D7 (réseaux sociaux visés), D8 (canal des approbations), D9 (modèle local),
