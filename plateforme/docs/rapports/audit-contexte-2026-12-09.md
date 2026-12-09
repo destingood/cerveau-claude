@@ -1,4 +1,4 @@
-# Audit du contexte de Claude — 09/12/2026 (étape 41 du plan)
+# Audit du contexte de Claude — 09/12/2026
 
 Ta demande : auditer tout ce qui forme le contexte de Claude (CLAUDE.md, réglages, hooks, skills, agents, serveurs
 MCP, mémoire), corriger, puis proposer une architecture propre. Tes réponses du 09/12 : périmètre « tout », le plugin
@@ -37,7 +37,7 @@ Pas audités : le code de `brainkit/` et de `plateforme/` hors consignes, `fortn
 | # | Constat | Preuve | Correction |
 |---|---|---|---|
 | C1 | Deux « cerveau e-commerce » se disputent les mêmes phrases : `cerveau:ecommerce` du plugin (v2.x) et `cerveau-ecommerce` de claude.ai (v1.2.0 du 18/10, plus ancienne) ; les deux se déclenchent sur « ma boutique ne vend pas », « trouve-moi des clients ». Claude peut charger la vieille version | `skills/ecommerce/SKILL.md:5` ; description de la skill claude.ai | **Fait** : `skills-perso/emballer.py cerveau-ecommerce` fabrique l'archive claude.ai depuis le plugin (corps = version autonome `assets/prompt-maitre.md`, modules et outils hors ligne identiques, description qui renvoie au plugin dans Claude Code). Testé (`test_skills_perso`). **Toi** : supprimer l'ancienne, importer la nouvelle |
-| C2 | Ta préférence claude.ai « pose-moi les questions nécessaires… » s'applique à chaque message. Elle contredit `cerveau-efficacite` (questions seulement si l'ambiguïté fait refaire le travail), le style `concis`, la skill e-commerce (« au plus 3 questions, en fin de réponse ») et le CLAUDE.md (« d'abord, lancer soi-même ») | préférence du compte | **Fait** : ordre de priorité dans `CLAUDE.md` (une préférence générale cède devant une consigne de projet ; deux consignes du même rang en conflit sont signalées, pas tranchées en silence). **Toi** : décision E34 |
+| C2 | Ta préférence claude.ai « pose-moi les questions nécessaires… » s'applique à chaque message. Elle contredit `cerveau-efficacite` (questions seulement si l'ambiguïté fait refaire le travail), le style `concis`, la skill e-commerce (« au plus 3 questions, en fin de réponse ») et le CLAUDE.md (« d'abord, lancer soi-même ») | préférence du compte | **Fait** : ordre de priorité dans `CLAUDE.md` (une préférence générale cède devant une consigne de projet ; deux consignes du même rang en conflit sont signalées, pas tranchées en silence). **Toi** : décision A1 |
 | C3 | La plateforme disait qu'on pouvait y travailler depuis la racine du dépôt. De là, seuls `protect_paths` et `guard_shell` tournent : `guard_mcp`, `guard_verdicts` et `quick_checks` non | `.claude/settings.json` (racine) contre `plateforme/.claude/settings.json` | **Fait** : les trois CLAUDE.md disent d'ouvrir Claude Code dans `plateforme/`. Les hooks n'ont pas été ajoutés à la racine : `guard_mcp` y refuserait le serveur MCP du cerveau et tes connecteurs, `quick_checks` appliquerait le ruff de la plateforme aux fichiers du plugin |
 | C4 | Une spécification dépassée servait de référence : `plateforme/CLAUDE.md` (« Spécification complète ») et l'agent `architect` jugeaient d'après le méga-prompt v1.0 (LangGraph, appels API), contredit par le budget API à 0 € (17/11) | `plateforme/CLAUDE.md:3`, `.claude/agents/architect.md:9` | **Fait** : ordre écrit — interdits et hooks, décisions (§10 du plan), ADR acceptés, plan, méga-prompt (E13 l'avait déjà appliqué : l'ADR-013 a primé sur le plan v2). `architect` ne compte plus comme dérive un écart déjà tranché |
 
@@ -58,8 +58,8 @@ Pas audités : le code de `brainkit/` et de `plateforme/` hors consignes, `fortn
 | m1 | `CLAUDE.md` écrit « skills/ (25) », « agents/ (3) » : des nombres qui dérivent | Gardés, et vérifiés par `test_contexte` |
 | m2 | La liste « quel test pour quoi » double la table de `verifier.py` | Gardée (sert pendant le travail, pas seulement à la fin) ; chaque test cité est vérifié |
 | m3 | La racine interdit `Read(**/.env.*)`, la plateforme seulement `./.env.*` | Laissé : volontaire, `.env.example` reste lisible dans la plateforme (`guard_shell`, `protect_paths`, ADR-047). À revoir si un `.env.local` apparaît dans un sous-dossier |
-| m4 | 5 skills perso sans rapport avec ton usage : `docstring` (PyTorch), `website-maintainer` (site de Repomix), `performance-analysis` (Claude Flow), `skill-installer` (Codex), `model-usage` (CodexBar, macOS) | **Toi** : décision E35 |
-| m5 | Sept skills perso répètent « pour DesTinGOOD » dans leur description : des caractères sans effet sur le déclenchement | À retirer quand chacune sera refaite |
+| m4 | 5 skills perso sans rapport avec ton usage : `docstring` (PyTorch), `website-maintainer` (site de Repomix), `performance-analysis` (Claude Flow), `skill-installer` (Codex), `model-usage` (CodexBar, macOS) | **Toi** : décision A2 |
+| m5 | Sept skills perso répètent ton pseudo dans leur description : des caractères sans effet sur le déclenchement | À retirer quand chacune sera refaite |
 
 ### Manquant (angles morts)
 
@@ -69,7 +69,7 @@ Pas audités : le code de `brainkit/` et de `plateforme/` hors consignes, `fortn
 | Une seule source pour une skill présente dans le plugin et dans claude.ai | **Fait** : table `DEPUIS_PLUGIN` de `emballer.py`, extensible à d'autres skills |
 | Ordre de priorité entre consignes, et conduite en cas de conflit | **Fait** : `CLAUDE.md`, `plateforme/CLAUDE.md`, agent `architect` |
 | Mesure réelle sur ton PC (`/context`, `brain tokens`) | **Toi** : étape 37 |
-| Repérer seul un doublon claude.ai ↔ plugin (mêmes déclencheurs) | Pas fait, noté à l'étape 41 du plan : `brain eco` comparerait les skills synchronisées avec les déclencheurs du plugin |
+| Repérer seul un doublon claude.ai ↔ plugin (mêmes déclencheurs) | Pas fait, noté dans le plan (audit du contexte, fin du Bloc I) : `brain eco` comparerait les skills synchronisées avec les déclencheurs du plugin |
 
 ## 3. Architecture cible
 
@@ -77,7 +77,7 @@ Pas audités : le code de `brainkit/` et de `plateforme/` hors consignes, `fortn
 Niveau 0 — non négociable     interdits et hooks : .claude/settings.json (racine, plateforme, usage)
 Niveau 1 — chaque session      ~/.claude/CLAUDE.md : court (langue, PowerShell 5.1), rien du cerveau
                                injection du cerveau : démarrage + rappel à chaque message (hooks du plugin)
-                               préférence claude.ai : une phrase (E34)
+                               préférence claude.ai : une phrase (A1)
 Niveau 2 — le projet ouvert    CLAUDE.md (plugin) : priorité, carte, commandes, règles, interdits
                                plateforme/CLAUDE.md : R1 à R16 ; .claude/rules/ selon le chemin touché
                                plateforme/usage/CLAUDE.md : la pièce fermée du pont
@@ -115,7 +115,7 @@ Avant / après :
    renvoi a changé). Après la fusion, `python skills-perso/emballer.py <skill> <dossier>` les refait.
 2. Étape 38 : éteindre `ecommerce-dropshipping`, `seo-marketing`, `business-vente-funnel`, `video`, puis couper les
    47 plugins de la liste (Personnaliser → Plugins).
-3. Trancher E34 (préférence) et E35 (skills hors sujet).
+3. Trancher A1 (préférence) et A2 (skills hors sujet), au §10 du plan.
 4. Étape 37 : `/context` dans Claude Code et `brain tokens` sur ton PC, pour mesurer le gain.
 
 ## 5. Confiance

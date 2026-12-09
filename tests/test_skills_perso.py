@@ -10,7 +10,7 @@ finance-micro-entreprise :
   skill ecommerce du cerveau (modules 02 et 09), pour que les deux soient mises à jour ensemble ;
 - emballer.py fait un .zip avec le dossier de la skill à la racine, sans cache.
 
-cerveau-ecommerce (étape 41) : pas de source ici ; sa version claude.ai est fabriquée à partir de la skill ecommerce
+cerveau-ecommerce (audit du contexte, 09/12) : pas de source ici ; sa version claude.ai est fabriquée à partir de la skill ecommerce
 du plugin, qui fait foi — corps = version autonome, modules et outils hors ligne identiques au plugin, chacun
 cité, description courte qui renvoie au plugin dans Claude Code.
 
@@ -247,7 +247,7 @@ check(not any("__pycache__" in n or n.endswith(".pyc") for n in noms), "archive 
 check(f"{nom}/scripts/micro.py" in noms and f"{nom}/references/baremes.json" in noms, "archive complète", noms)
 shutil.rmtree(cache, ignore_errors=True)
 
-# ---------- cerveau-ecommerce : fabriquée à partir de la skill du plugin, qui fait foi (étape 41) ----------
+# ---------- cerveau-ecommerce : fabriquée à partir de la skill du plugin, qui fait foi (audit du 09/12) ----------
 ECO = CODE / "skills" / "ecommerce"
 check(not (PERSO / "cerveau-ecommerce").exists(), "cerveau-ecommerce n'a pas de copie à part dans skills-perso/")
 archive = emballer.emballer_nom("cerveau-ecommerce", TMP / "zip-eco")
@@ -289,7 +289,7 @@ from brainkit import __version__ as version_plugin  # noqa: E402
 check(f"plugin cerveau {version_plugin}" in md and "jamais ici" in md,
       "cerveau-ecommerce : la version du plugin source est écrite, avec l'endroit où la modifier")
 
-# ---------- Toutes les skills perso : en-tête claude.ai, renvois entre elles, archive (étape 41) ----------
+# ---------- Toutes les skills perso : en-tête claude.ai, renvois entre elles, archive (audit du 09/12) ----------
 perso = sorted(p.parent for p in PERSO.glob("*/SKILL.md"))
 noms_perso = {p.name for p in perso} | set(emballer.DEPUIS_PLUGIN)
 check({"finance-micro-entreprise", "juridique-conformite", "recherche-produit-arbitrage"} <= noms_perso,

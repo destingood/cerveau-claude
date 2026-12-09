@@ -5,7 +5,7 @@ Le dossier de la skill est à la racine de l'archive et porte le nom de la skill
 Les fichiers de cache (__pycache__, .pyc) et les fichiers cachés ne sont pas mis.
 
 Une skill de DEPUIS_PLUGIN n'a pas de source ici : sa version claude.ai est fabriquée à partir de la skill du plugin,
-qui fait foi (étape 41 du plan). Le corps est la version autonome du plugin (sans le cerveau ni ses commandes), les
+qui fait foi (audit du contexte du 09/12). Le corps est la version autonome du plugin (sans le cerveau ni ses commandes), les
 modules et les outils hors ligne sont recopiés tels quels, et une table dit quand lire chacun.
 
     python skills-perso/emballer.py finance-micro-entreprise [dossier_de_sortie]

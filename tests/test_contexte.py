@@ -1,4 +1,4 @@
-"""Ce que les consignes citent existe (étape 41 du plan : audit du contexte).
+"""Ce que les consignes citent existe (audit du contexte du 09/12, fin du Bloc I du plan).
 
 Un CLAUDE.md, une règle ou une skill qui nomme un fichier, un test, un agent ou une skill disparus envoie Claude dans
 le vide : il cherche, se trompe de chemin ou invente. Ce test lit les consignes du dépôt et vérifie chaque renvoi.

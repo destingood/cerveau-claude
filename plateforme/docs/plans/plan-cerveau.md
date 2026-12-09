@@ -69,13 +69,14 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
     - les personas.
 
     Idées reprises, pas le code : khoj est sous AGPL.
-11. **Les skills : trier, combler, acquérir** (04/12, Bloc I du §9), cinq étapes, de 37 à 41 :
+11. **Les skills : trier, combler, acquérir** (04/12, Bloc I du §9), quatre étapes, de 37 à 40 :
     - mesurer ton PC (toi) ;
     - couper les plugins et skills qui ne servent pas (toi ; liste faite le 04/12 : 5 gardés, 47 coupés) ;
     - combler la finance (**faite le 04/12** : skill perso `finance-micro-entreprise`), puis la vidéo et la vente ;
-    - acquérir seul une skill qui manque : **fait le 04/12** (`brain acquerir`, 8.53.0) ;
-    - auditer le contexte de Claude (consignes, skills, hooks, compte claude.ai) : **fait le 09/12**, rapport
-      `docs/rapports/audit-contexte-2026-12-09.md` ; restent tes gestes dans claude.ai et les décisions E34, E35.
+    - acquérir seul une skill qui manque : **fait le 04/12** (`brain acquerir`, 8.53.0).
+
+    Hors numérotation, l'audit du contexte de Claude (consignes, skills, hooks, compte claude.ai) : **fait le 09/12**,
+    rapport `docs/rapports/audit-contexte-2026-12-09.md` ; restent tes gestes dans claude.ai et les décisions A1, A2.
 
 ## 1. Ce que tu as demandé
 
@@ -1967,7 +1968,7 @@ outils permis, un savoir et une mémoire propres. Taille M-L.
 
 Chaque étape est indépendante des blocs B à D.
 
-### Bloc I — Les skills : trier, combler, acquérir (étapes 37 à 41)
+### Bloc I — Les skills : trier, combler, acquérir (étapes 37 à 40)
 
 Ta demande du 04/12 : consommer moins de tokens avec autant de skills et d'outils (sur ton PC, environ 130 skills,
 190 outils MCP et 938 souvenirs), combler les domaines qui manquent, et que le cerveau acquière seul une skill qui
@@ -2064,7 +2065,7 @@ chacune la version suivante (8.54.0 à 8.60.0).
 - Pas fait : les outils en ligne de commande (paquets npm ou pip) par le même circuit ; le repérage d'une lacune par
   un hook (c'est Claude qui la repère, guidé par la fiche) ; le catalogue skills.sh (find-skills), non branché.
 
-**Étape 41 — Auditer le contexte de Claude** : **faite le 09/12**, sans nouvelle version du plugin (aucun fichier
+**Audit du contexte de Claude, hors numérotation** : **fait le 09/12**, sans nouvelle version du plugin (aucun fichier
 livré ne change, comme l'étape 39). Ta demande : audit de tout le contexte, refonte, vraies modifications ; le plugin
 `ecommerce` fait foi. Rapport : `docs/rapports/audit-contexte-2026-12-09.md` (4 critiques, 5 majeurs, 5 mineurs,
 5 manques).
@@ -2123,8 +2124,8 @@ livré ne change, comme l'étape 39). Ta demande : audit de tout le contexte, re
 | E31 | Ordre du Bloc H | 30, 31, 32, puis 33 et 34, puis 35 et 36 |
 | E32 | Liberté de l'acquisition (étape 40) | **Tranché le 04/12** : « sûre » s'installe seule, avec une trace et un retour arrière ; « à vérifier » attend ton oui ; « refusée » jamais |
 | E33 | Où ranger les nouvelles skills (Bloc I) | **Tranché le 04/12** : l'acquisition dans le plugin (code et tests), en fiche de securite pour tenir sous le plafond de la liste ; vidéo, finance et vente dans tes skills perso claude.ai |
-| E34 | Ta préférence claude.ai « pose-moi les questions nécessaires… », appliquée à chaque message (étape 41) | La remplacer par : « Pour une tâche complexe, coûteuse ou irréversible, pose-moi d'abord les questions dont dépend la réponse (5 au plus). Sinon, avance avec des hypothèses écrites. » Elle s'accorde alors avec cerveau-efficacite, le style concis et la skill e-commerce |
-| E35 | Cinq skills perso sans rapport avec ton usage : docstring (PyTorch), website-maintainer (site de Repomix), performance-analysis (Claude Flow), skill-installer (Codex), model-usage (CodexBar, macOS) | Les éteindre dans claude.ai ; les rallumer coûte un clic |
+| A1 | Ta préférence claude.ai « pose-moi les questions nécessaires… », appliquée à chaque message (audit du 09/12) | La remplacer par : « Pour une tâche complexe, coûteuse ou irréversible, pose-moi d'abord les questions dont dépend la réponse (5 au plus). Sinon, avance avec des hypothèses écrites. » Elle s'accorde alors avec cerveau-efficacite, le style concis et la skill e-commerce |
+| A2 | Cinq skills perso sans rapport avec ton usage : docstring (PyTorch), website-maintainer (site de Repomix), performance-analysis (Claude Flow), skill-installer (Codex), model-usage (CodexBar, macOS) | Les éteindre dans claude.ai ; les rallumer coûte un clic |
 
 Toujours ouvertes depuis le plan v2 : D4 (ton nom dans l'historique public), D5 (ordre des domaines),
 D6 (ta boutique), D7 (réseaux sociaux visés), D8 (canal des approbations), D9 (modèle local),
