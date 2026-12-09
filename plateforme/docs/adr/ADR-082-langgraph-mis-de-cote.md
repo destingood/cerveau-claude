@@ -84,6 +84,8 @@ Deux points de plus :
   - il ne fait plus échouer la semaine, sinon chaque lundi échouerait, avec son alerte ;
   - un seuil manqué dans le dernier rapport la fait toujours échouer, et rétrograde.
 
+  Validé par l'utilisateur le 09/12/2026 (B383).
+
   La tâche planifiée Windows ne lance plus `cerveau eval` : relancer
   `infra/windows/install-schedule.ps1` pour la mettre à jour.
 - **Plus difficile :** une promotion au-delà de N0 n'a plus de campagne d'évals réelle (procédure
