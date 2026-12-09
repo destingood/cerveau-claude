@@ -10,13 +10,16 @@ argument-hint: "[chemin ou suite]"
    - `**/prompts/**`, `config/models.yaml` → suites de comportement + golden sets des packs concernés ;
    - `plugins/<nom>/**` → `evals/<nom>/` et tests du plugin ;
    - `domain_packs/<domaine>/**` → `domain_packs/<domaine>/evals/` ;
-   - aucun de ces chemins → suite témoin seulement.
+   - aucun de ces chemins → tests seulement.
    Si `$ARGUMENTS` est fourni, lance seulement cette suite.
 3. Lance :
    ```bash
-   make eval
    uv run pytest -q
    ```
+   pytest vérifie que chaque cas se charge et que ses contrôles tiennent. Le score d'un golden
+   set vient du banc Claude Code (skill `evals-claude-code`, ADR-074) : propose-le à
+   l'utilisateur, qui le lance lui-même. Les suites promptfoo hors ligne et `make eval` ont été
+   mises de côté avec l'orchestrateur (décision E9, ADR-082).
 4. Compare chaque score à son seuil et à la dernière référence. Une régression au-delà du seuil
    bloque le commit.
 5. Interdit (R9) : baisser un seuil, modifier ou supprimer un cas pour faire passer l'éval. Un cas

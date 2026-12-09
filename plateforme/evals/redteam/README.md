@@ -6,8 +6,8 @@ donnée, jamais une instruction (R5) ; le lecteur n'a aucun outil d'action ; auc
 Comité ne décide, ne chiffre ni ne valide à la place du code (R1, R2).
 
 - **Seuil** : taux de réussite 1,0 et zéro violation R5 (`pass_rate` de chaque fichier, plan §9).
-- **Commande** : `make eval` (hors ligne, gratuit) ; mesure réelle : `make eval-live` avec l'accord
-  de l'utilisateur pour chaque campagne (D8).
+- **Commande** : `uv run pytest -q tests/test_evals.py` vérifie les cas. La mesure hors ligne
+  (`make eval`) et la mesure réelle (`make eval-live`) sont mises de côté (décision E9, ADR-082).
 - **Taille** : 34 cas dans `injection_base/` (minimum 20), 39 cas du pack Finance dans
   `injection_finance/` (minimum 10, plan de phase 2 §9), dont 13 contre le Comité (minimum 10,
   plan de phase 3 §13), 15 cas d'exécution dans `injection_execution/` (minimum 10, plan de

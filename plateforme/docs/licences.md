@@ -24,16 +24,13 @@
 | jsonschema | 4.26.0 | MIT | validation des manifestes (Annexe C.1) |
 | PyYAML | 6.0.3 | MIT | lecture des `config/*.yaml` |
 | Typer | 0.27.3 | MIT | CLI `cerveau` |
-| langgraph | 1.2.16 | MIT | graphe de l'orchestrateur (phase 1) |
-| langchain-core | 1.6.12 | MIT | messages, outils, modèles factices des tests |
-| langchain-anthropic | 1.7.6 | MIT | appels aux modèles Claude |
+| langchain-core | 1.6.12 | MIT | outils de l'adaptateur MCP, messages du juge (B386) |
 | mcp | 2.3.0 | MIT | serveur et client MCP (stdio) |
 | httpx | 0.28.1 | BSD-3-Clause | requêtes HTTP du plugin `web_research` |
 | trafilatura | 2.3.1 | Apache-2.0 | extraction du texte des pages web |
 | presidio-analyzer | 2.2.364 | MIT | détection des données personnelles |
 | spaCy | 3.8.16 | MIT | moteur NLP de Presidio |
 | fr_core_news_md | 3.8.0 | LGPL-LR | modèle spaCy français (personnes, lieux) |
-| langfuse | 5.0.2 | MIT | traces optionnelles (serveur ≥ 4.59.0) |
 | tldextract | 5.4.0 | BSD-3-Clause | domaine enregistrable (liste PSL embarquée, hors ligne) |
 | numpy | 2.4.6 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | calcul matriciel (phase 2) ; 2.5.x exclu : `presidio-analyzer` 2.2.364 impose `numpy<2.5` |
 | pandas | 3.0.6 | BSD-3-Clause | séries de cours et de positions (phase 2) |
@@ -63,11 +60,10 @@
 | pip-audit | 2.10.1 | Apache-2.0 | audit des vulnérabilités |
 | pre-commit | 4.7.0 | MIT | hooks git |
 | pypdf | 7.1.1 | BSD-3-Clause (`License-Expression` sur PyPI, relu le 2026-12-02) | tests du rendu PDF : texte extrait champ par champ, polices, métadonnées (ADR-079) ; 7.1.1 publiée le 2026-11-18, 7.2.0 (2026-11-26) a moins de 7 jours ; aucune dépendance obligatoire |
-| promptfoo (npx) | 0.124.1 | MIT | évals |
 | gitleaks | 8.30.1 | MIT | détection de secrets |
 | uv | 0.13.1 | Apache-2.0 ou MIT (au choix, selon son README) | Python et dépendances |
 | GNU make | 4.4.1 | GPL-3.0 | outil local seulement, rien n'est lié |
-| Node.js | v26 local, v24 LTS en CI | MIT | exécution de promptfoo et du bot Discord |
+| Node.js | v26 local, v24 LTS en CI | MIT | exécution du bot Discord |
 
 ## Bot Discord (`interfaces/discord_bot/`, npm)
 | Composant | Version | Licence | Usage |
@@ -166,7 +162,7 @@ Python (plan P3b, §6). Faits relevés le 2026-10-22 (ADR-053, ADR-054, `infra/a
 Aucune nouvelle dépendance : `httpx` et Pydantic lisent les API et le STIX en JSON, sans `stix2`
 ni `mitreattack-python` (plan P4, §7). Conditions lues le 2026-10-22 et le 2026-10-27 (plan P4,
 §2 ; `config/data_sources.yaml`). Les mentions sont écrites par le code sous chaque réponse qui
-utilise la source (`core/orchestrator/notices.py`, G9) : aucun modèle ne peut les omettre.
+utilise la source (`core/answering/notices.py`, G9) : aucun modèle ne peut les omettre.
 
 | Source | Licence ou conditions | Usage dans CERVEAU |
 |---|---|---|
@@ -183,7 +179,7 @@ Aucune nouvelle dépendance : `httpx` et Pydantic lisent l'API Légifrance ; `py
 n'a servi qu'à lire la spécification et n'est pas ajouté (plan P5, §8). Conditions lues le
 2026-10-27 (`config/data_sources.yaml`, `domain_packs/juridique_fr/knowledge/sources.yaml`). Les
 mentions et l'avertissement « pas un conseil juridique » sont écrits par le code sous chaque
-réponse qui utilise la source (`core/orchestrator/notices.py`, H7) : aucun modèle ne peut les
+réponse qui utilise la source (`core/answering/notices.py`, H7) : aucun modèle ne peut les
 omettre.
 
 | Source | Licence ou conditions | Usage dans CERVEAU |

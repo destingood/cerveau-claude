@@ -9,8 +9,8 @@ comptes rendus : `docs/archive/`).
 CERVEAU est la plateforme d'IA personnelle de l'utilisateur, inspirée d'Aladdin et d'Aladdin Copilot.
 Budget API à 0 € (17/11/2026) : Claude Code, sur l'abonnement de l'utilisateur et avec le plugin
 « cerveau » (mémoire), dirige la plateforme par le pont MCP `cerveau-plateforme` (ADR-069, pas encore
-branché) ; il appelle des plugins MCP enregistrés et évalués. L'orchestrateur LangGraph reste en place,
-inchangé, sans tourner (le mettre de côté : décision E9 du plan, en attente).
+branché) ; il appelle des plugins MCP enregistrés et évalués. L'orchestrateur LangGraph, qui ne
+peut pas tourner à 0 €, est mis de côté dans la branche `archive/langgraph` (décision E9, ADR-082).
 Une gouvernance déterministe (moteur de politique, Porte de risque, kill switch) filtre toute action.
 L'autonomie va de N0 (analyse) à N4 (exécution réelle) ; chaque niveau se gagne par les évals.
 Les domaines s'ajoutent en « packs » mesurés ; la finance reproduit les fonctions clés d'Aladdin.
@@ -59,7 +59,6 @@ se signale à l'utilisateur ; il ne se contourne pas. Les hooks sont un confort 
 ```bash
 make test          # pytest (dont les tests des hooks)
 make lint          # ruff check + ruff format --check
-make eval          # promptfoo (test témoin) + suites d'évals
 make audit-verify  # vérifie la chaîne du journal d'audit
 make secrets-scan  # gitleaks sur l'historique git
 uv run cerveau --help            # CLI : config check, audit verify, registry validate
@@ -67,7 +66,7 @@ uv run cerveau config check      # après toute modification de config/*.yaml
 uv run cerveau registry validate plugins/<nom>
 ```
 
-Environnement : Python 3.12 géré par uv (`uv sync`), Node.js pour promptfoo (`npx`), Docker pour
+Environnement : Python 3.12 géré par uv (`uv sync`), Node.js pour le bot Discord, Docker pour
 `infra/` (`docker compose --profile core up -d`).
 
 ## Carte du dépôt
@@ -81,11 +80,11 @@ governance/            approvals/ (manuel, l'utilisateur), kill_switch/
 core/audit/            journal chaîné par hash (append, verify)
 core/config/           chargement et validation de config/*.yaml (Annexe B)
 core/registry/         validation des manifestes de plugins (Annexe C.1)
-core/orchestrator/     graphe LangGraph (phase 1) ; prompts/system.md (Annexe D)
+core/answering/        packs, prompts (dont system.md, Annexe D), schéma et rendu des réponses
 core/policy/, core/risk_gate/, core/memory/, core/guardrails/   phases suivantes
 plugins/               un dossier par serveur MCP
 domain_packs/          generaliste, finance, recherche, code, cyber, juridique_fr, business
-evals/                 promptfoo/, golden/, behaviors/, e2e/, redteam/, reports/
+evals/                 golden/, behaviors/, e2e/, redteam/, reports/ (banc Claude Code, ADR-074)
 interfaces/cli/        CLI Typer `cerveau`
 infra/                 docker-compose.yml (profils core, observability), .env.example, scripts
 docs/                  méga-prompt, adr/, rapports/, threat-model.md, licences.md, backlog.md

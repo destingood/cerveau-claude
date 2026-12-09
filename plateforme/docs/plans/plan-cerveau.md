@@ -337,8 +337,8 @@ ci-dessus sont faites.
 - Deux dépôts (D3) et les dossiers Fortnite à part (D11) : toujours en attente de tes dépôts privés.
 - 15 branches à supprimer : rien ne manque à `main`. Ton accord le 21/11 ; la session n'a pas le droit de supprimer une
   branche sur GitHub (refus 403) : la commande est au §11.
-- Plateforme : environ 6 000 lignes servent seulement au chef d'orchestre LangGraph, inutilisable à
-  0 € (décision E9). 5 blocs dupliqués entre plugins (client HTTP, arguments Docker).
+- Plateforme : le chef d'orchestre LangGraph, inutilisable à 0 €, est mis de côté dans la branche
+  `archive/langgraph` (décision E9, tranchée le 09/12, ADR-082). 5 blocs dupliqués entre plugins (client HTTP, arguments Docker).
 
 ### 7.4 Les plans et les documents
 
@@ -2074,7 +2074,7 @@ chacune la version suivante (8.54.0 à 8.60.0).
 | E6 | Plugins et skills désactivés tout seuls | **Tranché le 20/11 : te les proposer**, plus rien coupé sans ton accord (étape 2) |
 | E7 | Sauvegarde sans second disque | **Tranché le 21/11 : dans ton dossier personnel** (`~/Sauvegardes-cerveau-Claude`), annoncé une fois (étape 7) |
 | E8 | Retirer les skills humanizer et vercel (tes plugins les ont déjà) | **Tranché le 21/11 : retirées** ; leurs phrases mènent aux skills de tes plugins (étape 5) |
-| E9 | Code de la plateforme qui sert seulement avec un budget API (≈ 6 000 lignes) | Le mettre de côté dans une branche, pas le supprimer |
+| E9 | Code de la plateforme qui sert seulement avec un budget API (≈ 6 000 lignes) | **Tranché le 09/12 : mis de côté** dans la branche `archive/langgraph` (ADR-082) : orchestrateur, comité en sous-graphe, recherche approfondie, routeur, Langfuse, `cerveau ask` et `cerveau eval` ; évals qui rejouent le graphe archivées avec lui ; tout reste à N0. Restent l'API web (bot Discord), les packs et les prompts (`core/answering/`). Suites : B382 à B387 |
 | E10 | prompts.chat actif par défaut | Le garder, maintenant que son texte est filtré ; le couper si tu ne t'en sers pas |
 | E11 | Fusionner la PR des correctifs sûrs et publier 8.24.0 | **Fait le 20/11** |
 | E12 | `brain.exe` (Rust 8.18.2) tant que son code source n'est pas dans le dépôt | **Tranché le 20/11 : Python partout, puis optimiser en Rust.** Fait : `brain.exe` ne tourne plus que sur demande (`BRAIN_IMPL=rust`), tous les correctifs valent sous Windows. Ensuite (D2) : tu ajoutes le code Rust au dépôt ; Claude y reporte les correctifs faits depuis la 8.18.2, l'optimise, et l'exe est construit en CI |
