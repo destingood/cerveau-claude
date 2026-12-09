@@ -12,7 +12,7 @@ société.
 - la marge d'une commande ou le prix d'un produit → skill `ecommerce` du cerveau (`unit_economics.py`) ;
 - le trading → `trading-finance-ia` ;
 - ranger des factures reçues → skill `factures-recus` du cerveau ;
-- un contrat, un litige ou le droit de la consommation → `juridique-conformité`.
+- un contrat, un litige ou le droit de la consommation → `juridique-conformite`.
 
 ## Règles de vérité
 
