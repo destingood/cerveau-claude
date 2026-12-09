@@ -58,7 +58,7 @@ Pas audités : le code de `brainkit/` et de `plateforme/` hors consignes, `fortn
 | m1 | `CLAUDE.md` écrit « skills/ (25) », « agents/ (3) » : des nombres qui dérivent | Gardés, et vérifiés par `test_contexte` |
 | m2 | La liste « quel test pour quoi » double la table de `verifier.py` | Gardée (sert pendant le travail, pas seulement à la fin) ; chaque test cité est vérifié |
 | m3 | La racine interdit `Read(**/.env.*)`, la plateforme seulement `./.env.*` | Laissé : volontaire, `.env.example` reste lisible dans la plateforme (`guard_shell`, `protect_paths`, ADR-047). À revoir si un `.env.local` apparaît dans un sous-dossier |
-| m4 | 5 skills perso sans rapport avec ton usage : `docstring` (PyTorch), `website-maintainer` (site de Repomix), `performance-analysis` (Claude Flow), `skill-installer` (Codex), `model-usage` (CodexBar, macOS) | **Toi** : décision A2 |
+| m4 | 5 skills perso sans rapport avec ton usage : `docstring` (PyTorch), `website-maintainer` (site de Repomix), `performance-analysis` (Claude Flow), `skill-installer` (Codex), `model-usage` (CodexBar, macOS) | A2 tranchée le 09/12 : les éteindre. **Toi** : Personnaliser → Skills |
 | m5 | Sept skills perso répètent ton pseudo dans leur description : des caractères sans effet sur le déclenchement | À retirer quand chacune sera refaite |
 
 ### Manquant (angles morts)
@@ -115,8 +115,9 @@ Avant / après :
    renvoi a changé). Après la fusion, `python skills-perso/emballer.py <skill> <dossier>` les refait.
 2. Étape 38 : éteindre `ecommerce-dropshipping`, `seo-marketing`, `business-vente-funnel`, `video`, puis couper les
    47 plugins de la liste (Personnaliser → Plugins).
-3. Remplacer ta préférence claude.ai par celle d'A1 (tranchée le 09/12, texte au §10 du plan et en C2), puis
-   trancher A2 (skills hors sujet).
+3. Remplacer ta préférence claude.ai par celle d'A1 (texte au §10 du plan et en C2), et éteindre les cinq skills
+   d'A2 (`docstring`, `website-maintainer`, `performance-analysis`, `skill-installer`, `model-usage`) ; tranchées le
+   09/12.
 4. Étape 37 : `/context` dans Claude Code et `brain tokens` sur ton PC, pour mesurer le gain.
 
 ## 5. Confiance

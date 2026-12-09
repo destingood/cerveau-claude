@@ -76,8 +76,8 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
     - acquérir seul une skill qui manque : **fait le 04/12** (`brain acquerir`, 8.53.0).
 
     Hors numérotation, l'audit du contexte de Claude (consignes, skills, hooks, compte claude.ai) : **fait le 09/12**,
-    rapport `docs/rapports/audit-contexte-2026-12-09.md` ; A1 tranchée le 09/12 ; restent tes gestes dans claude.ai
-    et la décision A2.
+    rapport `docs/rapports/audit-contexte-2026-12-09.md` ; A1 et A2 tranchées le 09/12 ; restent tes gestes dans
+    claude.ai.
 
 ## 1. Ce que tu as demandé
 
@@ -2083,7 +2083,8 @@ livré ne change, comme l'étape 39). Ta demande : audit de tout le contexte, re
   de toutes les skills perso) ; `test_verifier` (le hook de fin de tâche lance ces deux tests).
 - À faire par toi : remplacer dans claude.ai `cerveau-ecommerce`, `juridique--conformité`,
   `recherche-produit--arbitrage` par les archives, réimporter `finance-micro-entreprise` (un renvoi a changé),
-  remplacer ta préférence par celle d'A1 (tranché le 09/12), puis les étapes 38 et 37.
+  remplacer ta préférence par celle d'A1 et éteindre les cinq skills d'A2 (tranchés le 09/12), puis les étapes 38
+  et 37.
 - Pas fait : repérer seul un doublon entre une skill claude.ai et le plugin (backlog) ; ajouter les hooks de la
   plateforme à la racine (ils bloqueraient le serveur MCP du cerveau et lanceraient le ruff de la plateforme sur le
   plugin).
@@ -2126,7 +2127,7 @@ livré ne change, comme l'étape 39). Ta demande : audit de tout le contexte, re
 | E32 | Liberté de l'acquisition (étape 40) | **Tranché le 04/12** : « sûre » s'installe seule, avec une trace et un retour arrière ; « à vérifier » attend ton oui ; « refusée » jamais |
 | E33 | Où ranger les nouvelles skills (Bloc I) | **Tranché le 04/12** : l'acquisition dans le plugin (code et tests), en fiche de securite pour tenir sous le plafond de la liste ; vidéo, finance et vente dans tes skills perso claude.ai |
 | A1 | Ta préférence claude.ai « pose-moi les questions nécessaires… », appliquée à chaque message (audit du 09/12) | **Tranché le 09/12** : la remplacer par « Pour une tâche complexe, coûteuse ou irréversible, pose-moi d'abord les questions dont dépend la réponse (5 au plus). Sinon, avance avec des hypothèses écrites. » Elle s'accorde alors avec cerveau-efficacite, le style concis et la skill e-commerce. Geste à toi : la coller dans les réglages de claude.ai, à la place de l'ancienne |
-| A2 | Cinq skills perso sans rapport avec ton usage : docstring (PyTorch), website-maintainer (site de Repomix), performance-analysis (Claude Flow), skill-installer (Codex), model-usage (CodexBar, macOS) | Les éteindre dans claude.ai ; les rallumer coûte un clic |
+| A2 | Cinq skills perso sans rapport avec ton usage : docstring (PyTorch), website-maintainer (site de Repomix), performance-analysis (Claude Flow), skill-installer (Codex), model-usage (CodexBar, macOS) | **Tranché le 09/12** : les éteindre dans claude.ai (Personnaliser → Skills) ; les rallumer coûte un clic. Geste à toi |
 
 Toujours ouvertes depuis le plan v2 : D4 (ton nom dans l'historique public), D5 (ordre des domaines),
 D6 (ta boutique), D7 (réseaux sociaux visés), D8 (canal des approbations), D9 (modèle local),
