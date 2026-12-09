@@ -10,6 +10,10 @@ finance-micro-entreprise :
   skill ecommerce du cerveau (modules 02 et 09), pour que les deux soient mises à jour ensemble ;
 - emballer.py fait un .zip avec le dossier de la skill à la racine, sans cache.
 
+cerveau-ecommerce (audit du contexte, 09/12) : pas de source ici ; sa version claude.ai est fabriquée à partir de la skill ecommerce
+du plugin, qui fait foi — corps = version autonome, modules et outils hors ligne identiques au plugin, chacun
+cité, description courte qui renvoie au plugin dans Claude Code.
+
 Lancement : python tests/test_skills_perso.py   (sortie : « N vérifications OK, M échec(s) »)"""
 import copy
 import datetime as dt
@@ -242,6 +246,82 @@ check(archive.name == f"{nom}.zip" and f"{nom}/SKILL.md" in noms and all(n.start
 check(not any("__pycache__" in n or n.endswith(".pyc") for n in noms), "archive sans cache", noms)
 check(f"{nom}/scripts/micro.py" in noms and f"{nom}/references/baremes.json" in noms, "archive complète", noms)
 shutil.rmtree(cache, ignore_errors=True)
+
+# ---------- cerveau-ecommerce : fabriquée à partir de la skill du plugin, qui fait foi (audit du 09/12) ----------
+ECO = CODE / "skills" / "ecommerce"
+check(not (PERSO / "cerveau-ecommerce").exists(), "cerveau-ecommerce n'a pas de copie à part dans skills-perso/")
+archive = emballer.emballer_nom("cerveau-ecommerce", TMP / "zip-eco")
+z = zipfile.ZipFile(archive)
+noms = z.namelist()
+check(archive.name == "cerveau-ecommerce.zip" and all(n.startswith("cerveau-ecommerce/") for n in noms),
+      "cerveau-ecommerce : le dossier de la skill à la racine de l'archive", noms[:5])
+md = z.read("cerveau-ecommerce/SKILL.md").decode("utf-8")
+check("\r" not in md, "cerveau-ecommerce : SKILL.md en fins de ligne Unix, même fabriquée sous Windows",
+      md[:80].encode("unicode_escape"))
+entete = re.match(r"^---\n(.*?)\n---\n", md, re.S)
+check(entete is not None and re.search(r"^name: cerveau-ecommerce$", entete.group(1), re.M) is not None,
+      "cerveau-ecommerce : nom claude.ai gardé (l'import remplace l'ancienne version)", md[:200])
+desc = re.search(r'^description:\s*"(.*)"\s*$', entete.group(1), re.M) if entete else None
+check(desc is not None and 50 <= len(desc.group(1)) <= 200 and "Pas pour" in desc.group(1),
+      "cerveau-ecommerce : description de 200 caractères au plus, qui dit quand ne pas l'utiliser",
+      desc.group(1) if desc else md[:300])
+check(desc is not None and "cerveau:ecommerce" in desc.group(1),
+      "cerveau-ecommerce : la description renvoie au plugin dans Claude Code (pas deux skills sur la même demande)")
+maitre = (ECO / "assets" / "prompt-maitre.md").read_text(encoding="utf-8")
+corps = maitre.split("\n---\n", 1)[1].strip()
+check(corps in md, "cerveau-ecommerce : le corps est la version autonome du plugin, mot pour mot")
+check("cerveau-ecommerce/assets/prompt-maitre.md" not in noms, "cerveau-ecommerce : la version autonome pas en double")
+recopies = [p for d in ("references", "assets") for p in sorted((ECO / d).glob("*.md")) if p.name != "prompt-maitre.md"]
+recopies += [ECO / "scripts" / s for s in emballer.DEPUIS_PLUGIN["cerveau-ecommerce"]["scripts"]]
+for p in recopies:
+    rel = p.relative_to(ECO).as_posix()
+    n = f"cerveau-ecommerce/{rel}"
+    check(n in noms and z.read(n) == p.read_bytes(), f"cerveau-ecommerce : {rel} identique au plugin")
+    check(f"`{rel}`" in md, f"cerveau-ecommerce : {rel} cité dans la table des modules")
+cites = set(re.findall(r"`((?:references|assets|scripts)/[\w.-]+)`", md))
+check(cites and all(f"cerveau-ecommerce/{c}" in noms for c in cites), "cerveau-ecommerce : chaque fichier cité est dans "
+      "l'archive", sorted(c for c in cites if f"cerveau-ecommerce/{c}" not in noms))
+for n in noms:
+    if n.endswith(".py"):
+        src = z.read(n).decode("utf-8")
+        check(not re.search(r"^\s*(?:import|from)\s+(?:urllib|http|socket|brainkit|audit_site)\b", src, re.M),
+              f"cerveau-ecommerce : {n.rsplit('/', 1)[-1]} tourne sans réseau ni cerveau")
+sys.path.insert(0, str(CODE))
+from brainkit import __version__ as version_plugin  # noqa: E402
+check(f"plugin cerveau {version_plugin}" in md and "jamais ici" in md,
+      "cerveau-ecommerce : la version du plugin source est écrite, avec l'endroit où la modifier")
+
+# ---------- Toutes les skills perso : en-tête claude.ai, renvois entre elles, archive (audit du 09/12) ----------
+perso = sorted(p.parent for p in PERSO.glob("*/SKILL.md"))
+noms_perso = {p.name for p in perso} | set(emballer.DEPUIS_PLUGIN)
+check({"finance-micro-entreprise", "juridique-conformite", "recherche-produit-arbitrage"} <= noms_perso,
+      "les skills perso réécrites ont leur source ici", sorted(noms_perso))
+for p in perso:
+    t = (p / "SKILL.md").read_text(encoding="utf-8")
+    e = re.match(r"^---\n(.*?)\n---\n", t, re.S)
+    n = re.search(r"^name:\s*(\S+)\s*$", e.group(1), re.M) if e else None
+    check(n is not None and n.group(1) == p.name and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", p.name) is not None,
+          f"{p.name} : nom = dossier, en minuscules ASCII et tirets simples (claude.ai)", n.group(1) if n else t[:120])
+    d = re.search(r'^description:\s*"(.*)"\s*$', e.group(1), re.M) if e else None
+    check(d is not None and 50 <= len(d.group(1)) <= 200 and "Pas pour" in d.group(1),
+          f"{p.name} : description de 200 caractères au plus, qui dit quand ne pas l'utiliser",
+          d.group(1) if d else "")
+    for autre in re.findall(r"`([a-zà-ÿ]+(?:-[a-zà-ÿ]+)+)`", t):  # accents compris : l'ancien nom en avait
+        if autre in {"juridique-conformite", "finance-micro-entreprise", "recherche-produit-arbitrage",
+                     "cerveau-ecommerce", "trading-finance-ia"} or autre.endswith("-conformité"):
+            check(autre in noms_perso or autre == "trading-finance-ia",
+                  f"{p.name} : renvoie à « {autre} », une skill perso qui existe sous ce nom")
+    a = emballer.emballer_nom(p.name, TMP / "zip-tout")
+    check(f"{p.name}/SKILL.md" in zipfile.ZipFile(a).namelist(), f"{p.name} : archive à importer")
+DIRECTIVES = {  # le texte d'origine de claude.ai, gardé mot pour mot dans la réécriture
+    "juridique-conformite": "Base tes analyses exclusivement sur les textes en vigueur (Code Civil, Code de la "
+                            "Consommation, Code des Impôts). Cites systématiquement les articles de loi pertinents.",
+    "recherche-produit-arbitrage": "Identifie les anomalies de prix sur les marchés secondaires. Calcule la rentabilité "
+                                   "nette en intégrant les frais de plateforme, d'expédition et les taxes.",
+}
+for nom_skill, texte in DIRECTIVES.items():
+    contenu = " ".join((PERSO / nom_skill / "SKILL.md").read_text(encoding="utf-8").split())
+    check(texte in contenu, f"{nom_skill} : les directives d'origine gardées mot pour mot")
 
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{len(OK)} vérifications OK, {len(FAIL)} échec(s)")

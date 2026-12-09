@@ -1,8 +1,14 @@
 # CERVEAU — consignes pour Claude Code
 
-Spécification complète : `docs/MEGA-PROMPT-CERVEAU.md` (ne pas l'importer avec `@` ; lire la section
-utile à la demande). Plan en cours : `docs/plans/plan-cerveau.md`, le seul à jour (anciens plans et
-comptes rendus : `docs/archive/`).
+Spécification d'origine : `docs/MEGA-PROMPT-CERVEAU.md`, v1.0 du 17/10/2026 (ne pas l'importer avec
+`@` ; lire la section utile à la demande). Plan en cours : `docs/plans/plan-cerveau.md`, le seul à jour
+(anciens plans et comptes rendus : `docs/archive/`). En cas d'écart, l'ordre est : interdits et hooks,
+puis décisions de l'utilisateur (§10 du plan), ADR acceptés, plan, méga-prompt. Exemples : budget API
+à 0 € et LangGraph à l'arrêt priment sur le méga-prompt ; l'ADR-013 a primé sur le plan v2 (E13).
+
+Travailler sur la plateforme : ouvrir Claude Code dans `plateforme/`. Ouvert à la racine du dépôt,
+il ne lance que `protect_paths` et `guard_shell` : `guard_mcp`, `guard_verdicts` et `quick_checks`
+ne tournent pas.
 
 ## Mission
 
