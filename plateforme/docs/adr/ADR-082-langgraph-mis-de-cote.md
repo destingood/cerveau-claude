@@ -101,4 +101,6 @@ Deux points de plus :
   - les notices R14 que le pont n'applique pas encore (B385) ;
   - `langchain-core` (B386) ;
   - la configuration devenue morte : le comité, `per_deep_research` et le champ `agent:` du
-    registre (B387).
+    registre (B387). Celle du comité est retirée le 10/12/2026, à la demande de l'utilisateur
+    (`config/committee.yaml`, `per_committee`, la fiche et les prompts du pack finance) ; le
+    reste attend sa décision.

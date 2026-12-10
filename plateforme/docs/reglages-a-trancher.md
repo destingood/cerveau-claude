@@ -36,7 +36,7 @@ Ma recommandation est donc de le laisser bloqué : voir plus bas.
 - **Ce qu'il règle** : le plafond de dépense d'API par jour et par mois. À 100 %, les nouvelles
   requêtes sont refusées (D9).
 - **Ce que le débloquer permettrait** : la fonction « budgets ». Puis, avec les plafonds par
-  tâche ci-dessous : le Comité d'investissement, la recherche approfondie, l'agent de code. Il
+  tâche ci-dessous : la recherche approfondie, l'agent de code (le Comité est retiré, B387). Il
   sert aussi à la mise en ligne automatique de la couche apprise.
 - **Options** : le laisser à `A_DEFINIR` ; ou un montant (le code refuse 0).
 - **Ma recommandation : le laisser à `A_DEFINIR`.** Ton budget d'API est de 0 €. Un marqueur
@@ -44,14 +44,6 @@ Ma recommandation est donc de le laisser bloqué : voir plus bas.
   jour et 50 € par mois (proposition du 17/11 : environ 1 000 requêtes et une campagne d'évals).
 - **Ta décision du 26/11 reste vraie** : le pont MCP n'a pas de budget en euros. Il ne dépense
   aucun euro d'API. Ses plafonds d'appels (200 par session, 1 000 par jour) suffisent.
-
-### `budgets.yaml › per_committee.*` (jetons, secondes, appels d'outils)
-
-- **Ce qu'il règle** : la taille maximale d'une séance du Comité d'investissement.
-- **Ce que le débloquer permettrait** : des séances réelles du Comité, avec le budget en euros.
-- **Options** : `A_DEFINIR` ; ou trois plafonds.
-- **Ma recommandation : `A_DEFINIR` tant que le budget est à 0 €.** Sinon : 400 000 jetons,
-  600 s, 40 appels (ta proposition du plan de phase 3).
 
 ### `budgets.yaml › per_deep_research.*`
 

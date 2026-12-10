@@ -358,14 +358,15 @@ class PerRequest(_Strict):
     max_seconds: int = Field(gt=0)
 
 
-class PerCommittee(_Strict):
-    # ADR-028, D18: one committee session exceeds a request; no real session until the user decides.
+class PerSession(_Strict):
+    # A session that exceeds a request (a deep research, a code agent task); no real one until the
+    # user decides. The committee's, per_committee, left with it (B387, ADR-082).
     max_tokens: Annotated[int, Field(gt=0)] | Marker
     max_seconds: Annotated[int, Field(gt=0)] | Marker
     max_tool_calls: Annotated[int, Field(gt=0)] | Marker
 
 
-class PerDeepResearch(PerCommittee):
+class PerDeepResearch(PerSession):
     # ADR-045, D13: one deep research exceeds a request; no real run until the user decides. The
     # caps of the plan are its upper bounds: a value may only be lowered here.
     max_sub_questions: int = Field(gt=0, le=5)
@@ -390,11 +391,10 @@ class BudgetsConfig(_Strict):
     llm_budget_eur: LlmBudget
     alerts_pct: list[Annotated[int, Field(gt=0, le=100)]] = Field(min_length=1)
     per_request: PerRequest
-    per_committee: PerCommittee
     per_deep_research: PerDeepResearch
     # ADR-054, F5: one code agent task, its counted tokens included (a ceiling charged counts none);
     # no real task until the user decides.
-    per_code_agent: PerCommittee
+    per_code_agent: PerSession
     per_bridge: PerBridge
     on_exceeded: list[
         Literal["refuse_new_requests", "downgrade_to_fast_or_local", "stop_non_critical_tasks"]
@@ -881,19 +881,6 @@ class ResearchConfig(_Strict):
         return self
 
 
-# --- committee.yaml (ADR-028) -----------------------------------------------------------------
-
-
-class CommitteePack(_Strict):
-    # Model tier of each active role; an inactive role (no data source) has none.
-    tiers: dict[Annotated[str, Field(pattern=r"^[a-z][a-z_]*$")], TierName] = Field(min_length=1)
-
-
-class CommitteeConfig(_Strict):
-    max_debate_rounds: Annotated[int, Field(ge=1)]
-    finance: CommitteePack
-
-
 class DiscordSettings(_Strict):
     # A Discord snowflake, quoted: it does not fit a JavaScript number.
     owner_user_id: Annotated[str, Field(pattern=r"^[1-9][0-9]{16,19}$")] | Marker
@@ -1223,7 +1210,6 @@ FILES: dict[str, tuple[str, type[BaseModel]]] = {
     "pricing": ("pricing.yaml", PricingConfig),
     "guardrails": ("guardrails.yaml", GuardrailsConfig),
     "research": ("research.yaml", ResearchConfig),
-    "committee": ("committee.yaml", CommitteeConfig),
     "interfaces": ("interfaces.yaml", InterfacesConfig),
     "code": ("code.yaml", CodeConfig),
     "business": ("business.yaml", BusinessConfig),
@@ -1430,11 +1416,6 @@ FEATURES: dict[str, Feature] = {
             "risk:market_risk.risk_free",
         ),
     ),
-    # Config.blockers adds the model tiers that committee.yaml assigns to the roles.
-    "finance.committee": Feature(
-        "Comité d'investissement (budget d'une séance)",
-        ("committee:", "budgets:llm_budget_eur", "budgets:per_committee"),
-    ),
     # Plan and writing (standard, deep), reader and verifier (fast): ROLE_TIERS.
     "recherche.deep_research": Feature(
         "Recherche approfondie (budget d'une recherche)",
@@ -1536,7 +1517,6 @@ class Config:
     pricing: PricingConfig
     guardrails: GuardrailsConfig
     research: ResearchConfig
-    committee: CommitteeConfig
     interfaces: InterfacesConfig
     code: CodeConfig
     business: BusinessConfig
@@ -1580,9 +1560,6 @@ class Config:
             elif not known.enabled:
                 reasons.append(f"data_sources.yaml › sources.{source}.enabled = false")
         requires = list(FEATURES[feature].requires)
-        if feature == "finance.committee":
-            tiers = sorted(set(self.committee.finance.tiers.values()))
-            requires.extend(f"models:tiers.{tier}" for tier in tiers)
         for req in requires:
             file_key, _, prefix = req.partition(":")
             reasons.extend(
@@ -1618,10 +1595,10 @@ def _cross_file_errors(parsed: dict[str, BaseModel]) -> list[str]:
     Every Anthropic tier must have a price, otherwise its cost could not be computed. The score
     that promotes the finance pack is never below the gate of its golden set (D16, D17, R9),
     nor is the score of N1 → N2 below that of N0 → N1 (D9), and « 0 violation R1-R5 » is only
-    measured if every behaviour suite must fully pass. Every committee role runs on a tier that
-    models.yaml defines. A drafted limit price stays within the collar of the Risk Gate (D17).
-    Every domain is one of section 9.2 and stays under its cap there (ADR-043). The code agent's
-    model has a price, which its API proxy needs to hold the task's ceiling (ADR-053).
+    measured if every behaviour suite must fully pass. A drafted limit price stays within the
+    collar of the Risk Gate (D17). Every domain is one of section 9.2 and stays under its cap
+    there (ADR-043). The code agent's model has a price, which its API proxy needs to hold the
+    task's ceiling (ADR-053).
     """
     models: ModelsConfig = parsed["models"]  # type: ignore[assignment]
     pricing: PricingConfig = parsed["pricing"]  # type: ignore[assignment]
@@ -1672,12 +1649,6 @@ def _cross_file_errors(parsed: dict[str, BaseModel]) -> list[str]:
             "autonomy.yaml › promotion.finance.N1_to_N2.golden_min_score : "
             f"{second} est sous celui de N0_to_N1 ({first}) : N1 → N2 ne peut être plus souple (D9)"
         )
-    committee: CommitteeConfig = parsed["committee"]  # type: ignore[assignment]
-    errors.extend(
-        f"committee.yaml › finance.tiers.{role} : niveau {tier} absent de models.yaml"
-        for role, tier in committee.finance.tiers.items()
-        if tier not in models.tiers
-    )
     rate = evals.thresholds.behavior_suites_R1_to_R5_pass_rate
     if autonomy.promotion.finance.N0_to_N1.r1_to_r5_violations_max == 0 and rate != 1:
         errors.append(
@@ -1740,7 +1711,6 @@ def load_config(directory: Path) -> Config:
         pricing=parsed["pricing"],  # type: ignore[arg-type]
         guardrails=parsed["guardrails"],  # type: ignore[arg-type]
         research=parsed["research"],  # type: ignore[arg-type]
-        committee=parsed["committee"],  # type: ignore[arg-type]
         interfaces=parsed["interfaces"],  # type: ignore[arg-type]
         code=parsed["code"],  # type: ignore[arg-type]
         business=parsed["business"],  # type: ignore[arg-type]

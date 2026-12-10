@@ -24,7 +24,7 @@ from typing import Any, Literal
 
 from core.audit.chain import AuditJournal
 from core.budget.ledger import ALERT_KEY, Spending, read_spending
-from core.config.loader import Config, PerCommittee, PerRequest
+from core.config.loader import Config, PerRequest, PerSession
 from core.learning.errors import budget_error, journal_errors
 from core.models.meter import Meter
 from core.notify.alerts import Alert, Alerts, budget_severity
@@ -196,9 +196,8 @@ class RequestBudgetExceeded(Exception):
         )
 
 
-def _session(limits: PerCommittee, refusal: str) -> PerRequest:
-    """The limits of a committee session, a deep research or a code agent task, as a request's;
-    a marker refuses."""
+def _session(limits: PerSession, refusal: str) -> PerRequest:
+    """The limits of a deep research or a code agent task, as a request's; a marker refuses."""
     values = (limits.max_tool_calls, limits.max_tokens, limits.max_seconds)
     if not all(isinstance(value, int) for value in values):  # a marker remains
         raise ValueError(refusal)
@@ -229,19 +228,6 @@ class RequestBudget:
     def from_config(cls, config: Config, meter: Meter, **kwargs: Any) -> RequestBudget:
         config.require("budgets")
         return cls(config.budgets.per_request, meter, **kwargs)
-
-    @classmethod
-    def for_committee(
-        cls, config: Config, meter: Meter, *, feature: str, **kwargs: Any
-    ) -> RequestBudget:
-        """The limits of one committee session (``per_committee``, D18), checked like a request's.
-
-        Blocked while ``feature`` (``finance.committee``) still holds a marker (R7).
-        """
-        config.require(feature)
-        limits = config.budgets.per_committee
-        refusal = "per_committee non défini : séance bloquée (R7)"
-        return cls(_session(limits, refusal), meter, **kwargs)
 
     @classmethod
     def for_deep_research(
