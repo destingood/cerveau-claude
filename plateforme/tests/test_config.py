@@ -71,7 +71,6 @@ def test_every_marker_dependent_feature_is_blocked_by_default() -> None:
         "finance.trading_costs",
         "finance.mean_variance",
         "finance.research",
-        "finance.committee",
         "data.openbb",
         "data.yfinance",
     ):
@@ -1215,12 +1214,6 @@ def test_phase_3_decisions_are_recorded() -> None:
     }
     assert research.cross_check.nautilus_rel_tolerance == 1e-6  # D12
     assert research.cross_check.vectorbt_rel_tolerance == 1e-9  # D12
-    assert config.committee.max_debate_rounds == 2  # D17
-    tiers = config.committee.finance.tiers
-    assert tiers["gestionnaire"] == "deep"  # D17
-    assert {tier for role, tier in tiers.items() if role != "gestionnaire"} == {"standard"}
-    # D18: proposed to the user, not decided; no real committee session before his answer.
-    assert set(config.budgets.per_committee.model_dump().values()) == {"A_DEFINIR"}
 
 
 LOOSER = {
@@ -1307,59 +1300,29 @@ def test_research_on_real_data_waits_for_the_trading_costs(config_dir: Path) -> 
     load_config(config_dir).require("finance.research")
 
 
-def _decide_committee_budgets(config_dir: Path) -> None:
-    def fill(d: dict[str, Any]) -> None:
-        d["llm_budget_eur"].update(daily="2", monthly="40")
-        d["per_committee"].update(max_tokens=400_000, max_seconds=600, max_tool_calls=40)
-
-    edit_yaml(config_dir / "budgets.yaml", fill)
-
-
-def test_the_committee_waits_for_the_budgets(config_dir: Path) -> None:
-    reasons = load_config(REPO_ROOT / "config").blockers("finance.committee")
-    assert any("per_committee" in reason for reason in reasons)
-    assert any("llm_budget_eur" in reason for reason in reasons)
-    _decide_committee_budgets(config_dir)
-    load_config(config_dir).require("finance.committee")
+def test_the_committee_configuration_is_gone() -> None:
+    """B387 (the user's decision of 10/12/2026): the committee left with the orchestrator (E9)."""
+    assert "finance.committee" not in FEATURES
+    assert not (REPO_ROOT / "config" / "committee.yaml").exists()
+    assert not hasattr(load_config(REPO_ROOT / "config"), "committee")
+    assert not (REPO_ROOT / "domain_packs" / "finance" / "committee.yaml").exists()
+    assert not (REPO_ROOT / "domain_packs" / "finance" / "prompts" / "committee").exists()
 
 
-def test_the_committee_is_blocked_by_an_undecided_model_tier(config_dir: Path) -> None:
-    _decide_committee_budgets(config_dir)
+def test_a_leftover_committee_budget_is_refused(config_dir: Path) -> None:
     edit_yaml(
-        config_dir / "committee.yaml", lambda d: d["finance"]["tiers"].update(defenseur="local")
+        config_dir / "budgets.yaml",
+        lambda d: d.update(per_committee={"max_tokens": 1, "max_seconds": 1, "max_tool_calls": 1}),
     )
-    reasons = load_config(config_dir).blockers("finance.committee")
-    assert reasons and all("tiers.local" in reason for reason in reasons)
-
-
-def test_a_committee_tier_must_exist_in_models(config_dir: Path) -> None:
-    edit_yaml(config_dir / "models.yaml", lambda d: d["tiers"].pop("local"))
-    edit_yaml(
-        config_dir / "committee.yaml", lambda d: d["finance"]["tiers"].update(defenseur="local")
-    )
-    with pytest.raises(ConfigError, match=r"absent de models\.yaml"):
-        load_config(config_dir)
-
-
-@pytest.mark.parametrize(
-    ("mutate", "where"),
-    [
-        (lambda d: d.update(max_debate_rounds=0), "max_debate_rounds"),
-        (lambda d: d["finance"]["tiers"].update(defenseur="turbo"), "defenseur"),
-        (lambda d: d["finance"]["tiers"].update({"Défenseur": "standard"}), "tiers"),
-        (lambda d: d["finance"].update(tiers={}), "tiers"),
-    ],
-)
-def test_invalid_committee_parameters_are_refused(config_dir: Path, mutate, where: str) -> None:
-    edit_yaml(config_dir / "committee.yaml", mutate)
-    with pytest.raises(ConfigError, match=where):
-        load_config(config_dir)
-
-
-@pytest.mark.parametrize("field", ["max_tokens", "max_seconds", "max_tool_calls"])
-def test_committee_budget_limits_are_positive(config_dir: Path, field: str) -> None:
-    edit_yaml(config_dir / "budgets.yaml", lambda d: d["per_committee"].update({field: 0}))
     with pytest.raises(ConfigError, match="per_committee"):
+        load_config(config_dir)
+
+
+@pytest.mark.parametrize("budget", ["per_deep_research", "per_code_agent"])
+@pytest.mark.parametrize("field", ["max_tokens", "max_seconds", "max_tool_calls"])
+def test_session_budget_limits_are_positive(config_dir: Path, budget: str, field: str) -> None:
+    edit_yaml(config_dir / "budgets.yaml", lambda d: d[budget].update({field: 0}))
+    with pytest.raises(ConfigError, match=budget):
         load_config(config_dir)
 
 
