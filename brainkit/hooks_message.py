@@ -10,7 +10,7 @@ import re
 import time
 
 from . import journal
-from .common import (CMD, commun_member, fold, log, now_iso, parse_iso, short, tokenize)
+from .common import (CMD, PLUGIN, commun_member, fold, log, now_iso, parse_iso, short, tokenize)
 from .hooks import (CAPTURE_RX, REM_BLOCK_RX, REMEMBER_RX, TODO_PREFIX, _DEADLINE, _Later, _Rx, emit, load_state,
                     save_state)
 from .hooks_rappel import recall_context
@@ -24,6 +24,7 @@ TAIL_BYTES = 256 * 1024  # fin du transcript lue pour la taille du contexte (él
 
 
 PAUSE_MIN_CTX = 100_000  # en dessous, relire la conversation après une pause coûte peu : pas d'alerte
+PASSATION = "/cerveau:passation" if PLUGIN else "/passation"  # skill qui écrit le document de reprise
 
 
 def _epoch(value) -> float:
@@ -129,9 +130,10 @@ def context_alert(data, cfg) -> str:
     if reached != done:
         st["eco_alerte"] = reached  # plus bas qu'avant (compaction, /clear) : les paliers se réarment
         save_state(sid, st)
-        if reached > done and not note:
-            note = (f"💡 Conversation à ≈{round(size / 1000)} k tokens : chaque message la relit en entier. Nouveau "
-                    "sujet ? Tape /clear (le cerveau garde l'essentiel) ou /compact.")
+        if reached > done and not note:  # même sujet : la passation le reprend dans une session neuve (étape 41)
+            note = (f"💡 Conversation à ≈{round(size / 1000)} k tokens : chaque message la relit en entier. Même sujet ? "
+                    f"{PASSATION}, puis /clear et colle sa phrase de reprise. Nouveau sujet ? /clear (le cerveau garde "
+                    "l'essentiel) ou /compact.")
     return note
 
 

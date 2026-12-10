@@ -161,7 +161,8 @@ TEXTES = {
     "eco.auto_compact_window": "Valeur posée dans autoCompactWindow : la taille, en tokens, à laquelle la conversation "
                                "est résumée.",
     "eco.alerte_contexte": "Tailles de conversation (tokens) à partir desquelles tu es prévenu, une fois chacune par "
-                           "session : chaque message relit toute la conversation. [] : jamais.",
+                           "session : chaque message relit toute la conversation. L'alerte propose la passation, puis "
+                           "/clear. [] : jamais.",
     "eco.alerte_pause": "Te prévenir quand tu reprends après une pause qui a vidé le cache de Claude (le message "
                         "suivant coûte plein tarif).",
     "eco.cache": "Durée du cache de prompt : « auto » (choisie chaque jour d'après tes pauses réelles, posée seulement "

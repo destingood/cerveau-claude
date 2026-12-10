@@ -78,6 +78,14 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
     Hors numérotation, l'audit du contexte de Claude (consignes, skills, hooks, compte claude.ai) : **fait le 09/12**,
     rapport `docs/rapports/audit-contexte-2026-12-09.md` ; A1 et A2 tranchées le 09/12 ; restent tes gestes dans
     claude.ai.
+12. **La refonte par pôles** (04/12, Bloc J du §9), ton plan en 7 phases, étapes 41 à 52 :
+    - nettoyer : doublons, Superpowers, alerte de contexte, agent vérificateur (**code fait le 04/12**, 8.54.0) ;
+    - un routeur à quatre niveaux ;
+    - huit pôles métier ;
+    - le graphe daté, puis la boucle d'amélioration.
+
+    Sa mesure est l'étape 37, ses coupes l'étape 38, son acquisition l'étape 40 (Bloc I). Les étapes de code qui
+    restent attendent ta branche `refonte-rust` (E34).
 
 ## 1. Ce que tu as demandé
 
@@ -124,6 +132,7 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
 | 03/12 | « Go étape 26 » | Étape 28 du déménagement faite (cerveau 8.51.0) : budget prévu et réel, qui doit combien à qui au centime, activité à part ; aides posées en questions avec leur fiche (aide au logement, FSL, Loca-Pass, Visale, chèque énergie, prime). Tes réponses : prises en compte hors du dépôt |
 | 04/12 | « shopify et seo seulement, commence par la finance, micro-entreprise » | Étape 38 : 5 plugins gardés, 47 à couper (liste dans le Bloc I) ; étape 39 : skill perso `finance-micro-entreprise` faite (`skills-perso/`) ; vidéo et vente ensuite |
 | 04/12 | Un plan pour moins de tokens avec autant de skills, combler les manques et acquérir seul les skills ; « d'accord avec tes recommandations, commence l'étape 4 » | Bloc I, étapes 37 à 40 (E32, E33) ; étape 40 faite (8.53.0) : `brain acquerir` |
+| 04/12 | Ton plan de refonte en 7 phases ; « base que sur ce plan pour le moment », « Phase 1, côté dépôt » et « Python maintenant » | Bloc J, étapes 41 à 52 (E34 à E39), écrit en même temps que le Bloc I dans une autre session et renuméroté à la fusion ; étape 41 faite (8.54.0) : `brain skill compare`, passation proposée par l'alerte de contexte, agent `verificateur` ; coupes de ton plan sur ton PC au §11 |
 | 03/12 | « Fusionne tout les chose de claude et comite » | Les huit PR ouvertes réunies (#53 à #60) : le 29/02 d'une année bissextile, `test_temps` indépendant du calendrier, le rappel plus juste, la recherche filtrée, le conseil et le déménagement. Quatre « étape 23 » renumérotées : conseil 23 et rappel 24 (déjà dans `main`), déménagement 25 à 29, khoj 30 à 36 (Bloc H) ; une version par étape faite, jusqu'à 8.52.0 |
 
 ## 2. Comment l'audit a été fait, et ses limites
@@ -1579,7 +1588,7 @@ Ce qui était prévu :
    à vérifier à l'étape. Chaque aide possible devient un à-faire avec sa date limite.
 - Tests : soldes entre 2 et 4 personnes, écart prévu-réel, aucune aide proposée hors de ses conditions.
 
-**Étape 29 — Après, et la preuve** (S à M, 8.54.0).
+**Étape 29 — Après, et la preuve** (S à M, 8.55.0).
 1. De J+1 à J+60 : ce qui a un délai après le déménagement (certificat d'immatriculation, dépôt de garantie, prime) ;
    `demenagement.py bilan` : fait, en retard, prévu contre réel.
 2. Mémoire à jour : les souvenirs qui portent l'ancienne adresse ou un ancien contrat sont listés, et remplacés après
@@ -1737,7 +1746,7 @@ La skill `/brain` et le README sont générés (`install.write_brain_skill`, `pu
     fin n'est plus avant le début. L'échec se produit aussi sans cette étape. Corrigé dans `main` par la PR #54 (la
     fin est la veille du début enregistré), reçu ici par la fusion de `main`.
 
-**Étape 31 — Le wiki interrogeable par passages** (cerveau 8.55.0). Vient de `markdown_to_entries.py`,
+**Étape 31 — Le wiki interrogeable par passages** (cerveau 8.56.0). Vient de `markdown_to_entries.py`,
 `text_to_entries.py` et des outils `regex_search_files`, `view_file` et `list_files` de khoj (`helpers.py:3267`,
 `utils/helpers.py:490`). Taille M.
 
@@ -1788,7 +1797,7 @@ d'un bloc. Le but : Claude lit le bon passage, avec sa ligne, au lieu du fichier
 - Fini quand : sur le wiki d'essai, le bon passage est dans les 5 premiers pour 18 questions sur 20 au moins. La
   réindexation d'un wiki de 500 pages où une seule a changé prend moins d'une seconde.
 
-**Étape 32 — Pages proches et modifications proposées** (cerveau 8.56.0). Vient de la vue « Similar Documents » et des
+**Étape 32 — Pages proches et modifications proposées** (cerveau 8.57.0). Vient de la vue « Similar Documents » et des
 modifications proposées (`<khoj_edit>`) du module Obsidian de khoj (`similar_view.ts`, `interact_with_files.ts`).
 Taille M.
 
@@ -1819,7 +1828,7 @@ Taille M.
 - Fini quand : aucune page écrite à la main n'est changée sans ton accord (vérifié sur un wiki d'essai après un rêve, un
   `regroupe --appliquer` et une ingestion).
 
-**Étape 33 — Le rappel « récent + pertinent », mesuré** (cerveau 8.57.0). Vient de `pull_memories` et `search_memories`
+**Étape 33 — Le rappel « récent + pertinent », mesuré** (cerveau 8.58.0). Vient de `pull_memories` et `search_memories`
 de khoj (`adapters/__init__.py:2292`). Taille S. Livrée seulement si la mesure la confirme, comme les piliers de
 l'étape 12.
 
@@ -1849,7 +1858,7 @@ l'étape 12.
 - Tests : `test_rappel`, `test_demarrage`, `test_consommation`, `test_hooks_situations` (session automatique : pas de
   rappel de mémoriser).
 
-**Étape 34 — Une recherche approfondie plus rigoureuse** (skill `recherche`, cerveau 8.58.0). Vient de la boucle de
+**Étape 34 — Une recherche approfondie plus rigoureuse** (skill `recherche`, cerveau 8.59.0). Vient de la boucle de
 recherche de khoj (`routers/research.py`, prompts `extract_questions` et `plan_function_execution`). Taille S-M.
 
 1. *Une question éclatée en 3 à 5 requêtes*, une notion par requête, sous plusieurs angles (qui, quoi, où, quand,
@@ -1874,7 +1883,7 @@ recherche de khoj (`routers/research.py`, prompts `extract_questions` et `plan_f
   - `test_declencheurs` (aucun faux déclenchement de plus) ;
   - la liste des skills sous 5 000 caractères.
 
-**Étape 35 — La veille sur demande, sans modèle** (cerveau 8.59.0). Vient des automatisations de khoj : une phrase en
+**Étape 35 — La veille sur demande, sans modèle** (cerveau 8.60.0). Vient des automatisations de khoj : une phrase en
 langage courant devient une tâche planifiée (`crontime_prompt`), avec le filtre « faut-il vraiment prévenir ? »
 (`to_notify_or_not`). Ici, tout est déterministe : aucun modèle (ta réponse du 03/12). Taille M-L.
 
@@ -1928,7 +1937,7 @@ langage courant devient une tâche planifiée (`crontime_prompt`), avec le filtr
 - Fini quand : une règle « page web » posée sur le serveur de test prévient une fois après un changement, et ne dit rien
   sans changement.
 
-**Étape 36 — Les personas** (cerveau 8.60.0). Vient des agents de khoj (`models/__init__.py:248`) : des consignes, des
+**Étape 36 — Les personas** (cerveau 8.61.0). Vient des agents de khoj (`models/__init__.py:248`) : des consignes, des
 outils permis, un savoir et une mémoire propres. Taille M-L.
 
 1. *Créer une persona* : `brain persona cree <nom> --consignes "…" --savoir <pages ou dossier du wiki | projet>
@@ -1990,7 +1999,8 @@ des skills), l'auditeur (étape 18), la veille sur ce qui ne sert pas (`brain ec
 4D (Bloc E). Restent ces quatre étapes.
 
 **Étape 37 — Mesurer sur ton PC** (toi). `brain eco`, `brain context`, `brain skill ls`, puis `/context` dans
-Claude Code ; les chiffres de départ notés dans le cerveau. À faire.
+Claude Code ; les chiffres de départ notés dans le cerveau. À faire. Commandes : « Phase 0 » du §11,
+résumées par `resume-phase0.py` avant d'être collées.
 
 **Étape 38 — Couper ce qui ne sert pas** (toi, dans claude.ai). Ta réponse du 04/12 : « shopify et seo seulement ».
 Liste faite le 04/12 sur les 52 plugins de ton compte (lus dans une session cloud) :
@@ -2037,7 +2047,7 @@ réponse du 04/12 : la finance d'abord ; tu es en micro-entreprise.
   une fois (activité, date de début, ACRE, versement libératoire, CA de l'année).
 
 **Étape 40 — Acquérir une skill qui manque** (cerveau 8.53.0) : **faite le 04/12**. Les étapes 29 et 31 à 36 prennent
-chacune la version suivante (8.54.0 à 8.60.0).
+chacune la version suivante (8.55.0 à 8.61.0, l'étape 41 ayant pris la 8.54.0).
 - Commande `brain acquerir chercher | installer | voir | accepter | liste | maj | retirer` (`brainkit/acquerir.py`,
   `acquerir_sources.py`). Codes de sortie : 0 fait, 1 attend ton oui, 2 refusée, 3 erreur.
 - Pas une skill de plus : une fiche de securite (`skills/securite/acquerir/fiche.md`), qui renvoie à l'auditeur. La
@@ -2089,6 +2099,227 @@ livré ne change, comme l'étape 39). Ta demande : audit de tout le contexte, re
   plateforme à la racine (ils bloqueraient le serveur MCP du cerveau et lanceraient le ruff de la plateforme sur le
   plugin).
 
+### Bloc J — La refonte par pôles (plugin et ton PC, étapes 41 à 52)
+
+Ta demande du 04/12 : un plan de refonte en 7 phases, par ordre d'impact, avec son méga-prompt (8 pôles métier, un
+routeur à 4 niveaux, l'acquisition de skills sous quarantaine, un graphe daté dans Obsidian, une boucle
+d'amélioration). Ce plan a été écrit dans une session lancée en `-p`, qui ne pouvait lire ni `~/.claude` ni ce dépôt.
+Ses chiffres sont donc des cibles, pas des mesures. Tes réponses du 04/12 :
+- intégrer ce plan ici, puis lancer la phase 0 ;
+- tu pousses la branche `refonte-rust` (E34) ;
+- la phase 0 passe par des commandes PowerShell dont tu colles la sortie ;
+- pôles et domaines forment deux axes reliés (E35).
+
+Ce bloc a été écrit le même jour que le Bloc I, dans une autre session : il s'appelait aussi « Bloc I », avec les
+étapes 37 à 50 et les décisions E32 à E38. Il a été renuméroté à la fusion, et ce qui se recoupe est réuni :
+- ta phase 0 (mesurer) est l'étape 37 ; les commandes « Phase 0 » du §11 servent à la faire ;
+- les coupes de ta phase 1 rejoignent l'étape 38. La liste claude.ai y est déjà ; les candidats de ton plan, sur ton
+  PC, sont au §11 (« Étape 38, les coupes sur ton PC ») ;
+- ta phase 4 (acquisition) est l'étape 40, faite (`brain acquerir`, 8.53.0), sous la décision E32. Il en reste deux
+  points : la licence lue (fichier `LICENSE`, identifiant SPDX) et les outils en ligne de commande à version figée.
+  Ils seront repris si l'usage le demande ;
+- le reste devient les étapes 41 à 52 : 41 nettoyer (doublons et outils), 42 router, 43 à 50 les huit pôles, 51 le
+  graphe, 52 la boucle.
+
+Les versions sont numérotées au moment de chaque étape. L'étape 41 (code) a pris la 8.54.0 le 04/12. Les étapes 29 et
+31 à 36, pas encore faites, passent de 8.55.0 à 8.61.0.
+
+**Pour reprendre** : `GO étape 37` après avoir collé la sortie des commandes « Phase 0 » du §11. Une étape par
+session, avec passation écrite et `/clear` entre deux étapes : la refonte ne doit pas produire les sessions longues
+qu'elle combat. Le modèle lit ce bloc, le Bloc I, les décisions E32 à E39 du §10 et les fichiers cités. Si un point
+reste flou, il écrit un complément de plan, puis il code.
+
+**J.1 Ce que le cerveau 8.53.0 fait déjà.** Lu dans le code le 04/12. Ces points ne demandent pas d'étape, sauf
+pour combler un manque.
+
+| Ton plan | Déjà là |
+|---|---|
+| Usage de chaque skill sur 30 jours | `brain skill ls tout` : chaque skill, soufflée N fois, chargée N fois ; `brain apprendre etat` : déclencheurs manqués |
+| Plugins et serveurs MCP inutilisés | `brain eco` propose les plugins sans usage depuis 30 jours, sans rien couper (E6) ; `--desactiver`, `--refuser` (outils MCP retirés du contexte), `--annuler` |
+| Connecteurs et MCP branchés | `brain outils ls` (outils par serveur, phrases), `brain outils scan` |
+| Coût au démarrage, tokens | `brain context`, `brain tokens --hours N`, `brain bench` |
+| Sessions longues | Alerte à l'utilisateur à 150 000 puis 300 000 tokens de contexte, une fois par palier (`eco.alerte_contexte`) ; `brain tokens --garde` (toutes les 2 h), `autoCompactWindow` à 200 000 (mode éco), skill `passation` |
+| Réflexe « quelle skill pour ce message » | `declencheurs.py`, `brain skill test` et `brain skill trig`, `test_declencheurs` |
+| Skills spécialisées derrière un aiguillage | Étape 5 : `design`, `animation`, `composants`, `web` lisent la bonne fiche au besoin ; liste à 4 998 caractères sous 5 000 (étape 40) |
+| Contrôle et acquisition d'une skill tierce | `skills_audit.py` (étape 18) : sûre, à vérifier ou refusée ; `brain acquerir` (étape 40) : quarantaine, audit, version figée, retour arrière |
+| prompts.chat | `brain prompts`, texte filtré (étape 2) ; source de `brain acquerir chercher` |
+| Liens typés, axe temps | 8 relations, dont `depends_on`, `supersedes` et `contradicts` ; `supersede` avec date de fin ; recherche à une date (Bloc E) |
+| Wiki = coffre Obsidian, santé du wiki | `brain export --vault`, `brain wiki lint` (orphelines, doublons, contradictions) |
+| Rêve hebdomadaire, archiviste | `brain dream`, agent `archiviste`, `brain auto` |
+| Délégation | `brain delegation`, agents `eclaireur` et `ouvrier` |
+| SEO et GEO | La skill `ecommerce` couvre déjà le SEO et le GEO d'une boutique |
+| Vérifier avant de dire « fini » | Skill `preuve-avant-fini` (reprise d'obra, comme `verification-before-completion` de Superpowers) |
+
+**J.2 Écarts avec ton méga-prompt, et ce qui en est fait**
+- *Rust* : le méga-prompt dit « code en Rust, branche refonte-rust ». Ce dépôt suivait E12 (Python partout). Tu
+  pousses `refonte-rust` (E34). Les étapes 43 à 50 ne dépendent pas du langage : Markdown, références. Les étapes de
+  code (42, 51, 52) attendent la lecture de la branche. D'ici là, le `CLAUDE.md` vaut tel quel : Python sans
+  dépendance, `brain.exe` intouché. L'interdit sur `brain.exe` ne change que par toi, une fois son code dans le
+  dépôt. Ta réponse du 04/12 pour l'étape 41 : Python maintenant, porté en Rust quand la branche arrive.
+- *`audit-contexte.js` et `aide.py`* ne sont pas dans ce dépôt : la phase 0 les cherche sur ton PC. Aucun des deux
+  n'est lancé avant que Claude l'ait lu.
+- *Agent `verificateur`* : il n'existait pas ; le plugin avait `archiviste`, `eclaireur` et `ouvrier`. Créé à
+  l'étape 41 (8.54.0).
+- *Sauvegardes* : ta règle (« tout retrait = désactivation + sauvegarde dans `~/.claude/backups/<date>` + commande
+  de retour ») s'applique aux Blocs I et J. Elle s'ajoute à la sauvegarde du cerveau (E7) sans la remplacer.
+- *Le plugin est publié à tes amis* : un pôle du plugin ne garde que la méthode générale. Ce qui est à toi (ta
+  boutique, tes chiffres, tes clients, tes projets) va dans ton wiki ou reste en skill perso (E33, E37).
+- *Budgets du dépôt* : ils tiennent pendant tout le bloc. Ce sont un hook sous 150 ms à 3 000 souvenirs, un texte du
+  démarrage et des outils MCP pas plus longs, le rappel à 58/62, la liste des skills sous 5 000 caractères et aucun
+  fichier au-delà de 1 000 lignes.
+- *« % de limite par semaine »* : aucun fichier local ne le donne `[VERIFICATION REQUIRED]`. ccusage donne les
+  tokens et un coût calculé au prix de l'API, pas ta part de l'abonnement.
+
+**J.3 Les pôles et les domaines (E35)**
+
+Les pôles rangent les skills et le routeur. Les domaines (E19) rangent les souvenirs. Chaque pôle a un domaine
+principal, et le lien se lit dans une table du code. Aucun souvenir n'est réécrit. Pour la vidéo, la vente et la
+finance, E33 tranche : ce qui t'est propre va dans tes skills perso claude.ai (étape 39 ; la finance y est déjà,
+`finance-micro-entreprise`). Le pôle du plugin ne garde que la méthode générale.
+
+| Pôle | Domaine | Skills du plugin qui y passent | À fusionner depuis tes skills perso (ton plan, à confirmer par l'étape 37) |
+|---|---|---|---|
+| 1. SEO + GEO | contenu | `ecommerce` (partie SEO et GEO) | ta skill d'expert SEO de la boutique (nom perso, hors du dépôt public), MCP `gsc` |
+| 2. Algos des plateformes | contenu | `youtube` (partie algorithme), `fortnite` (Discover) | `social`, `influencer-marketing` |
+| 3. Vidéo et montage | contenu | `youtube` (script, coupes, Shorts), `animation` | `animate`, `motion-design` ; la skill perso vidéo de l'étape 39 |
+| 4. Vente | business | `carriere-commerciale` (débrief d'appel) | `copywriting`, `cro`, `offers`, `marketing-psychology`, `emails` ; la skill perso vente de l'étape 39 |
+| 5. Finance | finance | `factures-recus`, `ecommerce` (prix et marges) | `finance-micro-entreprise` (skill perso, étape 39) |
+| 6. Design et web | code | `design`, `composants`, `logo-design`, `web`, `replica` | `impeccable`, `taste-skill` (déjà fiches de `design` depuis l'étape 5 : doublons probables) |
+| 7. Code et outils | code | `securite` (dont `acquerir`), `spec-kit`, `preuve-avant-fini`, `public-apis`, `rea`, `automaton` | 2 skills de Superpowers (E36) |
+| 8. Méta | infra | `brain`, `recherche`, `conseil`, `passation`, `cuisine-moi`, `apprendre-en-livrant`, `obsidian` | `cerveau-efficacite`, `delegation` |
+
+`demenagement` reste hors pôle, dans le domaine perso.
+
+**Étape 41 — Nettoyer : doublons et outils** (ta phase 1 ; un peu de code, puis ton PC). Taille M. **Code fait le
+04/12** (cerveau 8.54.0) : l'outil du point 1, les points 3 et 4. Restent sur ton PC, après ton oui : la fusion des
+doublons (point 1) et Superpowers (point 2). Les coupes de ta phase 1 sont à l'étape 38.
+1. *Doublons perso / `cerveau:`* : `ecommerce`, `obsidian`, `recherche`, `securite`, `logo-design`, `public-apis`,
+   `replica`, `youtube`, plus ceux que l'étape 37 trouve.
+   - Tu pousses tes skills perso dans la branche `refonte/skills-perso` (E37, commande donnée à ce moment-là).
+   - Nouveau `brain skill compare <perso> <cerveau>` : il liste les consignes qui ne sont que d'un côté, après
+     normalisation (accents, casse, puces). C'est la preuve « zéro règle perdue ».
+   - Une seule version reste, la plus complète. L'autre est désactivée et sauvegardée.
+2. *Superpowers* (E36), sur ton PC, avec le bloc du §11.
+3. *Sessions longues* : l'alerte existait déjà (vu en écrivant l'étape). Le hook `UserPromptSubmit` lit le dernier
+   `usage` du transcript, seulement sa fin, et prévient l'utilisateur à chaque palier de `eco.alerte_contexte`
+   (150 000 et 300 000 tokens par défaut, E38), une fois par palier et par session.
+   - Ajouté : son message propose d'abord la passation, puis `/clear` (même sujet), ou `/clear` seul (nouveau sujet).
+   - Pas de deuxième réglage `sessions.alerte_k` : un seul suffit, et une alerte tous les 50 000 tokens se règle par
+     `brain config eco.alerte_contexte "[150000, 200000, 250000, 300000]"`.
+4. *Agent `verificateur`* : Sonnet, en lecture et commandes de test seulement, description de 200 caractères au plus.
+   Il relit la preuve de fin de chaque étape.
+- Fichiers : un nouveau `brainkit/skills_compare.py` (`skills.py` frôle les 1 000 lignes), `brainkit/hooks_message.py`,
+  `agents/`, `brainkit/reglages_doc.py`.
+- Tests :
+  - nouveau `tests/test_skills_compare.py` ;
+  - l'alerte : `test_eco` la couvrait déjà (transcript sous et au-dessus du palier, une seule alerte, palier suivant,
+    réarmée après `/clear`) ; il vérifie en plus que la passation est proposée avant `/clear` ;
+  - `test_vitesse_message` (le hook reste sous 150 ms) et `test_consommation`.
+- Critère : contexte de démarrage mesuré avant et après (`/context`, `brain context`) ; `brain bench` sans régression.
+- ✅ Code fait le 04/12 (cerveau 8.54.0 ; d'abord publié en 8.53.0, renuméroté quand l'étape 40 a pris ce numéro dans
+  `main`) :
+  - `brain skill compare <A> <B>` (`brainkit/skills_compare.py`) : A et B sont un nom de `brain skill ls`, un dossier
+    ou un fichier. Il lit tous les `.md` de la skill, sans dossier caché ni lien symbolique, et découpe en consignes :
+    phrases, puces, lignes de tableau, commandes citées, description de l'en-tête. Deux consignes sont identiques
+    après normalisation (accents, casse, gras, liens), ou reformulées si leurs mots se recouvrent à 60 %. Il liste ce
+    qui n'est que d'un côté, avec `fichier:ligne`. Code 0 si une version contient l'autre (on peut garder celle-là),
+    1 si chacune a ses consignes, 2 si l'une est introuvable, vide ou si l'usage est faux. 0,15 s sur `design` contre
+    `composants` (722 et 152 consignes).
+  - L'alerte de contexte propose `/cerveau:passation`, puis `/clear`, quand le sujet continue.
+  - Agent `cerveau:verificateur` (Sonnet ; Read, Grep, Glob, Bash ; description de 187 caractères) : il relance les
+    preuves, ne modifie rien, rend « prouvé », « non prouvé » ou « faux ». Il est absent de la ligne de démarrage
+    (`delegation.ON_DEMAND` : le texte du démarrage ne s'allonge pas), et la skill `preuve-avant-fini` le cite.
+  - Tests : nouveau `test_skills_compare` (27 vérifications, en échec sans le module) ; `test_eco` (passation avant
+    `/clear`) et `test_delegation` (vérificateur : aucun outil d'écriture, hors de la ligne de démarrage) échouent
+    sans le changement. `brain bench` : rappel 58/62, 0 faux rappel sur 38, hooks à 130, 82 et 55 ms (démarrage,
+    message, fin de tâche).
+  - Reste, sur ton PC et après ton oui : la fusion des doublons (point 1) et Superpowers (point 2). La mesure
+    `/context` avant et après se fait à la porte ci-dessous.
+
+**Porte après les étapes 38 et 41** (ta recommandation) : une semaine d'usage normal, puis les commandes « Phase 0 »
+relancées. Si le gain est faible, le problème vient des sessions longues et non des skills : l'étape 42 est revue
+avant de construire les pôles.
+
+**Étape 42 — Le routeur à quatre niveaux** (ta phase 2). Taille M-L. Même modèle que l'étape 5 : un aiguillage
+lit la bonne fiche.
+1. *L0* : une skill par pôle dans la liste de Claude Code, avec une ligne et ses déclencheurs.
+   - Les skills spécialisées sortent de la liste (`disable-model-invocation`, ou fiche sous leur pôle) et restent
+     appelables par leur pôle.
+   - Cible : la part du plugin dans la liste sous 3 300 caractères, soit environ 1 500 tokens au taux de 2,2
+     caractères par token du cerveau.
+2. *L1* : la fiche du pôle, 7 000 caractères au plus. Le hook l'injecte une seule fois par session et par pôle, et
+   seulement quand le réflexe est sûr de lui. Sinon il souffle le nom de la skill, comme aujourd'hui. Un faux
+   déclenchement coûte 7 000 caractères : le banc le mesure.
+3. *L2* : les références, lues par plages ou par `brain doc cherche` (étape 31, à venir). *L3* : les scripts, dont
+   seule la sortie revient.
+4. La table pôle ↔ domaine (J.3) est dans un nouveau `brainkit/poles.py`. Le domaine d'un souvenir sans domaine
+   s'en déduit à la lecture, sans migration.
+- Tests :
+  - nouveau `tests/test_poles.py`, avec 40 phrases écrites comme tu écris : fautes, phrases composées, cas négatifs.
+    Elles sont tirées de tes messages (journal du cerveau), validées par toi et réécrites sans rien de personnel,
+    car le dépôt est publié ;
+  - `test_declencheurs`, `test_skills_regroupees`, `test_consommation`.
+- Critère : bon pôle pour au moins 38 phrases sur 40, aucun faux déclenchement sur les négatives.
+
+**Étapes 43 à 50 — Les huit pôles** (ta phase 3). Taille M chacune, une PR par pôle, dans cet ordre :
+- 43, SEO + GEO ;
+- 44, algos des plateformes ;
+- 45, vente ;
+- 46, vidéo et montage ;
+- 47, finance ;
+- 48, design et web ;
+- 49, code et outils ;
+- 50, méta.
+
+Gabarit commun à chaque pôle :
+1. `SKILL.md` court : quand s'en servir, quand ne pas s'en servir, la méthode en étapes, le critère de réussite.
+2. `references/` sourcées et datées. Chaque référence porte `verifie_le` et `perime_le` : 60 jours pour les algos des
+   plateformes, le SEO et le GEO, 12 mois pour le reste. `brain skill check` signale une référence périmée.
+3. `scripts/` en bibliothèque standard, ou appels à des CLI locaux à version figée (ffmpeg pour la vidéo).
+4. `tests/` : 10 cas réels tirés de tes projets, réécrits sans rien de personnel.
+5. D'abord fusionner l'existant, contrôlé par `brain skill compare`. Les trous ne sont comblés qu'ensuite, par la
+   skill `recherche`, avec source et date, ou `[VERIFICATION REQUIRED]`, ou par `brain acquerir` (étape 40).
+
+Points propres à certains pôles :
+- 43 : une fiche GEO autonome (être cité par les assistants IA) ; tes CTR des titles réécrits le 08/10 entrent dans
+  ses cas de test.
+- 44 : une référence par plateforme.
+- 45, 46 et 47 : la part qui t'est propre reste dans tes skills perso (E33, étape 39).
+- 46 : une chaîne 100 % locale, avec transcription, découpe, sous-titres et export ffmpeg. Le moteur de
+  transcription de `aide.py transcris` est à lire avant de s'en servir.
+- 47 : trésorerie, prix et fiscalité, avec les articles de loi cités et datés ; `finance-micro-entreprise` (étape 39)
+  et la skill `ecommerce` partagent déjà leurs valeurs, vérifiées par un test.
+- 50 : le Drive pour `/recycler`, ton échéance en retard, entre dans ses cas de test.
+
+Croissance 100 % gratuite, aucune pub payante.
+- Critère : 10 cas sur 10 par pôle, vérifiés par l'agent `verificateur` ; `test_skills_regroupees` vert ; la liste
+  des skills sous son plafond.
+
+**Étape 51 — Le graphe daté** (ta phase 5). Taille M. Presque tout existe (J.1) ; il manque trois choses.
+1. Une page-carrefour par pôle dans le wiki, avec un bloc généré : ses skills, ses références et leur péremption, les
+   souvenirs de son domaine.
+2. Un lien `source` (le souvenir s'appuie sur cette page ou cette URL), en plus de `depends_on`, `supersedes` et
+   `contradicts`, avec l'aller-retour wiki et une clé française. À vérifier avant de coder : une version 8.53.0 doit
+   lire un graphe qui contient une relation qu'elle ne connaît pas.
+3. Le rêve de l'archiviste chaque semaine par `brain auto` : il fusionne les doublons, marque les pages périmées,
+   n'invente aucun fait.
+- Tests : `test_wiki`, `test_wiki_conflits`, `test_temps`, un nouveau cas « graphe récent lu par la 8.53.0 ».
+- Critère : `brain wiki lint` sans orpheline ni doublon sur ton wiki (938 pages d'après ton plan, à mesurer).
+
+**Étape 52 — La boucle d'amélioration** (ta phase 6). Taille M.
+1. Après chaque tâche, une ligne dans le journal :
+   - pôle utilisé ;
+   - tokens dépensés, lus dans `usage` du transcript ;
+   - réussite du premier coup. Elle est déduite de ton message suivant (correction, « ça marche pas », reprise),
+     donc estimée : la règle est réglable.
+2. Un échec devient un apprentissage (`brain apprendre`) et un cas proposé aux tests du pôle, jamais ajouté sans toi.
+3. Nouveau `brain revue` mensuel :
+   - pôles et références périmés ;
+   - skills et outils sans usage (le tableau de l'étape 37, refait par le code) ;
+   - indicateurs : coût par tâche réussie, contexte au démarrage, part du cache (`cache_read` sur le total).
+     Le « % de limite par semaine » attend une source fiable (J.2).
+- Tests : nouveau `tests/test_boucle.py`, puis `test_hooks_situations` et `test_vitesse_message`.
+
 ## 10. Décisions demandées
 
 | # | Décision | Ma recommandation |
@@ -2126,6 +2357,12 @@ livré ne change, comme l'étape 39). Ta demande : audit de tout le contexte, re
 | E31 | Ordre du Bloc H | 30, 31, 32, puis 33 et 34, puis 35 et 36 |
 | E32 | Liberté de l'acquisition (étape 40) | **Tranché le 04/12** : « sûre » s'installe seule, avec une trace et un retour arrière ; « à vérifier » attend ton oui ; « refusée » jamais |
 | E33 | Où ranger les nouvelles skills (Bloc I) | **Tranché le 04/12** : l'acquisition dans le plugin (code et tests), en fiche de securite pour tenir sous le plafond de la liste ; vidéo, finance et vente dans tes skills perso claude.ai |
+| E34 | Langage de la refonte (Bloc J) | **Tranché le 04/12 : tu pousses `refonte-rust`.** Claude la lit, puis écrit un complément : ce que couvre le Rust, sa construction en CI (D2), les étapes du Bloc J qui s'y écrivent. E12 est revu à ce moment-là ; jusque-là, Python partout et `brain.exe` intouché (étape 41 : Python maintenant, ta réponse du 04/12) |
+| E35 | Pôles et domaines (Bloc J) | **Tranché le 04/12 : deux axes reliés** (table J.3), aucun souvenir réécrit. À toi de corriger la table |
+| E36 | Superpowers (étape 41) | Désactiver le plugin entier par `brain eco --desactiver`, réversible : un hook d'un plugin ne se coupe pas seul. Source : doc de Claude Code, code.claude.com/docs/en/hooks.md, lue le 04/12/2026 (« There is no way to disable an individual hook while keeping it in the configuration » ; seuls existent le plugin entier, `enabledPlugins`, et `disableAllHooks` pour tous les hooks). Les skills d'un plugin désactivé ne sont plus chargées (plugins/loading.md, même date). `verification-before-completion` existe déjà (`preuve-avant-fini`). `systematic-debugging` et `writing-plans` deviennent des skills perso sur demande, licence vérifiée |
+| E37 | Tes skills perso à fusionner (étapes 41 et 43 à 50) | Tu les pousses dans la branche `refonte/skills-perso`. Ce qui est général et sous licence compatible entre dans le plugin. Ce qui est à toi (boutique, chiffres, clients) reste perso (E33) ou va dans ton wiki, jamais dans le plugin publié |
+| E38 | Seuil de l'alerte de contexte (étape 41) | 150 000 tokens (ton plan), sous l'`autoCompactWindow` de 200 000. L'alerte existait déjà : paliers `eco.alerte_contexte` (150 000 et 300 000), une fois chacun. Une alerte tous les 50 000 : `brain config eco.alerte_contexte "[150000, 200000, 250000, 300000]"` |
+| E39 | Ordre des Blocs I et J | 37 et 38, puis 41 ; une semaine d'usage normal, puis 42 ; les pôles 43 à 50 dans l'ordre de ton plan, 51 et 52 ensuite. Une étape par session |
 | A1 | Ta préférence claude.ai « pose-moi les questions nécessaires… », appliquée à chaque message (audit du 09/12) | **Tranché le 09/12** : la remplacer par « Pour une tâche complexe, coûteuse ou irréversible, pose-moi d'abord les questions dont dépend la réponse (5 au plus). Sinon, avance avec des hypothèses écrites. » Elle s'accorde alors avec cerveau-efficacite, le style concis et la skill e-commerce. Geste à toi : la coller dans les réglages de claude.ai, à la place de l'ancienne |
 | A2 | Cinq skills perso sans rapport avec ton usage : docstring (PyTorch), website-maintainer (site de Repomix), performance-analysis (Claude Flow), skill-installer (Codex), model-usage (CodexBar, macOS) | **Tranché le 09/12** : les éteindre dans claude.ai (Personnaliser → Skills) ; les rallumer coûte un clic. Geste à toi |
 
@@ -2149,6 +2386,119 @@ git --version
 ```
 
 Dans Claude Code : `/context` (ce que coûtent les skills et les outils) et `/doctor`.
+
+**Phase 0 (étape 37, Bloc I)**, en lecture seule. Chacune des trois premières commandes écrit dans son propre
+fichier, `Documents\phase0-*.txt`, donc elles peuvent tourner en même temps. Le banc d'essai prend plusieurs
+minutes. Tant qu'il tourne, `phase0-mesure.txt` reste ouvert et aucune autre commande ne peut y écrire (constaté le
+04/12).
+
+Le cerveau :
+
+```powershell
+$env:PYTHONUTF8 = 1; [Console]::OutputEncoding = [Text.Encoding]::UTF8
+$b = "$env:USERPROFILE\.claude\brain\brain.py"; $o = "$env:USERPROFILE\Documents\phase0-mesure.txt"
+"Phase 0 du $(Get-Date -Format s)" | Out-File $o -Encoding utf8
+foreach ($cmd in 'doctor', 'context', 'tokens --hours 720', 'skill ls tout', 'outils ls', 'eco', 'apprendre etat', 'bench') {
+  "`n===== brain $cmd" | Out-File $o -Append -Encoding utf8
+  python $b $cmd.Split(' ') 2>&1 | Out-File $o -Append -Encoding utf8
+}
+```
+
+Les plugins actifs, les hooks, les deux scripts cités par ton plan et la branche `refonte-rust` :
+
+```powershell
+$o = "$env:USERPROFILE\Documents\phase0-reglages.txt"; $c = "$env:USERPROFILE\.claude"; $d = "$env:USERPROFILE\Documents\cerveau-dev"
+"===== plugins et hooks" | Out-File $o -Encoding utf8
+$s = Get-Content "$c\settings.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($s.enabledPlugins) { $s.enabledPlugins.PSObject.Properties | ForEach-Object { "plugin $($_.Name) = $($_.Value)" } | Out-File $o -Append -Encoding utf8 }
+if ($s.hooks) { $s.hooks.PSObject.Properties | ForEach-Object { "hook de settings.json : $($_.Name)" } | Out-File $o -Append -Encoding utf8 }
+Get-ChildItem "$c\plugins\cache" -Recurse -Filter hooks.json -ErrorAction SilentlyContinue | ForEach-Object { $f = $_; try { $j = Get-Content $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json; "hooks de $($f.Directory.Parent.FullName.Substring($c.Length + 15)) : $(@($j.hooks.PSObject.Properties.Name) -join ', ')" } catch { "illisible : $($f.FullName)" } } | Out-File $o -Append -Encoding utf8
+"`n===== scripts et branche refonte-rust" | Out-File $o -Append -Encoding utf8
+Get-ChildItem $c, $d -Recurse -Include audit-contexte.js, aide.py -ErrorAction SilentlyContinue | Select-Object -First 10 -ExpandProperty FullName | Out-File $o -Append -Encoding utf8
+git -C $d remote get-url origin 2>&1 | Out-File $o -Append -Encoding utf8
+git -C $d branch --list refonte-rust 2>&1 | Out-File $o -Append -Encoding utf8
+```
+
+ccusage sur 30 jours. Cette commande télécharge ccusage 20.1.2 par npm et l'exécute : passe-la si tu ne veux pas.
+
+```powershell
+[Console]::OutputEncoding = [Text.Encoding]::UTF8; $D = "$env:USERPROFILE\Documents"
+npx.cmd -y ccusage@20.1.2 daily --since 20261104 --json | Out-File "$D\phase0-ccusage-jours.json" -Encoding utf8
+npx.cmd -y ccusage@20.1.2 session --since 20261104 --json | Out-File "$D\phase0-ccusage-sessions.json" -Encoding utf8
+```
+
+Ces sorties sont trop grosses pour être collées : le 04/12, 258 Ko pour le cerveau et 504 Ko pour les tableaux de
+ccusage. Une fois que la fenêtre du premier bloc a rendu la main, `Documents\resume-phase0.py` en tire
+`Documents\resume-phase0.txt`, de quelques kilo-octets. Ce script a été donné dans la session du 04/12 :
+- pour `skill ls`, une ligne par skill perso ou du plugin, une ligne par autre plugin, les doublons ;
+- pour ccusage, les jours, puis les 15 plus grosses sessions.
+
+C'est ce résumé qui se colle, avec `/context`. L'étape 50 (`brain revue`) le remplacera.
+
+```powershell
+python "$env:USERPROFILE\Documents\resume-phase0.py"; notepad "$env:USERPROFILE\Documents\resume-phase0.txt"
+```
+
+Puis, dans Claude Code : `/context`, et colle aussi sa sortie.
+
+La branche `refonte-rust` (E34), poussée seulement si `cerveau-dev` pointe bien sur ce dépôt :
+
+```powershell
+$d = "$env:USERPROFILE\Documents\cerveau-dev"; if ((git -C $d remote get-url origin) -match 'destingood/cerveau-claude') { git -C $d push origin refonte-rust } else { "origin de cerveau-dev n'est pas destingood/cerveau-claude : rien poussé" }
+```
+
+**Étape 38, les coupes sur ton PC** (avec Superpowers, de l'étape 41). Elles complètent la liste claude.ai de
+l'étape 38 et marchent déjà avec ton cerveau actuel : rien n'y dépend de la 8.54.0. Ce sont les candidats de ton plan
+en 7 phases : AWS, perplexity, OmniRoute, gassist, nvidia-app et Superpowers (E36). Le bloc commence par une sauvegarde datée dans
+`~\.claude\backups\<date>`. Il cherche ensuite trois sortes de candidats :
+- les plugins actifs ;
+- tes skills perso ;
+- les serveurs MCP vus par le cerveau.
+
+Il pose la question pour chacun et ne fait rien sans un « oui » tapé.
+- Superpowers : `writing-plans` et `systematic-debugging` peuvent être d'abord copiées en skills perso, avec la
+  licence MIT du plugin (E36). `systematic-debugging` existe peut-être déjà dans tes skills claude.ai : réponds
+  « non » dans ce cas.
+- Pas lancé sous Windows avant de te le donner. Chaque commande du cerveau qu'il appelle a été essayée le 04/12 sur
+  un faux PC : `eco --desactiver`, `--annuler`, `--refuser` et `--rendre`.
+
+```powershell
+$env:PYTHONUTF8 = 1; [Console]::OutputEncoding = [Text.Encoding]::UTF8
+$b = "$env:USERPROFILE\.claude\brain\brain.py"; $c = "$env:USERPROFILE\.claude"; $d = "$c\backups\$(Get-Date -Format yyyy-MM-dd)"; $m = 'aws|perplexity|omniroute|gassist|nvidia|superpowers'
+New-Item -ItemType Directory -Force "$d\skills" | Out-Null; Copy-Item "$c\settings.json" "$d\settings.json"; "Sauvegarde : $d"
+# 1. Plugins (Superpowers : deux skills gardées d'abord, si tu le veux)
+$s = Get-Content "$c\settings.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+foreach ($p in @($s.enabledPlugins.PSObject.Properties | Where-Object { $_.Value -eq $true -and $_.Name -match $m })) {
+  if ($p.Name -match 'superpowers') {
+    foreach ($k in 'writing-plans', 'systematic-debugging') {
+      $src = Get-ChildItem "$c\plugins\cache" -Recurse -Directory -Filter $k -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'superpowers' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+      if ($src -and -not (Test-Path "$c\skills\$k") -and ((Read-Host "Garder $k en skill perso avant de couper Superpowers ? (oui/non)") -eq 'oui')) {
+        Copy-Item $src.FullName "$c\skills\$k" -Recurse; Copy-Item "$($src.Parent.Parent.FullName)\LICENSE*" "$c\skills\$k" -ErrorAction SilentlyContinue; "copiée : $c\skills\$k"
+      }
+    }
+  }
+  if ((Read-Host "Désactiver le plugin $($p.Name) ? (oui/non)") -eq 'oui') { python $b eco --desactiver $p.Name }
+}
+# 2. Tes skills perso : rangées dans la sauvegarde, pas effacées
+foreach ($k in @(Get-ChildItem "$c\skills" -Directory | Where-Object { $_.Name -match $m })) {
+  if ((Read-Host "Ranger ta skill perso $($k.Name) dans la sauvegarde ? (oui/non)") -eq 'oui') { Move-Item $k.FullName "$d\skills\"; "rangée : $d\skills\$($k.Name)" }
+}
+# 3. Serveurs MCP vus par le cerveau : leurs outils sortent du contexte (règle de refus)
+$o = "$c\brain\state\outils.json"
+if (Test-Path $o) { foreach ($n in @((Get-Content $o -Raw -Encoding UTF8 | ConvertFrom-Json).servers.PSObject.Properties.Name | Where-Object { $_ -match $m })) {
+  if ((Read-Host "Retirer du contexte les outils du serveur MCP $n ? (oui/non)") -eq 'oui') { python $b eco --refuser "mcp__$n" }
+} }
+```
+
+Retour arrière, élément par élément (`<date>` : celle de la sauvegarde, au format 2026-12-04) :
+- un plugin : `claude plugin enable nom@marketplace` ; tous les plugins coupés par le cerveau à la fois :
+  `python "$env:USERPROFILE\.claude\brain\brain.py" eco --annuler`, qui annule aussi le reste du mode éco ;
+- tout `settings.json` d'un coup : `Copy-Item "$env:USERPROFILE\.claude\backups\<date>\settings.json" "$env:USERPROFILE\.claude\settings.json" -Force` ;
+- une skill perso : `Move-Item "$env:USERPROFILE\.claude\backups\<date>\skills\<nom>" "$env:USERPROFILE\.claude\skills\"` ;
+- un serveur MCP : `python "$env:USERPROFILE\.claude\brain\brain.py" eco --rendre mcp__<serveur>`.
+
+Tout prend effet au prochain démarrage de Claude Code. Ensuite : `/context`, pour comparer avec la mesure de la
+phase 0.
 
 Les 15 vieilles branches (ton accord du 21/11 ; la session cloud n'a pas le droit de les supprimer), une seule commande,
 dans ton clone du dépôt :

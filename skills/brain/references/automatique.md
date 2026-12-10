@@ -29,7 +29,8 @@ Ce que font les hooks du cerveau, et le sens de chaque ligne qu'ils ajoutent au 
 - **Délégation** : au démarrage, une ligne ↪ rappelle les agents du cerveau et leur modèle — `cerveau:eclaireur`
   (Haiku : chercher, lire, résumer dans les fichiers, le code, le web), `cerveau:ouvrier` (Sonnet : modification déjà
   décidée, au critère vérifiable), `cerveau:archiviste` (Sonnet : rêve, dossier d'apprentissage, wiki, skill à
-  rédiger) ; une ligne ↪ par message annonce une lecture en masse ou une modification mécanique (une fois par session
+  rédiger) ; `cerveau:verificateur` (Sonnet, lecture seule : relance les preuves avant « fini ») est cité par la skill
+  preuve-avant-fini, pas par cette ligne ; une ligne ↪ par message annonce une lecture en masse ou une modification mécanique (une fois par session
   et par genre). Un sous-agent lancé SANS paramètre `model` (Explore, general-purpose) part de lui-même sur Haiku
   (recherche, lecture) ou Sonnet (lecture à comprendre, modification mécanique) ; conception, débogage, revue et
   décision ne sont jamais déclassés. Pour garder le modèle principal sur un sous-agent : passer `model` à l'outil Agent.

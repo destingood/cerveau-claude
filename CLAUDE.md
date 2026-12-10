@@ -19,7 +19,7 @@ skills). Deux consignes du même rang qui se contredisent : le dire à l'utilisa
 - `brain.py` : lanceur. `brainkit/` : le moteur — `store.py` (graphe des souvenirs), `search.py` (rappel),
   `hooks*.py` (démarrage, message, fin), `attente.py` (souvenirs en attente de graph.json), `mcp_server.py`,
   `viz.py` et `vue3d/` (vue 3D), `wiki*.py`, `dream.py`.
-- Livré aux utilisateurs : `hooks/`, `skills/` (25), `agents/` (3), `output-styles/`, `.claude-plugin/`.
+- Livré aux utilisateurs : `hooks/`, `skills/` (25), `agents/` (4), `output-styles/`, `.claude-plugin/`.
   Propre à ce dépôt, jamais livré : `.claude/` (interdits, hooks), `tests/`.
 
 ## Commandes
@@ -34,7 +34,7 @@ skills). Deux consignes du même rang qui se contredisent : le dire à l'utilisa
 - Quel test pour quoi : rappel `test_rappel` · démarrage `test_demarrage` · hooks `test_hooks_situations` ·
   commandes `test_commandes`, `test_erreurs` · texte injecté `test_consommation` · vitesse `test_vitesse_message` ·
   wiki `test_wiki`, `test_wiki_conflits` · vue 3D `test_vue3d` · réglages `test_page_reglages` ·
-  skills `test_skills_regroupees`, `test_scripts_skills`, `test_declencheurs` · regrouper `test_regroupe` · pertes `test_pertes` ·
+  skills `test_skills_regroupees`, `test_scripts_skills`, `test_declencheurs`, `test_skills_compare` · regrouper `test_regroupe` · pertes `test_pertes` ·
   partage `test_partage`, `test_echange`, `test_commun` · e-commerce `test_ecommerce`, `test_boutique` ·
   temps `test_temps`, `test_justesse` · filtres de la recherche `test_filtres` · sessions et journal des textes `test_oubli_session` · « retiens que… » rapide `test_retiens_vite` · renvois des consignes (chemins, tests, agents) `test_contexte` · déménagement `test_demenagement`, `test_demarches`, `test_logistique`, `test_budget` · protection `test_protection` · serveur MCP `test_serveur_mcp` · acquisition de skills `test_acquerir` · skills perso `test_skills_perso`.
 
