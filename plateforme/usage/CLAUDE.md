@@ -2,7 +2,7 @@
 
 Ce dossier est la pièce où l'utilisateur pose ses questions à la plateforme, par le pont MCP
 `cerveau-plateforme` (ADR-069, ADR-076). On n'y développe rien : pour travailler sur le code, ouvrir
-Claude Code dans `plateforme/` (ou à la racine du dépôt).
+Claude Code dans `plateforme/` (à la racine du dépôt, trois de ses hooks ne tournent pas).
 
 ## Ce que la session peut faire
 

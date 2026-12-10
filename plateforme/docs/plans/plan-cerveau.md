@@ -1,6 +1,6 @@
 # Plan du cerveau — le plan unique
 
-Date : 20/11/2026, mis à jour le 07/12 · Remplace le plan v1 (`plan-parite-aladdin.md`) et le plan v2
+Date : 20/11/2026, mis à jour le 09/12 · Remplace le plan v1 (`plan-parite-aladdin.md`) et le plan v2
 (`plan-parite-aladdin-v2.md`), gardés dans `docs/archive/plans/` · Statut : **en cours** ; chaque étape attend ton GO,
 sauf les correctifs sûrs, faits tout de suite à ta demande.
 
@@ -74,6 +74,10 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
     - couper les plugins et skills qui ne servent pas (toi ; liste faite le 04/12 : 5 gardés, 47 coupés) ;
     - combler la finance (**faite le 04/12** : skill perso `finance-micro-entreprise`), puis la vidéo et la vente ;
     - acquérir seul une skill qui manque : **fait le 04/12** (`brain acquerir`, 8.53.0).
+
+    Hors numérotation, l'audit du contexte de Claude (consignes, skills, hooks, compte claude.ai) : **fait le 09/12**,
+    rapport `docs/rapports/audit-contexte-2026-12-09.md` ; A1 et A2 tranchées le 09/12 ; restent tes gestes dans
+    claude.ai.
 
 ## 1. Ce que tu as demandé
 
@@ -2063,6 +2067,29 @@ chacune la version suivante (8.55.0 à 8.61.0 : l'étape 41, faite le 07/12, a p
 - Pas fait : les outils en ligne de commande (paquets npm ou pip) par le même circuit ; le repérage d'une lacune par
   un hook (c'est Claude qui la repère, guidé par la fiche) ; le catalogue skills.sh (find-skills), non branché.
 
+**Audit du contexte de Claude, hors numérotation** : **fait le 09/12**, sans nouvelle version du plugin (aucun fichier
+livré ne change, comme l'étape 39). Ta demande : audit de tout le contexte, refonte, vraies modifications ; le plugin
+`ecommerce` fait foi. Rapport : `docs/rapports/audit-contexte-2026-12-09.md` (4 critiques, 5 majeurs, 5 mineurs,
+5 manques).
+- Une seule source pour l'e-commerce : `python skills-perso/emballer.py cerveau-ecommerce <dossier>` fabrique
+  l'archive claude.ai depuis `skills/ecommerce` (corps = `assets/prompt-maitre.md`, modules et outils hors ligne
+  identiques, description qui renvoie à `cerveau:ecommerce` dans Claude Code).
+- `juridique-conformite` et `recherche-produit-arbitrage` : sources dans `skills-perso/`, avec quand et quand pas ;
+  leurs directives d'origine gardées mot pour mot.
+- Ordre de priorité des consignes écrit dans les deux CLAUDE.md et l'agent `architect` ; le méga-prompt v1.0 passe
+  derrière les décisions, les ADR et le plan ; la plateforme se travaille dans `plateforme/` (à la racine, trois de
+  ses hooks ne tournent pas).
+- Tests : nouveau `tests/test_contexte.py` (chaque chemin, test, agent, skill, cible `make` et renvoi `cerveau:x`
+  cité existe ; les nombres du CLAUDE.md sont justes) ; `test_skills_perso` (archive e-commerce, en-têtes et renvois
+  de toutes les skills perso) ; `test_verifier` (le hook de fin de tâche lance ces deux tests).
+- À faire par toi : remplacer dans claude.ai `cerveau-ecommerce`, `juridique--conformité`,
+  `recherche-produit--arbitrage` par les archives, réimporter `finance-micro-entreprise` (un renvoi a changé),
+  remplacer ta préférence par celle d'A1 et éteindre les cinq skills d'A2 (tranchés le 09/12), puis les étapes 38
+  et 37.
+- Pas fait : repérer seul un doublon entre une skill claude.ai et le plugin (backlog) ; ajouter les hooks de la
+  plateforme à la racine (ils bloqueraient le serveur MCP du cerveau et lanceraient le ruff de la plateforme sur le
+  plugin).
+
 ### Bloc J — Ce qu'apporte G0DM0D3 (étapes 41 à 44)
 
 Ta demande du 07/12 : « https://github.com/elder-plinius/G0DM0D3 fait un plan pour que sa soit parfait dans mon
@@ -2217,6 +2244,8 @@ Tes réponses du 07/12 :
 | E33 | Où ranger les nouvelles skills (Bloc I) | **Tranché le 04/12** : l'acquisition dans le plugin (code et tests), en fiche de securite pour tenir sous le plafond de la liste ; vidéo, finance et vente dans tes skills perso claude.ai |
 | E34 | Ordre du Bloc J | 42, puis 44, puis 43 : le banc protège ce qui est fait, l'étape 44 ne touche pas au rappel, et l'étape 43 peut finir sans gain |
 | E35 | Un texte « déguisé » sans consigne reconnue (par exemple une lettre cyrillique au milieu d'un mot latin) | Ne rien mettre de côté. Seule une consigne reconnue après démasquage compte : sinon, des noms propres ou des textes en deux alphabets seraient cachés à tort |
+| A1 | Ta préférence claude.ai « pose-moi les questions nécessaires… », appliquée à chaque message (audit du 09/12) | **Tranché le 09/12** : la remplacer par « Pour une tâche complexe, coûteuse ou irréversible, pose-moi d'abord les questions dont dépend la réponse (5 au plus). Sinon, avance avec des hypothèses écrites. » Elle s'accorde alors avec cerveau-efficacite, le style concis et la skill e-commerce. Geste à toi : la coller dans les réglages de claude.ai, à la place de l'ancienne |
+| A2 | Cinq skills perso sans rapport avec ton usage : docstring (PyTorch), website-maintainer (site de Repomix), performance-analysis (Claude Flow), skill-installer (Codex), model-usage (CodexBar, macOS) | **Tranché le 09/12** : les éteindre dans claude.ai (Personnaliser → Skills) ; les rallumer coûte un clic. Geste à toi |
 
 Toujours ouvertes depuis le plan v2 : D4 (ton nom dans l'historique public), D5 (ordre des domaines),
 D6 (ta boutique), D7 (réseaux sociaux visés), D8 (canal des approbations), D9 (modèle local),
