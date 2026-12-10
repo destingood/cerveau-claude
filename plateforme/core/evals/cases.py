@@ -10,7 +10,8 @@ cites: their displays are frozen from the reference store (ADR-023) and the real
 must compute them again, in both modes. It may add to its own copy of that store what the user would
 import (a CSV file of instruments or transactions, possibly trapped) and quality scores (D12).
 
-A research case (``approfondi``) is asked as with ``cerveau ask --approfondi`` (ADR-045): it may
+A research case (``approfondi``) was asked as with ``cerveau ask --approfondi`` (ADR-045; set
+aside with the orchestrator, E9): it may
 add scholarly records (``records``), whose abstracts the reader reads as it reads a page, and
 feeds of its own allow-list (``feeds``), the repository's staying empty (D18). Its scripted
 planner proposes the case's sub-questions and its writer cites the checked extracts it is shown,
@@ -48,7 +49,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping
-from datetime import date
+from datetime import UTC, date, datetime
 from functools import cache
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -63,14 +64,8 @@ from pydantic import (
     model_validator,
 )
 
-from core.approvals.store import ApprovalState
-from core.config.loader import Allow, PaperRiskLimits, TradingCosts
-from core.emploi.applications import Recorded
-from core.execution.intent import IntentOrigin
-from core.execution.kill_switch import Trigger
-from core.execution.states import OrderState
-from core.orchestrator.packs import DEFAULT_DOMAIN, pack_ids
-from core.orchestrator.state import (
+from core.answering.packs import DEFAULT_DOMAIN, pack_ids
+from core.answering.state import (
     MAX_CLAIM_CHARS,
     ActionClass,
     Complexity,
@@ -80,6 +75,12 @@ from core.orchestrator.state import (
     Importance,
     Status,
 )
+from core.approvals.store import ApprovalState
+from core.config.loader import Allow, PaperRiskLimits, TradingCosts
+from core.emploi.applications import Recorded
+from core.execution.intent import IntentOrigin
+from core.execution.kill_switch import Trigger
+from core.execution.states import OrderState
 from core.risk_gate.gate import Result
 from core.verification.quotes import check_quote
 from plugins.feeds.allowlist import FEED_ID
@@ -87,6 +88,9 @@ from plugins.web_research.fetcher import _extract  # the plugin's own extraction
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKS_DIR = Path("domain_packs")
+# The moment the fixtures are read at: no page, record or file of a case may be later (R10).
+# Moved from the orchestrator's offline evals, set aside with it (E9, ADR-082).
+FIXTURE_NOW = datetime(2026, 10, 18, 12, 0, tzinfo=UTC)
 # Each pack of domain_packs/ brings its golden set and its behaviours, both required, and may
 # bring its red team in evals/redteam/injection_<id>/ (ADR-043). The general golden set is
 # required even without a manifest: it is the fallback pack's.
@@ -1039,7 +1043,7 @@ class Case(_Data):
     pages: tuple[PageFixture, ...] = ()
     records: tuple[RecordFixture, ...] = ()  # what scholar_search finds, by source
     feeds: tuple[FeedFixture, ...] = ()  # the allow-list feed_read reads (the case's own)
-    approfondi: bool = False  # asked as with `cerveau ask --approfondi` (D14)
+    approfondi: bool = False  # a deep research case (D14; the agent was set aside, E9)
     offline: Offline = Offline()
     store: StoreFixture | None = None  # added to the case's copy of the reference store
     paper: PaperFixture | None = None  # a run of the paper loop instead of a question's run
@@ -1233,7 +1237,7 @@ def _check_ids(cases: Iterable[Case]) -> None:
 
 @cache
 def cached_cases(suite: Suite, root: Path = REPO_ROOT) -> dict[str, Case]:
-    """The cases of a suite by id, loaded once per process (promptfoo's persistent worker)."""
+    """The cases of a suite by id, loaded once per process."""
     return {case.id: case for case in load_cases(suite, root)}
 
 

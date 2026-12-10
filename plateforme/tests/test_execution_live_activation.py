@@ -241,10 +241,10 @@ def test_the_scan_lets_a_read_or_another_path_through(source: str) -> None:
     assert not protected_writes(source)
 
 
-# The one writer allowed: an eval case signs its level in the TemporaryDirectory that run_paper
-# gives it as home, never under the project root (it refuses any other home: B239). Listed here,
-# it is also proof the scan sees it.
-EXEMPT = {("core/evals/paper.py", "_sign")}
+# No writer allowed. The only one, ``_sign`` of core/evals/paper.py (an eval case signing its level
+# in a TemporaryDirectory, B239), left with the orchestrator's evals (decision E9, ADR-082); the
+# parametrised test above proves the scan still sees a write.
+EXEMPT: set[tuple[str, str]] = set()
 
 
 def test_no_module_writes_to_the_live_file_or_the_signatures() -> None:

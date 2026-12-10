@@ -55,7 +55,7 @@ reste impossible.
 Depuis la phase 6, en analyse seulement (N0) : le socle des packs (ADR-043, `core/net/` pour les
 clients HTTP sortants), le pack Recherche (statut `experimental`), le plugin `scholarly` (arXiv et
 Crossref, métadonnées et résumés, ADR-044), le plugin `feeds` (flux RSS et Atom d'une liste
-blanche vide en phase 6) et l'agent `deep_research` (`cerveau ask --approfondi`, ADR-045).
+blanche vide en phase 6) et l'agent `deep_research` (ADR-045), mis de côté avec l'orchestrateur (décision E9, ADR-082).
 Depuis la partie P3a de la phase 6, en lecture et en contrôle (N0) : le pack Code (statut
 `experimental`), `code_repo` (lecteur git des dépôts d'une liste blanche, ADR-047), `code_checks`
 (ruff et pytest dans un conteneur Docker sans réseau, ADR-048, classe `CALCUL`, ADR-049) et
@@ -243,7 +243,7 @@ simples, pas un adversaire déterminé. Limites connues à ce jour :
 - Images non épinglées par digest : `langfuse:4.63.0` et `langfuse-worker:4.63.0` (épinglées par
   étiquette, D12), MinIO Chainguard sans étiquette. MinIO amont archivé depuis 2026-04 : plus de
   correctifs (backlog).
-- Traces (phase 1) : `cerveau ask` n'envoie de trace que vers un serveur Langfuse local
+- Traces (phase 1, mises de côté avec `cerveau ask` : décision E9, ADR-082) : `cerveau ask` n'envoyait de trace que vers un serveur Langfuse local
   (`localhost`, `127.0.0.1`, `::1`) et seulement si les deux clés sont présentes ; sans URL, le SDK
   viserait Langfuse Cloud, donc CERVEAU coupe les traces. Une trace contient le texte pseudonymisé
   envoyé aux modèles et les extraits web, jamais la réponse ré-identifiée.

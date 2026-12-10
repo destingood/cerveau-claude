@@ -108,13 +108,15 @@ def test_week_covered_is_the_last_complete_iso_week() -> None:
 # --- weekly report ------------------------------------------------------------------------
 
 
-def test_weekly_without_any_source_fails_on_the_missing_evals(
+def test_weekly_without_any_source_is_ok_since_the_offline_evals_are_set_aside(
     root: Path, journal: AuditJournal
 ) -> None:
     weekly = _build(root, journal)
-    assert weekly.status == FAILED
-    assert weekly.reasons == ["aucun rapport d'évals hors ligne"]
+    assert weekly.status == OK  # E9, ADR-082: the offline evals no longer run
+    assert weekly.reasons == []
     text = weekly.markdown()
+    assert "- Aucun rapport. Les évals hors ligne ne tournent plus" in text
+    assert "(décision E9, ADR-082)" in text
     assert "# Rapport hebdomadaire 2026-S43" in text
     assert "du 19/10/2026 au 25/10/2026" in text
     assert "Registre absent" in text
@@ -183,18 +185,16 @@ def test_weekly_reads_every_source(root: Path, journal: AuditJournal) -> None:
     assert "Plugins hors SLO : non mesuré" in text
 
 
-def test_weekly_fails_on_a_stale_report_and_a_missed_gate(
+def test_weekly_states_a_stale_report_and_fails_on_its_missed_gate(
     root: Path, journal: AuditJournal
 ) -> None:
     _write_json(
         _paths(root)["eval_report"], _report(datetime(2026, 10, 1).astimezone(), passed=False)
     )
     weekly = _build(root, journal)
-    assert weekly.reasons == [
-        "évals non rejouées depuis le 01/10/2026",
-        "seuil manqué : behaviors · global",
-    ]
+    assert weekly.reasons == ["seuil manqué : behaviors · global"]
     assert "MANQUÉ" in weekly.markdown()
+    assert "- Dernier run antérieur à la semaine couverte. Les évals" in weekly.markdown()
 
 
 def test_weekly_turns_unreadable_sources_into_reasons(root: Path, journal: AuditJournal) -> None:
@@ -339,9 +339,13 @@ def test_cli_weekly_failed_alerts_and_exits(
     cli: Path, config_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(report_cli, "alert_channels", lambda config, root: Alerts((_Failing(),)))
+    report = cli / report_cli.EVAL_REPORT  # unreadable: a missing one no longer fails (E9)
+    report.parent.mkdir(parents=True)
+    report.write_text("{", encoding="utf-8")
     result = _invoke("weekly", "--config-dir", str(config_dir))
     assert result.exit_code == 1
     assert "Rapport 2026-S43 : echec" in result.output
+    assert "évals : rapport d'évals illisible" in result.output
     assert "alerte non envoyée (test : ConnectionError)" in result.output
     assert (cli / "evals" / "reports" / "hebdo-2026-S43.md").is_file()
     lines = (cli / "var" / "audit" / "audit.jsonl").read_text(encoding="utf-8").splitlines()

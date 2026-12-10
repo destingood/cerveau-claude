@@ -22,6 +22,8 @@ argument-hint: "<domaine>"
 4. Les sources autorisées sont vérifiées (licence, CGU, R14, R15) — agent `source-verifier`.
 5. Le golden set et les comportements sont écrits avec l'agent `eval-engineer` ; ils couvrent R1, R5,
    R12 et R16 pour ce domaine.
-6. Lance `make eval` et rapporte le score. Le pack reste « inactif » tant que son seuil n'est pas atteint.
+6. Lance `uv run pytest -q tests/test_evals.py` (les cas du pack se chargent), puis propose à
+   l'utilisateur le banc Claude Code (skill `evals-claude-code`, ADR-074) pour le score. Le pack
+   reste « inactif » tant que son seuil n'est pas atteint.
 
 Termine par : fichiers créés, nombre de cas, score obtenu contre seuil, `A_DEFINIR` rencontrés.

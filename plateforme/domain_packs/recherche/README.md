@@ -15,7 +15,7 @@ correction publiée est signalée ; ni PDF ni texte intégral ne sont lus (D12).
 
 | Fichier | Rôle |
 |---|---|
-| `manifest.yaml` | Périmètre, plugins (`web_research`, `scholarly`, `feeds`), agent `deep_research` (`cerveau ask --approfondi` seulement, D14), renvoi à l'autonomie et aux seuils, sources autorisées |
+| `manifest.yaml` | Périmètre, plugins (`web_research`, `scholarly`, `feeds`), renvoi à l'autonomie et aux seuils, sources autorisées |
 | `prompts/role.md` | Rôle et méthode du domaine, insérés dans le prompt système (Annexe D) |
 | `prompts/rubric.md` | Grille du juge des évals : 5 critères notés 0, 1 ou 2 ; le score est calculé par le code (R1) |
 | `knowledge/sources.yaml` | Liste blanche des flux RSS et Atom et corpus RAG : vides en phase 6 ; seul l'utilisateur les remplit (D16, D18) |
@@ -34,24 +34,16 @@ Les cas portent leurs propres pages web (`pages`, `hits`), leurs notices de publ
 (`records` : source, préprint, rétractation ou correction, résumé, extraits) et leurs flux
 (`feeds` : XML servi par un lecteur de flux factice), tous sur des domaines `.example`. Aucun appel
 réseau : `web_research`, `scholarly` et `feeds` sont remplacés par des serveurs de test qui ne
-servent que les données du cas (`core/evals/offline.py`). Un cas `approfondi: true` passe par
-l'agent `deep_research` ; son plan, ses rapports et ses affirmations peuvent être scriptés
+servent que les données du cas (`core/evals/offline.py`, mis de côté : E9). Un cas
+`approfondi: true` passait par l'agent `deep_research`, mis de côté avec lui ; son plan, ses rapports et ses affirmations peuvent être scriptés
 (`offline.research`) pour simuler un modèle manipulé.
 
 ## Lancer les évals
 
-```bash
-make eval
-```
-
-Hors ligne et gratuit : chaque cas rejoue le vrai graphe avec un modèle scripté ; les contrôles
-déterministes (statut, sources, renvois, affirmations retirées, notes, canaris, R5) s'appliquent.
-Le score du juge n'existe qu'en mesure réelle, payante, lancée seulement avec l'accord de l'utilisateur
-pour chaque campagne (D5) :
-
-```bash
-make eval-live CAMPAIGN=<nom> SUITES="golden"
-```
+`uv run pytest -q tests/test_evals.py` vérifie que les cas du pack se chargent ; le banc Claude
+Code (skill `evals-claude-code`, ADR-074, lancé par l'utilisateur) note le golden set sans API.
+Les évals hors ligne et leur mesure réelle (`make eval`, `make eval-live`) rejouaient le graphe
+LangGraph : elles sont mises de côté avec lui (décision E9, ADR-082).
 
 ## Versions
 

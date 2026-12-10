@@ -1,13 +1,14 @@
-"""`cerveau` command line: ask, feedback, eval, audit, config, registry, finance, portfolio,
-strategy, committee, promotion, forecast, learn, memoire, emploi, paper, approvals, api, status,
-kill, rearm."""
+"""`cerveau` command line: feedback, audit, config, registry, finance, portfolio, strategy,
+committee, promotion, forecast, learn, memoire, emploi, paper, approvals, evals, api, status,
+kill, and the user's own re-arming.
+
+``ask`` and ``eval`` (the promptfoo suites) ran the LangGraph orchestrator; they were set aside
+with it (decision E9, ADR-082; branch ``archive/langgraph``)."""
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
-import shutil
 import sys
 from collections.abc import Callable
 from datetime import datetime
@@ -17,8 +18,8 @@ from typing import TYPE_CHECKING, Annotated
 
 import typer
 
+from core.answering.packs import PACKS_DIR, PackError, load_packs, pack_problems
 from core.audit import AuditError, AuditJournal, default_journal_path, verify
-from core.budget.gate import BudgetExceededError, BudgetGate
 from core.config import FEATURES, BlockedFeatureError, ConfigError, load_config
 from core.finance.research.registry import RegistryError
 from core.governance.signatures import effective_autonomy, promoted_domains
@@ -26,10 +27,7 @@ from core.learning import FeedbackError, default_feedback_path, give_feedback
 from core.learning.feedback import NotePseudonymiser
 from core.memory import BrainMemory, paris_today
 from core.notify import alerts_from
-from core.observability import build_tracer
-from core.orchestrator.packs import PACKS_DIR, PackError, load_packs, pack_problems
 from core.registry import validate_all, validate_plugin
-from interfaces.cli import evaluate
 from interfaces.cli.api import api_app
 from interfaces.cli.approvals import approvals_app
 from interfaces.cli.audit_key import enroll_command
@@ -37,7 +35,6 @@ from interfaces.cli.claude_code_evals import claude_code_app
 from interfaces.cli.committee import committee_app
 from interfaces.cli.common import (
     EXIT_BLOCKED,
-    EXIT_BUDGET,
     EXIT_ERROR,
     ConfigDirOpt,
     JournalOpt,
@@ -61,8 +58,6 @@ from interfaces.cli.strategy import registry_errors, strategy_app
 
 if TYPE_CHECKING:
     from core.config.loader import AutonomyConfig, Config
-    from core.observability import Tracer
-    from core.orchestrator.graph import Orchestrator, RunResult
 
 app = typer.Typer(help="CERVEAU : plateforme d'IA personnelle.", no_args_is_help=True)
 audit_app = typer.Typer(help="Journal d'audit chaîné (R11).", no_args_is_help=True)
@@ -101,102 +96,6 @@ def main() -> None:
             reconfigure(encoding="utf-8")
 
 
-def missing_keys(names: tuple[str, ...]) -> list[str]:
-    """Names absent from the environment: a presence test, the values are never read (R6)."""
-    return [name for name in names if name not in os.environ]
-
-
-def build_orchestrator(config: Config, root: Path, tracer: Tracer | None = None) -> Orchestrator:
-    from core.orchestrator.graph import Orchestrator  # langgraph and spaCy load only for `ask`
-
-    alerts, _ = alerts_from(config, root, os.environ)  # `cerveau config check` says what is off
-    memory = BrainMemory.from_config(config)  # read only (ADR-072); `cerveau memoire chercher`
-    return Orchestrator(config, project_root=root, tracer=tracer, alerts=alerts, memory=memory)
-
-
-def _decimal(value: object, places: int) -> str:
-    return f"{value:.{places}f}".replace(".", ",")
-
-
-def _footer(result: RunResult) -> str:
-    return (
-        f"— requête {result.request_id} · {_decimal(result.cost_eur, 4)} € · "
-        f"{result.tokens} jetons · {result.tool_calls} appel(s) d'outil · "
-        f"{_decimal(result.elapsed_s, 1)} s"
-    )
-
-
-@app.command("ask")
-def ask(
-    question: Annotated[str, typer.Argument(help="La question, entre guillemets.")],
-    as_json: Annotated[
-        bool, typer.Option("--json", help="Réponse en JSON (format 7.3) au lieu du Markdown.")
-    ] = False,
-    comite: Annotated[
-        bool,
-        typer.Option("--comite", help="Réunir le Comité d'investissement du pack (finance, D15)."),
-    ] = False,
-    approfondi: Annotated[
-        bool,
-        typer.Option(
-            "--approfondi",
-            help="Recherche approfondie du pack recherche, citations vérifiées (ADR-045, D14).",
-        ),
-    ] = False,
-    config_dir: ConfigDirOpt = None,
-) -> None:
-    """Pose une question en lecture seule (N0) ; réponse sourcée au format 7.3.
-
-    Une question de décision en finance (« dois-je vendre… ») ou --comite réunit le Comité :
-    analyse en N0, proposition non exécutée en N1, jamais un ordre (R16). --approfondi lance la
-    recherche approfondie : plan en sous-questions, lectures bornées, affirmations sans extrait
-    vérifié retirées et listées.
-
-    Codes de sortie : 0 réponse rendue, 1 erreur, 2 fonction bloquée (R7) ou clé absente,
-    3 budget du jour ou du mois atteint (D9).
-    """
-    if comite and approfondi:
-        _fail("--comite et --approfondi s'excluent : choisis l'un des deux.", EXIT_ERROR)
-    root = project_root()
-    config = _load(config_dir)
-    try:
-        config.require("budgets")
-    except BlockedFeatureError as exc:
-        _blocked(exc)
-    if missing_keys(("ANTHROPIC_API_KEY",)):
-        _fail(
-            "ANTHROPIC_API_KEY absente de l'environnement : à définir comme variable "
-            "d'utilisateur (D7).",
-            EXIT_BLOCKED,
-        )
-    if missing_keys(("BRAVE_SEARCH_API_KEY",)):
-        typer.echo(
-            "avertissement : BRAVE_SEARCH_API_KEY absente, recherche web indisponible.", err=True
-        )
-    tracer, tracing = build_tracer(os.environ)  # optional (ADR-004): never blocks a request
-    if not tracing.enabled:
-        typer.echo(f"avertissement : {tracing.reason}.", err=True)
-    try:
-        orchestrator = build_orchestrator(config, root, tracer=tracer)
-        result = asyncio.run(orchestrator.ask(question, committee=comite, research=approfondi))
-    except BlockedFeatureError as exc:
-        _blocked(exc)
-    except BudgetExceededError as exc:
-        _fail(f"Refus (D9) : {exc}", EXIT_BUDGET)
-    except Exception as exc:  # already journaled as a DECISION with the status « erreur »
-        lines = str(exc).splitlines()
-        detail = f" : {lines[0][:300]}" if lines else ""
-        typer.echo(f"ERREUR : {type(exc).__name__}{detail}", err=True)
-        typer.echo("La requête est journalisée : `cerveau audit tail`.", err=True)
-        raise typer.Exit(EXIT_ERROR) from exc
-    finally:
-        tracer.flush()
-    for alert in result.budget_alerts:
-        typer.echo(f"alerte budget : {alert}", err=True)
-    typer.echo(result.json() if as_json else result.markdown(), nl=False)
-    typer.echo(_footer(result), err=True)
-
-
 class Verdict(StrEnum):
     BON = "bon"
     MAUVAIS = "mauvais"
@@ -229,7 +128,7 @@ def feedback(
     journal: JournalOpt = None,
     config_dir: ConfigDirOpt = None,
 ) -> None:
-    """Note une réponse de `cerveau ask` : bon ou mauvais, avec une note facultative (ADR-011).
+    """Note une réponse de CERVEAU : bon ou mauvais, avec une note facultative (ADR-011).
 
     Le verdict va au journal d'audit ; la note, nettoyée, secrets masqués et pseudonymisée, va
     dans var/feedback/, hors du journal, comme donnée non fiable (R5). Codes de sortie : 0 retour
@@ -259,142 +158,6 @@ def feedback(
             f"Note gardée hors du journal : {masked} donnée(s) personnelle(s) pseudonymisée(s), "
             f"{counts['secrets_masked']} secret(s) masqué(s)."
         )
-
-
-@app.command("eval")
-def eval_suites(
-    suites: Annotated[
-        list[str] | None,
-        typer.Argument(help="Suites de evals/promptfoo/ (défaut : toutes)."),
-    ] = None,
-    live: Annotated[
-        bool,
-        typer.Option(
-            "--live", help="Vrais modèles, payant : campagne acceptée par l'utilisateur (D8)."
-        ),
-    ] = False,
-    campaign: Annotated[
-        str | None, typer.Option("--campaign", help="Nom de la campagne réelle acceptée.")
-    ] = None,
-    report_copy: Annotated[
-        Path | None,
-        typer.Option("--report", help="Copie du rapport (chemin sans extension : .md et .json)."),
-    ] = None,
-    config_dir: ConfigDirOpt = None,
-) -> None:
-    """Lance les suites d'évals promptfoo, hors ligne par défaut (ni clé ni appel payant).
-
-    Les suites de CERVEAU (golden, behaviors, injection) sont jugées par les seuils du rapport,
-    écrit dans le dossier du run. Codes de sortie : 0 seuils atteints, 1 suite en échec, seuil
-    manqué ou erreur, 2 usage refusé ou fonction bloquée (R7), 3 budget atteint (D9).
-    """
-    root, names = project_root(), suites or []
-    mode: evaluate.Mode = "live" if live else "offline"
-    try:
-        found = evaluate.find_suites(root, names)
-        if live:
-            campaign = evaluate.check_campaign(campaign, names)
-        elif campaign is not None:
-            raise evaluate.EvalUsageError("--campaign ne vaut qu'avec --live")
-    except evaluate.EvalUsageError as exc:
-        _fail(f"ERREUR : {exc}", EXIT_BLOCKED)
-    if not found:
-        _fail(f"Aucune suite dans {root / evaluate.SUITES_DIR}.", EXIT_ERROR)
-    npx = shutil.which("npx")
-    if npx is None:
-        _fail("npx introuvable : installer Node.js pour promptfoo.", EXIT_ERROR)
-    if campaign is not None:
-        _open_campaign(_load(config_dir), root, campaign, found)
-    run = evaluate.new_run_id(datetime.now().astimezone())
-    out_dir = root / evaluate.RUNS_DIR / (campaign or "offline")
-    out_dir.mkdir(parents=True, exist_ok=True)
-    env = evaluate.child_env(
-        mode, root, os.environ, campaign, out_dir=out_dir, run=run, config_dir=config_dir
-    )
-    failed = []
-    for suite in found:
-        typer.echo(f"Suite {suite.stem} ({'réelle' if live else 'hors ligne'})")
-        command = evaluate.promptfoo_command(npx, suite, out_dir / f"{suite.stem}.json", mode)
-        if evaluate.run_suite(command, env=env, cwd=root) not in evaluate.accepted_codes(suite):
-            failed.append(suite.stem)
-    typer.echo(f"{len(found) - len(failed)}/{len(found)} suite(s) exécutée(s) ; run {run}")
-    measured = [suite.stem for suite in found if evaluate.is_measured(suite)]
-    missed = _eval_report(measured, out_dir, mode, run, campaign, config_dir, report_copy)
-    if failed:
-        _fail(f"Suite(s) en échec : {', '.join(failed)}", EXIT_ERROR)
-    if missed:
-        _fail(f"Seuil(s) manqué(s) : {', '.join(missed)}", EXIT_ERROR)
-
-
-def _eval_report(
-    suites: list[str],
-    out_dir: Path,
-    mode: evaluate.Mode,
-    run: str,
-    campaign: str | None,
-    config_dir: Path | None,
-    copy: Path | None,
-) -> list[str]:
-    """Writes the run's report and returns the gates it misses (R9: thresholds as declared)."""
-    if not suites:
-        return []
-    from core.evals.promotion import seal_report
-    from core.evals.report import build_report, write_report
-
-    config = _load(config_dir)
-    report = build_report(
-        out_dir,
-        suites,  # type: ignore[arg-type]  # names checked by evaluate.is_measured
-        mode=mode,
-        run=run,
-        config=config,
-        campaign=campaign,
-        root=project_root(),
-    )
-    bases = [out_dir / evaluate.REPORT_NAME, *([copy] if copy is not None else [])]
-    written = write_report(report, *bases)
-    typer.echo(f"Rapport : {', '.join(str(path) for path in written)}")
-    if campaign is not None:  # an edited live report proves nothing (`cerveau promotion check`)
-        content = json.loads(json.dumps(report.to_json()))  # the report as its file reads back
-        journal = AuditJournal(default_journal_path(project_root()))
-        digest = seal_report(journal, content, campaign=campaign, run=run, config=config.digest)
-        typer.echo(f"Rapport scellé dans le journal d'audit : {digest}")
-    missed = [f"{gate.suite} · {gate.name}" for gate in report.gates if not gate.passed]
-    for gate in report.gates:
-        status = "atteint" if gate.passed else "MANQUÉ"
-        typer.echo(
-            f"  {gate.suite} · {gate.name} : {gate.measured} (seuil {gate.threshold}) {status}"
-        )
-    return missed
-
-
-def _open_campaign(config: Config, root: Path, campaign: str, suites: list[Path]) -> None:
-    """Budgets, key and journal entry of a live campaign, before any paid call (D8, R11)."""
-    journal = AuditJournal(default_journal_path(root))
-    request_id = f"eval-{campaign}"
-    try:
-        alerts, _ = alerts_from(config, root, os.environ)
-        check = BudgetGate(config, journal, alerts=alerts).check(request_id=request_id)
-    except BlockedFeatureError as exc:
-        _blocked(exc)
-    except BudgetExceededError as exc:
-        _fail(f"Refus (D9) : {exc}", EXIT_BUDGET)
-    if missing_keys(("ANTHROPIC_API_KEY",)):
-        _fail("ANTHROPIC_API_KEY absente de l'environnement (D7).", EXIT_BLOCKED)
-    for alert in check.highest():
-        typer.echo(f"alerte budget : {alert.message()}", err=True)
-    journal.append(
-        actor="orchestrator",  # the spec fixes the actors of the journal (ACTORS)
-        event="DECISION",
-        request_id=request_id,
-        versions={"config": config.digest},
-        payload={
-            "status": "campagne_eval",
-            "campaign": campaign,
-            "mode": "live",
-            "suites": [suite.stem for suite in suites],
-        },
-    )
 
 
 @audit_app.command("verify")

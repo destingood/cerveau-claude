@@ -3,10 +3,13 @@
 No LLM writes it (R1): every number is read from a file or the journal, and the report names it.
 It covers the last complete ISO week before ``now``, so a run caught up late covers the same week.
 
-The report is ``ok`` when every source reads, the offline eval report was produced during or
-after the covered week and every gate passed; otherwise ``echec``, with the reasons, rather than
-silence. Each run writes a ``scheduler`` entry to the journal (R11); the streak counts the
-consecutive weeks, back from the last covered one, whose latest entry is ``ok``.
+The report is ``ok`` when every source reads and every gate of the last offline eval report
+passed; otherwise ``echec``, with the reasons, rather than silence. The offline evals ran the
+LangGraph orchestrator and were set aside with it (decision E9, ADR-082): a missing report, or
+one older than the covered week, is stated in the report and no longer fails it.
+
+Each run writes a ``scheduler`` entry to the journal (R11); the streak counts the consecutive
+weeks, back from the last covered one, whose latest entry is ``ok``.
 """
 
 from __future__ import annotations
@@ -28,6 +31,10 @@ from core.learning.champion import ChampionError, standing
 from core.learning.forecasts import ForecastError, ForecastStore
 
 REPORTS_DIR = Path("evals") / "reports"
+EVALS_SET_ASIDE = (
+    "Les évals hors ligne ne tournent plus : elles lançaient l'orchestrateur LangGraph, "
+    "mis de côté (décision E9, ADR-082)."
+)
 WEEKLY_STATUS = "rapport_hebdo"
 OK, FAILED = "ok", "echec"
 INCIDENT_EVENTS = ("KILL", "ERROR")
@@ -146,8 +153,7 @@ def _section_journal(weekly: Weekly, journal: AuditJournal) -> None:
 def _section_evals(weekly: Weekly, report_path: Path) -> None:
     weekly.lines += ["## Évals hors ligne (source : var/evals/offline/report.json)", ""]
     if not report_path.is_file():
-        weekly.reasons.append("aucun rapport d'évals hors ligne")
-        weekly.lines += ["- Aucun rapport : `cerveau eval` n'a pas tourné.", ""]
+        weekly.lines += [f"- Aucun rapport. {EVALS_SET_ASIDE}", ""]
         return
     try:
         report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -157,7 +163,7 @@ def _section_evals(weekly: Weekly, report_path: Path) -> None:
     except (OSError, ValueError, KeyError, TypeError):
         raise ReportError("rapport d'évals illisible") from None
     if created < weekly.week.start:
-        weekly.reasons.append(f"évals non rejouées depuis le {created:%d/%m/%Y}")
+        weekly.lines.append(f"- Dernier run antérieur à la semaine couverte. {EVALS_SET_ASIDE}")
     weekly.lines += [
         f"- Run {report.get('run')} du {created:%d/%m/%Y %H:%M}, mode {report.get('mode')}",
         f"- Coûts du run ({'simulés' if costs.get('simulated') else 'réels'}) : "

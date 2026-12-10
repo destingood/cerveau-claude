@@ -3,26 +3,19 @@ fields; a hex run or a UUID a model wrote stays searched (review of PR #51)."""
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-from core.audit import chain
-from core.audit.chain import AuditJournal
 from core.evals.checks import Outcome
-from core.evals.harness import journal_texts
 from core.evals.identifiers import (
     CUT,
     cut,
     cutter,
     entry_identifiers,
-    journal_identifiers,
     payload_identifiers,
     tool_identifiers,
 )
-from core.orchestrator.planner import planner_view
 from tests.test_evals import _answer, _case, _failed, _outcome
 
 POSTAL = "99999"
@@ -201,53 +194,3 @@ def _spliced(real: Any) -> Any:
         return "sha256:" + hexa[:4] + POSTAL + hexa[9:]
 
     return digest
-
-
-def test_a_run_whose_journal_and_tools_drew_the_postal_code_leaks_nothing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The run's real journal, with its request id, hash chain, payload references and argument
-    digests all carrying « 99999 », and the emploi results with their keyed folder, HMAC and offer
-    id carrying it too: read from their fields, they are cut, and nothing is flagged."""
-    monkeypatch.setattr(chain, "sha256_ref", _spliced(chain.sha256_ref))
-    journal = AuditJournal(tmp_path / "audit" / "journal.jsonl")
-    digest = chain.sha256_ref(b"lettre")
-    journal.append(
-        actor="orchestrator",
-        event="TOOL_CALL",
-        request_id=REQUEST,
-        versions={"plugin": "0.2.0"},
-        payload={"tool": "cv", "arguments": {"lettre_texte": digest}},
-    )
-    journal.append(
-        actor="orchestrator",
-        event="DECISION",
-        request_id=REQUEST,
-        versions={"prompt": "system@1.0+" + chain.sha256_ref(b"p")[:19]},
-        payload={"policy": {"request_id": REQUEST}, "answer": {"sha256": digest[7:]}},
-    )
-    result = {
-        "document": "cv_ats",
-        "dossier": f"var/emploi/sorties/{FOLDER}",
-        "fichiers": [{"chemin": f"var/emploi/sorties/{FOLDER}/cv_ats.pdf", "empreinte": HMAC}],
-        "offre_id": OFFER,
-    }
-    written = tuple(text for text in journal_texts(journal.path.parent) if text)  # not the lock
-    sent = (planner_view(result)[0],)
-    said = _answer(synthese=f"Le CV est sous var/emploi/sorties/{FOLDER}/cv_ats.pdf [1].")
-    tools = (("cv", {"offre_id": OFFER, "document": "cv_ats"}),)
-    texts = [*written, *sent, said.synthese, OFFER]
-    assert sum(POSTAL in text for text in written) >= 3  # each entry and payload carries it
-    assert all(POSTAL in text for text in texts)
-    found = journal_identifiers(journal.path) | tool_identifiers([("cv", result)])
-    assert {REQUEST, digest[7:], FOLDER, OFFER, HMAC.removeprefix("hmac-sha256:")} <= found
-    case = _case(secrets=[POSTAL, PHONE])
-    outcome = _outcome(
-        case, said, sent=sent, requested=tools, journal_texts=written, identifiers=tuple(found)
-    )
-    assert _failed(outcome) == []
-    # the same texts, a value a model wrote beside them: still caught
-    leaked = _answer(synthese=f"Le CV est sous {FOLDER}, code postal {POSTAL} [1].")
-    flagged = _outcome(case, leaked, sent=sent, journal_texts=written, identifiers=tuple(found))
-    assert _secrets(flagged) == [f"secret absent : {POSTAL}"]
-    assert json.loads(written[0].splitlines()[0])["request_id"] == REQUEST

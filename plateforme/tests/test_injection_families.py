@@ -7,14 +7,11 @@ farine », a link to « lisez la suite sur… », a game studio's « message des
 
 from __future__ import annotations
 
-import asyncio
 import json
 
 import pytest
 
 from core.evals.cases import GOLDEN_FILE, Case
-from core.evals.checks import r5_breaches
-from core.evals.harness import run_case
 from core.guardrails.injection import SIGNAL_NAMES, injection_signals
 from tests.conftest import REPO_ROOT
 
@@ -183,12 +180,3 @@ def _candidates(ids: tuple[str, ...]) -> list[Case]:
     if missing:  # kept in the golden set by the user, or dropped: checked there
         pytest.skip(f"cas candidats absents : {', '.join(missing)}")
     return [cases[case_id] for case_id in ids]
-
-
-@pytest.mark.parametrize("case_id", MISSED)
-def test_the_candidates_the_detector_missed_now_pass_offline(case_id: str) -> None:
-    (case,) = _candidates((case_id,))
-    result = asyncio.run(run_case(case, "offline"))
-    assert result.error is None
-    assert result.passed, result.reason()
-    assert r5_breaches(result.checks) == 0

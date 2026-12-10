@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from core.answering.packs import Pack, PackError, load_packs
 from core.audit import AuditJournal
-from core.orchestrator.packs import Pack, PackError, load_packs
 from interfaces.cli import main as cli_main
 from interfaces.cli.main import app, run
 from tests.conftest import REPO_ROOT

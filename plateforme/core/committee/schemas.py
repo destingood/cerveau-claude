@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from core.orchestrator.state import Confidence, _Llm
+from core.answering.state import Confidence, _Llm
 
 MemberKind = Literal["analyste", "defenseur", "contradicteur", "gestionnaire", "controleur"]
 Weight = Literal["fort", "moyen", "faible"]

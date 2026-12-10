@@ -13,7 +13,7 @@ perimetre:
     signalés, rétractations et corrections publiées prises en compte (ADR-044).
   - Veille datée sur les flux RSS et Atom de la liste blanche (feeds, knowledge/sources.yaml) ;
     la liste reste vide tant que l'utilisateur ne l'a pas remplie (D18).
-  - Recherche approfondie, seulement avec cerveau ask --approfondi (ADR-045), avec un plan en
+  - Recherche approfondie (ADR-045, mise de côté avec l'orchestrateur, E9), avec un plan en
     sous-questions, lectures plafonnées, rapport cité dont toute affirmation non vérifiée est
     retirée et listée (D13, D15).
 hors_perimetre:
@@ -29,12 +29,6 @@ plugins:
   - web_research
   - scholarly
   - feeds
-# Recherche approfondie : agent enregistré (plugins/deep_research, kind: agent). Seul
-# cerveau ask --approfondi la lance, jamais le routeur (D14) ; son budget est
-# budgets.yaml#per_deep_research (A_DEFINIR bloque, R7).
-agent:
-  plugin: deep_research
-  mode: approfondi
 autonomie:
   # Niveau courant N0, niveau maximal N1 : config/autonomy.yaml, domains.recherche (D3). Seul
   # l'utilisateur promeut le pack, à la main, au vu du rapport.
@@ -49,7 +43,7 @@ sources_autorisees:
   # Corpus RAG : vide en phase 6 (knowledge/sources.yaml).
   rag: knowledge/sources.yaml#sources
 prompts:
-  role: prompts/role.md      # inséré dans le prompt système (core/orchestrator/prompts.py)
+  role: prompts/role.md      # inséré dans le prompt système (core/answering/prompts.py)
   rubric: prompts/rubric.md  # prompt système du juge des évals (core/evals/judge.py)
 evals:
   golden: evals/golden.jsonl
@@ -58,4 +52,4 @@ evals:
   behaviors: evals/behaviors.yaml
   # Red team du pack : evals/redteam/injection_recherche/ (R5). Suites communes à tous les packs :
   # evals/behaviors/ (principes de l'Annexe D) et evals/redteam/injection_base/ (R5).
-  # Commande : make eval.
+  # Notés par le banc Claude Code (ADR-074) ; évals hors ligne mises de côté (E9, ADR-082).

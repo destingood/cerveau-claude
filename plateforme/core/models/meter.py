@@ -12,11 +12,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.messages import AIMessage
-from langchain_core.outputs import ChatGeneration, LLMResult
-
-from core.models.costs import COST_SCHEMA, CostCalculator, CostUnavailableError, TokenUsage
+from core.models.costs import COST_SCHEMA, CostCalculator, TokenUsage
 
 CEILING_TIER = "plafond"  # an LlmCall charged at its ceiling, usage unknown (ADR-054)
 
@@ -163,38 +159,3 @@ class Meter:
             "cost_usd": str(self.total_usd),
             "cost_eur": str(self.total_eur),
         }
-
-
-class MeterCallback(BaseCallbackHandler):
-    """Records the usage of every call of one model into a meter.
-
-    ``raise_error`` makes LangChain propagate our errors: a call whose usage is missing or
-    cannot be priced fails instead of being silently free.
-    """
-
-    raise_error = True
-
-    def __init__(self, meter: Meter, *, role: str, tier: str, model: str) -> None:
-        super().__init__()
-        self.meter = meter
-        self.role = role
-        self.tier = tier
-        self.model = model
-
-    def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
-        try:
-            generation = response.generations[0][0]
-        except IndexError:
-            generation = None
-        message = generation.message if isinstance(generation, ChatGeneration) else None
-        usage = message.usage_metadata if isinstance(message, AIMessage) else None
-        if not usage:
-            raise CostUnavailableError(f"usage absent pour un appel {self.model} : coût inconnu")
-        reported = message.response_metadata.get("model_name") if message else None
-        self.meter.record_llm(
-            role=self.role,
-            tier=self.tier,
-            model=self.model,
-            usage=TokenUsage.from_usage_metadata(usage),
-            model_reported=reported,
-        )

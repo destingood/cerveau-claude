@@ -6,7 +6,7 @@ disable-model-invocation: true
 ---
 # Banc Claude Code : $ARGUMENTS
 
-Budget API à 0 € : ce banc n'appelle aucune API et ne lance jamais `cerveau eval --live`. Le
+Budget API à 0 € : ce banc n'appelle aucune API (`cerveau eval --live` a été mis de côté, E9). Le
 modèle de cette session répond ; le sous-agent `juge-evals` (`model: sonnet` dans son fichier)
 juge ; le code note (R1). Un modèle ne se juge jamais lui-même : si cette session tourne sur
 Sonnet, arrête-toi et demande à l'utilisateur de changer le `model` de `juge-evals` (haiku) ou

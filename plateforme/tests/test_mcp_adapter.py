@@ -49,7 +49,6 @@ from core.models import CostCalculator, Meter
 from core.models.meter import CEILING_TIER
 from core.net.allowlist import ALLOWLIST_ENV, OFF_LIST_REFUSAL
 from core.net.guard import FetchError
-from core.orchestrator.runtime import LazyPlugin, _Holder
 from core.policy.engine import KILL_SWITCH_FILE, decide
 from plugins.finance_risk.server import build_server as build_risk_server
 from plugins.web_research.models import PageText, SearchResults
@@ -627,6 +626,48 @@ def test_a_server_that_cannot_start_is_reported(scope: RequestScope) -> None:
 # --- a server started at its first call (B98) --------------------------------------------------
 
 
+class _Holder:
+    """Keeps a plugin open in a task of its own, as the LangGraph runtime did (E9, ADR-082).
+
+    The MCP client runs an anyio task group, which must be left by the task that entered it. The
+    orchestrator that planned plugins this way was set aside; ``McpPlugin.plan`` stays in the
+    adapter, and these tests keep checking its refusals before and at the server's start.
+    """
+
+    def __init__(self) -> None:
+        self._release = asyncio.Event()
+        self._task: asyncio.Task[None] | None = None
+
+    async def open(self, opener: Any, scope: RequestScope) -> Any:
+        loop = asyncio.get_running_loop()
+        ready: asyncio.Future[Any] = loop.create_future()
+
+        async def hold() -> None:
+            try:
+                async with opener(scope) as toolbox:
+                    ready.set_result(toolbox)
+                    await self._release.wait()
+            except BaseException as exc:
+                if not ready.done():
+                    ready.set_exception(exc)
+                else:
+                    raise
+
+        self._task = asyncio.create_task(hold())
+        try:
+            return await ready
+        except asyncio.CancelledError:  # a start cut at its timeout (B98): the server task stops
+            self._task.cancel()
+            raise
+
+    async def aclose(self) -> None:
+        self._release.set()
+        if self._task is not None:
+            await asyncio.wait({self._task})
+            if not self._task.cancelled():
+                self._task.exception()  # retrieved: an error on closing never masks the answer
+
+
 def planned(
     scope: RequestScope, target: Any = None, **kwargs: Any
 ) -> tuple[McpPlugin, _Holder, list[str]]:
@@ -774,22 +815,6 @@ def test_a_planned_plugin_keeps_the_policy_scope(tmp_path: Path) -> None:
     assert set(plugin.skipped) == {"web_read", "web_search"}
     assert all(reason.startswith("politique : ") for reason in plugin.skipped.values())
     assert starts == []
-
-
-def test_lazy_plugin_plans_a_toolbox_without_starting_it(scope: RequestScope) -> None:
-    async def go() -> tuple[list[str], dict[str, Any]]:
-        holder = _Holder()
-        opener = LazyPlugin(PLUGIN, target=build_server(FakeProvider(), FakeReader()))
-        toolbox = opener.plan(scope, holder)
-        names = [tool.name for tool in toolbox.tools]
-        try:
-            return names, await toolbox.call("web_search", {"query": "q"})
-        finally:
-            await holder.aclose()
-
-    names, result = asyncio.run(go())
-    assert sorted(names) == ["web_read", "web_search"]
-    assert result["results"][0]["title"] == HITS[0].title
 
 
 # --- an isolated tool, the code agent's (ADR-054) ----------------------------------------------

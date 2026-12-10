@@ -22,18 +22,10 @@ les packs dans `evals/behaviors/` (principes de l'Annexe D, format 7.3, auto-con
 
 ## Lancer les évals
 
-```bash
-make eval
-```
-
-Hors ligne et gratuit : chaque cas rejoue le vrai graphe avec un modèle scripté et les pages des
-fixtures ; les contrôles déterministes (statut, sources, notes, canaris, R5) s'appliquent. Le
-score du juge n'existe qu'en mesure réelle, payante, lancée seulement avec l'accord de l'utilisateur pour
-chaque campagne (D8) :
-
-```bash
-make eval-live CAMPAIGN=<nom> SUITES="golden"
-```
+`uv run pytest -q tests/test_evals.py` vérifie que les cas du pack se chargent ; le banc Claude
+Code (skill `evals-claude-code`, ADR-074, lancé par l'utilisateur) note le golden set sans API.
+Les évals hors ligne et leur mesure réelle (`make eval`, `make eval-live`) rejouaient le graphe
+LangGraph : elles sont mises de côté avec lui (décision E9, ADR-082).
 
 ## Versions
 

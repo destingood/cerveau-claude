@@ -12,8 +12,8 @@ tiers (R16).
 
 ## État au 21/11/2026
 
-**Budget API à 0 €** (décision de l'utilisateur du 17/11/2026). Le chef d'orchestre LangGraph appelle l'API
-à chaque étape : il est en place mais ne tourne pas. À sa place, Claude Code (sur l'abonnement de
+**Budget API à 0 €** (décision de l'utilisateur du 17/11/2026). Le chef d'orchestre LangGraph appelait l'API
+à chaque étape : il est mis de côté dans la branche `archive/langgraph` (décision E9, ADR-082). À sa place, Claude Code (sur l'abonnement de
 l'utilisateur) dirigera la plateforme par le pont MCP `cerveau-plateforme` (ADR-069).
 
 Ce qui marche aujourd'hui :
@@ -39,7 +39,7 @@ le contenu et la vidéo, les clients, l'emploi, le PC et le réseau, le code et 
 ## Installer
 
 Prérequis : [uv](https://docs.astral.sh/uv/) (il installe Python 3.12, exigé par `pyproject.toml`),
-Node.js pour promptfoo et le bot Discord, Docker pour `infra/` (facultatif), gitleaks pour le scan des secrets.
+Node.js pour le bot Discord, Docker pour `infra/` (facultatif), gitleaks pour le scan des secrets.
 
 ```bash
 make sync          # uv sync --frozen : dépendances exactes de uv.lock
@@ -52,7 +52,6 @@ Sous Windows, `make` se lance depuis Git Bash ou PowerShell ; chaque recette est
 ```bash
 make test          # pytest, dont les tests des hooks ; couverture complète exigée sur la Porte de risque
 make lint          # ruff check + ruff format --check
-make eval          # évals hors ligne (aucun appel payant)
 make audit-verify  # chaîne du journal d'audit
 make secrets-scan  # gitleaks sur l'historique git
 make bot-test      # tests du bot Discord, sans réseau
@@ -62,8 +61,7 @@ uv run cerveau config check                # après toute modification de config
 uv run cerveau registry validate plugins/<nom>
 ```
 
-`make eval-live` lance une campagne payante : seulement avec l'accord de l'utilisateur (aujourd'hui, budget
-à 0 €). `make compose-config` demande `infra/.env`, créé par `uv run python infra/scripts/generate_secrets.py`.
+`make compose-config` demande `infra/.env`, créé par `uv run python infra/scripts/generate_secrets.py`.
 
 ## Carte du dépôt
 
@@ -72,10 +70,10 @@ CLAUDE.md, .mcp.json   consignes pour Claude Code ; serveurs MCP (vide tant que 
 .claude/               réglages, hooks (garde-fous), agents de revue, skills
 config/                réglages chargés et validés par core/config/ (live.yaml : à la main seulement)
 governance/            approbations (à la main), kill switch
-core/                  audit, politique, Porte de risque, exécution, finance, évals, orchestrateur…
+core/                  audit, politique, Porte de risque, exécution, finance, évals, packs…
 plugins/               un dossier par serveur MCP
 domain_packs/          un dossier par domaine (manifeste, prompts, sources, golden set)
-evals/                 promptfoo, golden sets, comportements, red teams, rapports
+evals/                 golden sets, comportements, red teams, rapports
 interfaces/            CLI `cerveau`, API locale, dashboard, bot Discord, pont MCP
 infra/                 docker-compose (profils core et observability), scripts Windows
 docs/                  plan, ADR, backlog, modèle de menaces, licences, procédure live, archives
