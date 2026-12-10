@@ -1,6 +1,6 @@
 # Plan du cerveau — le plan unique
 
-Date : 20/11/2026, mis à jour le 03/12 · Remplace le plan v1 (`plan-parite-aladdin.md`) et le plan v2
+Date : 20/11/2026, mis à jour le 09/12 · Remplace le plan v1 (`plan-parite-aladdin.md`) et le plan v2
 (`plan-parite-aladdin-v2.md`), gardés dans `docs/archive/plans/` · Statut : **en cours** ; chaque étape attend ton GO,
 sauf les correctifs sûrs, faits tout de suite à ta demande.
 
@@ -74,6 +74,10 @@ sauf les correctifs sûrs, faits tout de suite à ta demande.
     - couper les plugins et skills qui ne servent pas (toi ; liste faite le 04/12 : 5 gardés, 47 coupés) ;
     - combler la finance (**faite le 04/12** : skill perso `finance-micro-entreprise`), puis la vidéo et la vente ;
     - acquérir seul une skill qui manque : **fait le 04/12** (`brain acquerir`, 8.53.0).
+
+    Hors numérotation, l'audit du contexte de Claude (consignes, skills, hooks, compte claude.ai) : **fait le 09/12**,
+    rapport `docs/rapports/audit-contexte-2026-12-09.md` ; A1 et A2 tranchées le 09/12 ; restent tes gestes dans
+    claude.ai.
 12. **La refonte par pôles** (04/12, Bloc J du §9), ton plan en 7 phases, étapes 41 à 52 :
     - nettoyer : doublons, Superpowers, alerte de contexte, agent vérificateur (**code fait le 04/12**, 8.54.0) ;
     - un routeur à quatre niveaux ;
@@ -2072,6 +2076,29 @@ chacune la version suivante (8.55.0 à 8.61.0, l'étape 41 ayant pris la 8.54.0)
 - Pas fait : les outils en ligne de commande (paquets npm ou pip) par le même circuit ; le repérage d'une lacune par
   un hook (c'est Claude qui la repère, guidé par la fiche) ; le catalogue skills.sh (find-skills), non branché.
 
+**Audit du contexte de Claude, hors numérotation** : **fait le 09/12**, sans nouvelle version du plugin (aucun fichier
+livré ne change, comme l'étape 39). Ta demande : audit de tout le contexte, refonte, vraies modifications ; le plugin
+`ecommerce` fait foi. Rapport : `docs/rapports/audit-contexte-2026-12-09.md` (4 critiques, 5 majeurs, 5 mineurs,
+5 manques).
+- Une seule source pour l'e-commerce : `python skills-perso/emballer.py cerveau-ecommerce <dossier>` fabrique
+  l'archive claude.ai depuis `skills/ecommerce` (corps = `assets/prompt-maitre.md`, modules et outils hors ligne
+  identiques, description qui renvoie à `cerveau:ecommerce` dans Claude Code).
+- `juridique-conformite` et `recherche-produit-arbitrage` : sources dans `skills-perso/`, avec quand et quand pas ;
+  leurs directives d'origine gardées mot pour mot.
+- Ordre de priorité des consignes écrit dans les deux CLAUDE.md et l'agent `architect` ; le méga-prompt v1.0 passe
+  derrière les décisions, les ADR et le plan ; la plateforme se travaille dans `plateforme/` (à la racine, trois de
+  ses hooks ne tournent pas).
+- Tests : nouveau `tests/test_contexte.py` (chaque chemin, test, agent, skill, cible `make` et renvoi `cerveau:x`
+  cité existe ; les nombres du CLAUDE.md sont justes) ; `test_skills_perso` (archive e-commerce, en-têtes et renvois
+  de toutes les skills perso) ; `test_verifier` (le hook de fin de tâche lance ces deux tests).
+- À faire par toi : remplacer dans claude.ai `cerveau-ecommerce`, `juridique--conformité`,
+  `recherche-produit--arbitrage` par les archives, réimporter `finance-micro-entreprise` (un renvoi a changé),
+  remplacer ta préférence par celle d'A1 et éteindre les cinq skills d'A2 (tranchés le 09/12), puis les étapes 38
+  et 37.
+- Pas fait : repérer seul un doublon entre une skill claude.ai et le plugin (backlog) ; ajouter les hooks de la
+  plateforme à la racine (ils bloqueraient le serveur MCP du cerveau et lanceraient le ruff de la plateforme sur le
+  plugin).
+
 ### Bloc J — La refonte par pôles (plugin et ton PC, étapes 41 à 52)
 
 Ta demande du 04/12 : un plan de refonte en 7 phases, par ordre d'impact, avec son méga-prompt (8 pôles métier, un
@@ -2336,6 +2363,8 @@ Croissance 100 % gratuite, aucune pub payante.
 | E37 | Tes skills perso à fusionner (étapes 41 et 43 à 50) | Tu les pousses dans la branche `refonte/skills-perso`. Ce qui est général et sous licence compatible entre dans le plugin. Ce qui est à toi (boutique, chiffres, clients) reste perso (E33) ou va dans ton wiki, jamais dans le plugin publié |
 | E38 | Seuil de l'alerte de contexte (étape 41) | 150 000 tokens (ton plan), sous l'`autoCompactWindow` de 200 000. L'alerte existait déjà : paliers `eco.alerte_contexte` (150 000 et 300 000), une fois chacun. Une alerte tous les 50 000 : `brain config eco.alerte_contexte "[150000, 200000, 250000, 300000]"` |
 | E39 | Ordre des Blocs I et J | 37 et 38, puis 41 ; une semaine d'usage normal, puis 42 ; les pôles 43 à 50 dans l'ordre de ton plan, 51 et 52 ensuite. Une étape par session |
+| A1 | Ta préférence claude.ai « pose-moi les questions nécessaires… », appliquée à chaque message (audit du 09/12) | **Tranché le 09/12** : la remplacer par « Pour une tâche complexe, coûteuse ou irréversible, pose-moi d'abord les questions dont dépend la réponse (5 au plus). Sinon, avance avec des hypothèses écrites. » Elle s'accorde alors avec cerveau-efficacite, le style concis et la skill e-commerce. Geste à toi : la coller dans les réglages de claude.ai, à la place de l'ancienne |
+| A2 | Cinq skills perso sans rapport avec ton usage : docstring (PyTorch), website-maintainer (site de Repomix), performance-analysis (Claude Flow), skill-installer (Codex), model-usage (CodexBar, macOS) | **Tranché le 09/12** : les éteindre dans claude.ai (Personnaliser → Skills) ; les rallumer coûte un clic. Geste à toi |
 
 Toujours ouvertes depuis le plan v2 : D4 (ton nom dans l'historique public), D5 (ordre des domaines),
 D6 (ta boutique), D7 (réseaux sociaux visés), D8 (canal des approbations), D9 (modèle local),
