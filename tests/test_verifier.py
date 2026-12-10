@@ -180,6 +180,10 @@ check("test_vue3d.py" in chosen("brainkit/vue3d/page.html"), "la page de la vue 
 check("test_carriere.py" in chosen("skills/carriere-commerciale/scripts/cv.py"), "skill carriere-commerciale → test_carriere")
 check("test_page_reglages.py" in chosen("skills/brain/references/reglages.md"), "la page des réglages → test_page_reglages")
 check("test_verifier.py" in chosen(".claude/hooks/verifier.py"), "le hook lui-même → ce test")
+for chemin in ("agents/ouvrier.md", "output-styles/concis.md", "skills/web/SKILL.md", "CLAUDE.md"):
+    check("test_contexte.py" in chosen(chemin), f"{chemin} → test_contexte (les renvois des consignes)", chosen(chemin))
+check("test_skills_perso.py" in chosen("skills-perso/finance-micro-entreprise/SKILL.md"),
+      "une skill perso → test_skills_perso", chosen("skills-perso/finance-micro-entreprise/SKILL.md"))
 check(chosen("plateforme/core/x.py") == {"test_decoupage.py"}, "un fichier de la plateforme n'ajoute aucun test",
       chosen("plateforme/core/x.py"))
 check(not v.in_scope("plateforme/docs/plans/plan-cerveau.md") and v.in_scope("brainkit/store.py"),

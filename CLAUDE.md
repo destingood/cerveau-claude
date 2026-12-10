@@ -4,11 +4,19 @@ Ce dépôt est le plugin « cerveau » de Claude Code (mémoire persistante), à
 à part, avec son propre `CLAUDE.md` et sa propre CI ; `fortnite-ile/`, `fortnite-arene-prestige/` et
 `bot-discord-ivalona/` (bot Discord de son serveur Minecraft, Node.js, tests `npm test`, CI `bot-ivalona.yml` ;
 le bot installé suit le dépôt privé `destingood/bot-ivalona` avec `/maj` : pour publier, monter `version` et
-`NOUVEAUTES.md`, pousser `git subtree split --prefix=bot-discord-ivalona` sur une branche
+`bot-discord-ivalona/NOUVEAUTES.md`, pousser `git subtree split --prefix=bot-discord-ivalona` sur une branche
 `claude/version-x.y.z` de ce dépôt et y ouvrir une PR vers `main`, que l'utilisateur fusionne : un hook interdit de pousser sur `main`)
 sont des projets de l'utilisateur ; `skills-perso/` garde la source de ses skills perso de claude.ai (archive à importer :
-`python skills-perso/emballer.py <skill> <dossier>`), que le plugin ne charge pas. Plan unique, plugin compris :
+`python skills-perso/emballer.py <skill> <dossier>`), que le plugin ne charge pas ; `cerveau-ecommerce` n'y a pas de
+copie : son archive est fabriquée depuis `skills/ecommerce`, qui fait foi. Travailler sur `plateforme/` : y ouvrir
+Claude Code (d'ici, trois de ses hooks ne tournent pas). Plan unique, plugin compris :
 `plateforme/docs/plans/plan-cerveau.md` (Bloc E = cerveau 4D).
+
+## Priorité des consignes
+
+Du plus fort au plus faible : interdits et hooks ; demande explicite de l'utilisateur dans la session ; le `CLAUDE.md`
+le plus proche du fichier touché ; décisions du plan (§10) ; préférences générales (claude.ai, style de sortie,
+skills). Deux consignes du même rang qui se contredisent : le dire à l'utilisateur, ne pas trancher en silence.
 
 ## Carte
 
@@ -32,7 +40,7 @@ sont des projets de l'utilisateur ; `skills-perso/` garde la source de ses skill
   wiki `test_wiki`, `test_wiki_conflits` · vue 3D `test_vue3d` · réglages `test_page_reglages` ·
   skills `test_skills_regroupees`, `test_scripts_skills`, `test_declencheurs` · regrouper `test_regroupe` · pertes `test_pertes` ·
   partage `test_partage`, `test_echange`, `test_commun` · e-commerce `test_ecommerce`, `test_boutique` ·
-  temps `test_temps`, `test_justesse` · filtres de la recherche `test_filtres` · sessions et journal des textes `test_oubli_session` · « retiens que… » rapide `test_retiens_vite` · déménagement `test_demenagement`, `test_demarches`, `test_logistique`, `test_budget` · protection `test_protection` · serveur MCP `test_serveur_mcp` · acquisition de skills `test_acquerir` · skills perso `test_skills_perso`.
+  temps `test_temps`, `test_justesse` · filtres de la recherche `test_filtres` · sessions et journal des textes `test_oubli_session` · « retiens que… » rapide `test_retiens_vite` · renvois des consignes (chemins, tests, agents) `test_contexte` · déménagement `test_demenagement`, `test_demarches`, `test_logistique`, `test_budget` · protection `test_protection` · serveur MCP `test_serveur_mcp` · acquisition de skills `test_acquerir` · skills perso `test_skills_perso`.
 
 ## Règles
 

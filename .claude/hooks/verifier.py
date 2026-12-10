@@ -41,8 +41,10 @@ FIXED = {  # changed path (or prefix) → test scripts, on top of the automatic 
     "hooks/": ("test_hooks_situations.py", "test_demarrage.py", "test_consommation.py"),
     "brainkit/vue3d/": ("test_vue3d.py",),
     "tests/vue3d_navigateur.js": ("test_vue3d.py",),
-    "skills/": ("test_scripts_skills.py", "test_skills_regroupees.py"),
-    "agents/": ("test_delegation.py",),
+    "skills/": ("test_scripts_skills.py", "test_skills_regroupees.py", "test_contexte.py"),
+    "agents/": ("test_delegation.py", "test_contexte.py"),
+    "output-styles/": ("test_contexte.py",),
+    "skills-perso/": ("test_skills_perso.py",),
     ".claude-plugin/": ("test_skills_regroupees.py", "test_bascule.py"),
     ".claude/hooks/": ("test_verifier.py",),
 }
