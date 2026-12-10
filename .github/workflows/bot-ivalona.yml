@@ -1,0 +1,33 @@
+# Tests of the Ivalona Discord bot (bot-discord-ivalona/), only when it changes.
+name: bot-ivalona
+
+on:
+  push:
+    paths: ["bot-discord-ivalona/**", ".github/workflows/bot-ivalona.yml"]
+  pull_request:
+    paths: ["bot-discord-ivalona/**", ".github/workflows/bot-ivalona.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Bot tests (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "24"]
+    defaults:
+      run:
+        working-directory: bot-discord-ivalona
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: npm audit --omit=dev

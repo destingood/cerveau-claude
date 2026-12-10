@@ -1,0 +1,181 @@
+{
+  "serveur": {
+    "nom": "Ivalona",
+    "ip": "play.ivalona.fr",
+    "port": null,
+    "edition": "Java",
+    "mode": "OneBlock",
+    "versionAffichee": "",
+    "liens": {
+      "site": "",
+      "boutique": "",
+      "vote": "",
+      "wiki": ""
+    }
+  },
+  "images": {
+    "logo": "images/logo.png",
+    "banniere": "images/banniere.jpg",
+    "accueil": "images/accueil.jpg",
+    "tickets": "images/tickets.jpg",
+    "aide": "images/aide.jpg"
+  },
+  "couleurs": {
+    "principale": "#86CE0B",
+    "succes": "#55FF55",
+    "erreur": "#FF5555",
+    "info": "#55FFFF",
+    "attention": "#FFFF55",
+    "neutre": "#AAAAAA"
+  },
+  "statut": {
+    "intervalleSecondes": 60,
+    "compteurMinutes": 10,
+    "presence": "{joueurs}/{max} joueurs • {ip}",
+    "presenceHorsLigne": "Serveur hors ligne • {ip}",
+    "nomCompteurEnLigne": "🟢 En ligne : {joueurs}",
+    "nomCompteurHorsLigne": "🔴 Serveur hors ligne",
+    "apiSecours": true
+  },
+  "tickets": {
+    "maxParMembre": 1,
+    "titrePanneau": "🎫 Support d'Ivalona",
+    "textePanneau": "Besoin d'aide ? Clique sur le bouton qui correspond à ta demande.\nUn membre du staff te répondra dans ton ticket privé.\n\n⚠️ Un ticket ouvert sans raison peut être sanctionné.",
+    "messageAccueil": "Merci d'avoir ouvert un ticket ! Un membre du staff va te répondre au plus vite.\nEn attendant, ajoute tous les détails utiles (captures d'écran, heure, coordonnées…).",
+    "types": [
+      {
+        "id": "support",
+        "nom": "Support général",
+        "emoji": "🛠️",
+        "description": "Une question, un souci en jeu",
+        "questions": [
+          { "id": "pseudo", "label": "Ton pseudo Minecraft", "style": "court", "requis": true, "max": 16 },
+          { "id": "demande", "label": "Ta demande", "style": "long", "requis": true, "max": 1000 }
+        ]
+      },
+      {
+        "id": "signalement",
+        "nom": "Signaler un joueur",
+        "emoji": "🚨",
+        "description": "Triche, insultes, arnaque",
+        "questions": [
+          { "id": "pseudo", "label": "Ton pseudo Minecraft", "style": "court", "requis": true, "max": 16 },
+          { "id": "cible", "label": "Pseudo du joueur signalé", "style": "court", "requis": true, "max": 16 },
+          { "id": "faits", "label": "Ce qui s'est passé", "style": "long", "requis": true, "max": 1000 },
+          { "id": "preuves", "label": "Preuves (liens vers images ou vidéos)", "style": "long", "requis": false, "max": 500 }
+        ]
+      },
+      {
+        "id": "boutique",
+        "nom": "Boutique",
+        "emoji": "💎",
+        "description": "Achat non reçu, paiement",
+        "questions": [
+          { "id": "pseudo", "label": "Ton pseudo Minecraft", "style": "court", "requis": true, "max": 16 },
+          { "id": "achat", "label": "Article acheté et numéro de transaction", "style": "court", "requis": true, "max": 200 },
+          { "id": "probleme", "label": "Le problème", "style": "long", "requis": true, "max": 1000 }
+        ]
+      },
+      {
+        "id": "bug",
+        "nom": "Signaler un bug",
+        "emoji": "🐛",
+        "description": "Bug, objet perdu, île cassée",
+        "questions": [
+          { "id": "pseudo", "label": "Ton pseudo Minecraft", "style": "court", "requis": true, "max": 16 },
+          { "id": "bug", "label": "Le bug et comment le reproduire", "style": "long", "requis": true, "max": 1000 }
+        ]
+      },
+      {
+        "id": "sanction",
+        "nom": "Contester une sanction",
+        "emoji": "⚖️",
+        "description": "Ban, mute ou avertissement",
+        "questions": [
+          { "id": "pseudo", "label": "Ton pseudo Minecraft", "style": "court", "requis": true, "max": 16 },
+          { "id": "sanction", "label": "Sanction reçue et date", "style": "court", "requis": true, "max": 200 },
+          { "id": "raison", "label": "Pourquoi la contester ?", "style": "long", "requis": true, "max": 1000 }
+        ]
+      },
+      {
+        "id": "candidature",
+        "nom": "Candidature staff",
+        "emoji": "📝",
+        "description": "Rejoindre l'équipe",
+        "questions": [
+          { "id": "pseudo", "label": "Ton pseudo Minecraft", "style": "court", "requis": true, "max": 16 },
+          { "id": "age", "label": "Ton âge", "style": "court", "requis": true, "max": 3 },
+          { "id": "poste", "label": "Poste visé (modo, builder, dev…)", "style": "court", "requis": true, "max": 100 },
+          { "id": "motivation", "label": "Tes motivations et ton expérience", "style": "long", "requis": true, "max": 1500 },
+          { "id": "dispo", "label": "Tes disponibilités", "style": "court", "requis": true, "max": 200 }
+        ]
+      }
+    ]
+  },
+  "bienvenue": {
+    "titre": "⛏️ Un nouveau joueur apparaît !",
+    "message": "Bienvenue {membre} sur **{serveur}** !\nTu es notre **{nombre}ᵉ** membre.\n\n🌍 IP : `{ip}`\n📜 Lis le règlement pour débloquer le serveur.",
+    "messagesDepart": [
+      "**{pseudo}** est tombé dans le vide.",
+      "**{pseudo}** a été explosé par un Creeper.",
+      "**{pseudo}** a essayé de nager dans la lave.",
+      "**{pseudo}** a été tué par un Enderman qu'il a regardé de trop près.",
+      "**{pseudo}** est mort de faim sur son île.",
+      "**{pseudo}** a quitté la partie.",
+      "**{pseudo}** a été abattu par un Squelette.",
+      "**{pseudo}** a creusé tout droit vers le bas."
+    ]
+  },
+  "verification": {
+    "titre": "📜 Règlement d'Ivalona",
+    "regles": [
+      "Respecte tous les joueurs : pas d'insultes, de harcèlement ni de discrimination.",
+      "Pas de triche : clients modifiés, x-ray, macros et exploits de bugs sont interdits.",
+      "Pas de publicité pour d'autres serveurs, ici comme en jeu.",
+      "Pas d'arnaque entre joueurs : un échange se respecte.",
+      "Les décisions du staff se contestent dans un ticket, pas dans les salons publics.",
+      "Utilise chaque salon pour ce à quoi il sert."
+    ],
+    "texteBouton": "J'accepte le règlement",
+    "demanderPseudo": true,
+    "verifierPseudoMojang": true,
+    "renommerAvecPseudo": true
+  },
+  "niveaux": {
+    "actif": true,
+    "xpMin": 15,
+    "xpMax": 25,
+    "delaiSecondes": 60,
+    "salonsIgnores": [],
+    "messageNiveau": "🎉 GG {membre}, tu passes **niveau {niveau}** !",
+    "messagePhase": "🌍 Nouvelle phase débloquée : **{phase}** !",
+    "phases": [
+      { "niveau": 0, "nom": "🌱 Plaines" },
+      { "niveau": 5, "nom": "⛏️ Souterrain" },
+      { "niveau": 10, "nom": "❄️ Toundra" },
+      { "niveau": 15, "nom": "🌊 Océan" },
+      { "niveau": 20, "nom": "🌴 Jungle" },
+      { "niveau": 25, "nom": "🍄 Marais" },
+      { "niveau": 30, "nom": "🏜️ Désert" },
+      { "niveau": 40, "nom": "🔥 Nether" },
+      { "niveau": 50, "nom": "🌑 Profondeurs" },
+      { "niveau": 60, "nom": "🐉 End" }
+    ]
+  },
+  "moderation": {
+    "antiInvitations": true,
+    "sanctionsAuto": [
+      { "avertissements": 3, "action": "mute", "duree": "1h" },
+      { "avertissements": 5, "action": "kick" },
+      { "avertissements": 7, "action": "ban" }
+    ]
+  },
+  "suggestions": {
+    "delaiSecondes": 120
+  },
+  "maj": {
+    "depot": "destingood/bot-ivalona",
+    "branche": "main",
+    "verificationHeures": 6
+  }
+}

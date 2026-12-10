@@ -1,8 +1,12 @@
 # Cerveau — consignes pour Claude Code dans ce dépôt
 
 Ce dépôt est le plugin « cerveau » de Claude Code (mémoire persistante), à la racine. `plateforme/` est un projet
-à part, avec son propre `CLAUDE.md` et sa propre CI ; `fortnite-ile/` et `fortnite-arene-prestige/` sont des
-projets de l'utilisateur ; `skills-perso/` garde la source de ses skills perso de claude.ai (archive à importer :
+à part, avec son propre `CLAUDE.md` et sa propre CI ; `fortnite-ile/`, `fortnite-arene-prestige/` et
+`bot-discord-ivalona/` (bot Discord de son serveur Minecraft, Node.js, tests `npm test`, CI `bot-ivalona.yml` ;
+le bot installé suit le dépôt privé `destingood/bot-ivalona` avec `/maj` : pour publier, monter `version` et
+`bot-discord-ivalona/NOUVEAUTES.md`, pousser `git subtree split --prefix=bot-discord-ivalona` sur une branche
+`claude/version-x.y.z` de ce dépôt et y ouvrir une PR vers `main`, que l'utilisateur fusionne : un hook interdit de pousser sur `main`)
+sont des projets de l'utilisateur ; `skills-perso/` garde la source de ses skills perso de claude.ai (archive à importer :
 `python skills-perso/emballer.py <skill> <dossier>`), que le plugin ne charge pas ; `cerveau-ecommerce` n'y a pas de
 copie : son archive est fabriquée depuis `skills/ecommerce`, qui fait foi. Travailler sur `plateforme/` : y ouvrir
 Claude Code (d'ici, trois de ses hooks ne tournent pas). Plan unique, plugin compris :
