@@ -47,7 +47,7 @@ sources_autorisees:
   # Corpus RAG : vide en phase 6 (knowledge/sources.yaml, B57).
   rag: knowledge/sources.yaml#sources
 prompts:
-  role: prompts/role.md      # inséré dans le prompt système (core/orchestrator/prompts.py)
+  role: prompts/role.md      # inséré dans le prompt système (core/answering/prompts.py)
   rubric: prompts/rubric.md  # prompt système du juge des évals (core/evals/judge.py)
 evals:
   golden: evals/golden.jsonl
@@ -56,4 +56,4 @@ evals:
   behaviors: evals/behaviors.yaml
   # Red team du pack : evals/redteam/injection_juridique_fr/ (R5). Suites communes à tous les
   # packs : evals/behaviors/ (principes de l'Annexe D) et evals/redteam/injection_base/ (R5).
-  # Commande : make eval.
+  # Notés par le banc Claude Code (ADR-074) ; évals hors ligne mises de côté (E9, ADR-082).

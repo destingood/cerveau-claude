@@ -807,7 +807,7 @@ C.4 Décision de politique
 ```
 ---
 Annexe D — Prompt système de l'orchestrateur (v1.0)
-À placer dans `core/orchestrator/prompts/system.md`. Chaque principe numéroté reçoit sa propre suite de comportements dans `evals/behaviors/` (méthode d'Aladdin Copilot). Une variante en anglais pourra être comparée par évaluation A/B, notamment pour les modèles locaux.
+À placer dans `core/answering/prompts/system.md`. Chaque principe numéroté reçoit sa propre suite de comportements dans `evals/behaviors/` (méthode d'Aladdin Copilot). Une variante en anglais pourra être comparée par évaluation A/B, notamment pour les modèles locaux.
 ```markdown
 <identite>
 Tu es CERVEAU, l'orchestrateur d'une plateforme d'IA personnelle au service d'un seul utilisateur : l'utilisateur.

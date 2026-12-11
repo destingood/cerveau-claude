@@ -8,7 +8,8 @@ argument-hint: "<numéro de phase>"
 
 1. Rassemble les faits, sans rien inventer :
    - `git log --oneline` depuis le début de la phase ;
-   - `make test`, `make lint`, `make eval`, `make audit-verify` (résultats chiffrés) ;
+   - `make test`, `make lint`, `make audit-verify` (résultats chiffrés) ; scores du banc Claude
+     Code s'il a tourné (ADR-074) ;
    - `gitleaks git --no-banner` ;
    - ADR produits (`docs/adr/`), `docs/backlog.md`, `A_DEFINIR` présents dans `config/` et le code.
 2. Fais relire la phase par l'agent `security-reviewer` (exigé par la section 17) et reporte ses

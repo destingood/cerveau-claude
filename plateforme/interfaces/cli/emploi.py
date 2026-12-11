@@ -18,10 +18,10 @@ from typing import Annotated
 
 import typer
 
+from core.answering.packs import PACKS_DIR
 from core.audit.chain import AuditJournal, default_journal_path
 from core.emploi.importer import CvImportError, from_cv_json, to_yaml
 from core.emploi.profile import ProfileError, load_profile, profile_location
-from core.orchestrator.packs import PACKS_DIR
 from interfaces.cli.common import EXIT_ERROR, fail, project_root
 from plugins.emploi.retention import IncompleteErase, erase
 from plugins.emploi.storage import StorageError

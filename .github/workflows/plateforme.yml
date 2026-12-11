@@ -1,5 +1,6 @@
 # CERVEAU platform continuous integration (phase 0): lint, tests, secret scan, dependency audit,
-# promptfoo witness eval, compose validation and the Discord bot's tests and npm audit (phase 5).
+# compose validation and the Discord bot's tests and npm audit (phase 5). The promptfoo witness
+# eval ran the LangGraph orchestrator; it was set aside with it (decision E9, ADR-082).
 # GitHub reads workflows from the repository root only: this file lives here and runs every step
 # in plateforme/ (it sat unread in plateforme/.github/ until 2026-11-17).
 # No job holds a secret or a write permission.
@@ -52,13 +53,13 @@ jobs:
       # Exactly GATE_COVERAGE in the Makefile (B364; tests/test_ci_coverage_gate.py fails if the
       # two lists differ): full line and branch coverage of the Risk Gate (ADR-031), the policy
       # engine, the approvals, the governance, the live adapter, the network guard-rails of the
-      # reader plugins (ADR-043), the deep research engine (ADR-045), the code pack (ADR-047), the
-      # memory reader (ADR-072), the business, learning, reports, cyber packs, the Claude Code
+      # reader plugins (ADR-043), the code pack (ADR-047), the memory reader (ADR-072), the
+      # business, learning, reports, cyber packs, the Claude Code
       # eval bench (ADR-074), the audit key with its enrolment (ADR-077), the user's figures
       # journaled by the hooks (ADR-076) and the emploi pack's profile, check and renderer (ADR-078).
       - run: >-
           uv run pytest --cov=core/risk_gate --cov=core/policy --cov=core/approvals
-          --cov=core/governance --cov=core.execution.live --cov=core/net --cov=core/research
+          --cov=core/governance --cov=core.execution.live --cov=core/net
           --cov=core/code --cov=plugins/legifrance --cov=core/business --cov=core/memory
           --cov=plugins/business_calc --cov=plugins/entreprises --cov=plugins/insee_stats
           --cov=core/emploi --cov=plugins/emploi --cov=interfaces.cli.emploi
@@ -112,24 +113,13 @@ jobs:
       - run: uv sync --frozen
       - run: uv run pip-audit --skip-editable
 
-  evals-infra:
-    name: Offline evals and compose validation
+  compose:
+    name: Compose validation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-      - uses: astral-sh/setup-uv@v10.3.3
-        with:
-          python-version: "3.12"
-          enable-cache: true
-          cache-dependency-glob: plateforme/uv.lock
-      - run: uv sync --frozen
-      - name: Offline evals (no API key reaches promptfoo)
-        run: uv run cerveau eval
       - name: Validate docker-compose.yml with throwaway secrets
         run: |
           python3 infra/scripts/generate_secrets.py --output "$RUNNER_TEMP/ci.env"

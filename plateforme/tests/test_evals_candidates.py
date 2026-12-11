@@ -14,8 +14,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from core.evals.cases import GOLDEN_FILE, Case, golden_files, load_cases, load_web
-from core.evals.offline import FIXTURE_NOW
+from core.evals.cases import FIXTURE_NOW, GOLDEN_FILE, Case, golden_files, load_cases, load_web
 from tests.conftest import REPO_ROOT
 
 CANDIDATES = GOLDEN_FILE.with_name("candidats.jsonl")

@@ -33,6 +33,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
+from core.answering.packs import Pack, load_packs
 from core.audit import AuditJournal
 from core.audit.chain import default_journal_path
 from core.audit.keyed import AuditKeyError, Digester, bridge_digester
@@ -50,7 +51,6 @@ from core.mcp.adapter import (
 )
 from core.models.costs import CostCalculator
 from core.models.meter import Meter
-from core.orchestrator.packs import Pack, load_packs
 from core.policy.engine import decide, kill_switch_engaged
 from core.registry.manifest import ToolSpec, validate_plugin
 from core.verification.dates import TIMEZONE

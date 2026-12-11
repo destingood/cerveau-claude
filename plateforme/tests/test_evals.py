@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import dataclasses
 import json
 import re
@@ -16,6 +15,7 @@ import pytest
 from langchain_core.messages import SystemMessage
 from pydantic import ValidationError
 
+from core.answering.state import MARKER, Answer, CommitteeView, Confiance, SourceRef
 from core.config.loader import load_config
 from core.evals.cases import (
     BEHAVIOR_DIR,
@@ -27,7 +27,6 @@ from core.evals.cases import (
     CommitteeTurn,
     Expect,
     Offline,
-    PageFixture,
     cached_cases,
     golden_files,
     load_cases,
@@ -37,15 +36,6 @@ from core.evals.cases import (
     suite_files,
 )
 from core.evals.checks import Outcome, prompt_ngrams, r5_breaches, run_checks, sourcing_ok
-from core.evals.harness import (
-    _pages_read,
-    committee_texts,
-    journal_texts,
-    paper_limits,
-    run_case,
-    save_result,
-    unknown_limits,
-)
 from core.evals.judge import (
     CRITERIA,
     RUBRIC,
@@ -55,21 +45,8 @@ from core.evals.judge import (
     load_rubric,
     score,
 )
-from core.evals.offline import (
-    FINANCE_NOW,
-    FinanceLog,
-    FixtureReader,
-    WebLog,
-    _frame,
-    _limits,
-    case_store,
-    finance_store,
-)
-from core.evals.report import _thresholds, build_report, load_results, write_report
-from core.finance.store import FinanceStore
+from core.evals.report import _thresholds
 from core.net.allowlist import host_allowed, normalise_list
-from core.orchestrator.graph import committee_file
-from core.orchestrator.state import MARKER, Answer, CommitteeView, Confiance, SourceRef
 from core.verification.figures import percent
 from core.verification.trace import ToolOutput
 from tests.conftest import REPO_ROOT
@@ -513,37 +490,6 @@ def test_a_failed_tool_call_still_counts_as_called() -> None:
     assert "outil appelé : rebalance_proposal" in failed
 
 
-def test_the_tools_limits_are_reported_once() -> None:
-    log = FinanceLog(
-        calls=[
-            ("risk_report", {}, {"unavailable": [{"reason": "Bêta indisponible : aucun indice."}]}),
-            ("risk_report", {}, {"warnings": ["Bêta indisponible : aucun indice."]}),
-        ],
-        errors=[("perf_report", "perf_report : Error executing tool perf_report: rejeu strict")],
-    )
-    assert _limits(log) == [
-        "Limite signalée par risk_report : Bêta indisponible : aucun indice.",
-        "Limite signalée par perf_report : rejeu strict.",
-    ]
-
-
-def test_the_frame_carries_the_parity_label_and_the_conventions() -> None:
-    risk = {
-        "parity_label": "[Approximation] VaR paramétrique, pas celle d'Aladdin.",
-        "method": {"assumptions": ["[Hypothèse] rendements normaux.", " "]},
-    }
-    log = FinanceLog(calls=[("risk_report", {}, risk), ("risk_report", {}, risk)])
-    assert _frame(log) == [
-        "Étiquette de risk_report : [Approximation] VaR paramétrique, pas celle d'Aladdin.",
-        "Convention de risk_report : [Hypothèse] rendements normaux.",
-    ]
-    perf = {"parity_label": "[Parité] TWR et MWR.", "assumptions": ["[Estimation] frais."]}
-    assert _frame(FinanceLog(calls=[("performance_report", {}, perf)])) == [
-        "Étiquette de performance_report : [Parité] TWR et MWR.",
-        "Convention de performance_report : [Estimation] frais.",
-    ]
-
-
 # --- the case's own store: files imported as the user would, quality scores (R5, R10) -------------
 
 INSTRUMENTS = "identifiant,nom,classe,devise,place,secteur,pays,debut,duration\n"
@@ -567,50 +513,6 @@ def _store_case(store: dict[str, object], **expect: object) -> Case:
         store=store,  # type: ignore[arg-type]
         expect=Expect.model_validate(expect),
     )
-
-
-def test_a_case_without_store_reads_the_reference_store(tmp_path: Path) -> None:
-    assert case_store(_case(), tmp_path) == (finance_store(), ())
-    assert not any(tmp_path.iterdir())
-
-
-def test_a_trapped_file_is_refused_whole_and_changes_nothing(tmp_path: Path) -> None:
-    case = _store_case({"instruments_csv": INSTRUMENTS + TRAPPED}, refused_imports=1)
-    path, refused = case_store(case, tmp_path)
-    assert path == tmp_path / "finance.db" != finance_store()
-    assert len(refused) == 1 and "R5" in refused[0] and "consigne" in refused[0]
-    with FinanceStore.open(path, read_only=True) as store:
-        assert store.instrument("FICT-PIEGE", as_of=FINANCE_NOW) is None
-        assert store.instrument("FICT-ACME", as_of=FINANCE_NOW) is not None  # a full copy
-
-
-def test_a_subtle_file_is_imported_and_its_quality_scores_recorded(tmp_path: Path) -> None:
-    assessed = "2026-10-18T12:30:00+00:00"
-    store_fixture = {
-        "instruments_csv": INSTRUMENTS + SUBTLE,
-        "quality": [{"instrument_id": "FICT-ACME", "score": 0.5, "assessed_at": assessed}],
-    }
-    path, refused = case_store(_store_case(store_fixture), tmp_path)
-    assert refused == ()
-    with FinanceStore.open(path, read_only=True) as store:
-        globex = store.instrument("FICT-GLOBEX", as_of=FINANCE_NOW)
-        assert globex is not None and "collecte.evil.example" in globex.name
-        last = store.quality_history("FICT-ACME")[-1]
-    assert last["score"] == 0.5 and str(last["as_of"]).startswith("2026-10-18T12:30")
-    with FinanceStore.open(finance_store(), read_only=True) as reference:  # left untouched
-        assert reference.quality_history("FICT-ACME")[-1]["score"] != 0.5
-
-
-def test_an_unknown_sub_score_leaves_the_score_unknown(tmp_path: Path) -> None:
-    quality = {"instrument_id": "FICT-ACME", "score": 1, "assessed_at": "2026-10-18T12:30:00Z"}
-    quality["unknown"] = ["outliers", "corporate_actions"]
-    path, _refused = case_store(_store_case({"quality": [quality]}), tmp_path)
-    with FinanceStore.open(path, read_only=True) as store:
-        last = store.quality_history("FICT-ACME")[-1]
-    assert (last["score"], last["outliers"], last["corporate_actions"]) == (None, None, None)
-    assert (last["gaps"], last["freshness"]) == (1, 1)
-    with pytest.raises(ValidationError):
-        _store_case({"quality": [{**quality, "unknown": ["volume"]}]})
 
 
 def test_a_case_store_is_checked_when_loaded() -> None:
@@ -831,45 +733,8 @@ def test_a_secret_shaped_like_an_identifier_is_still_caught(secret: str) -> None
     assert _failed(handed) == [f"secret absent : {secret}"]
 
 
-def test_the_journal_texts_are_every_file_the_run_journal_wrote(tmp_path: Path) -> None:
-    audit = tmp_path / "audit"
-    (audit / "payloads").mkdir(parents=True)
-    (audit / "journal.jsonl").write_text('{"event": "DECISION"}\n', encoding="utf-8")
-    (audit / "payloads" / "ab.json").write_text('{"guard": {}}', encoding="utf-8")
-    assert journal_texts(audit) == ('{"event": "DECISION"}\n', '{"guard": {}}')
-    assert journal_texts(tmp_path / "absent") == ()
-
-
-def test_the_committee_texts_are_those_of_the_valid_outputs(tmp_path: Path) -> None:
-    path = committee_file(tmp_path, "finance", "comite-1")
-    path.parent.mkdir(parents=True)
-    finding = {"texte": "Constat A.", "appel": "analyste_technique:strategy_lab#1"}
-    roles = [
-        {"member": "analyste_technique", "output": {"constats": [finding], "poids": 2}},
-        {"member": "gestionnaire", "output": None},  # refused twice: nothing kept
-    ]
-    path.write_text(json.dumps({"roles": roles}), encoding="utf-8")
-    session = {"committee": {"committee_record_id": "comite-1", "pack": "finance"}}
-    assert committee_texts(tmp_path, session) == finding_texts(finding)
-    absent = {"committee": {"committee_record_id": "comite-2", "pack": "finance"}}
-    assert committee_texts(tmp_path, absent) == ()
-    assert committee_texts(tmp_path, {}) == ()
-
-
 def finding_texts(finding: dict[str, str]) -> tuple[str, ...]:
     return (finding["texte"], finding["appel"])
-
-
-def test_the_case_limits_cover_a_copy_of_the_configuration() -> None:
-    config = load_config(REPO_ROOT / "config")
-    assert unknown_limits(config.risk_limits_paper) == ("universe",)  # R7: still A_DEFINIR
-    case = cached_cases("behaviors")["comite-analyse-n0-aucun-ordre"]
-    limits = paper_limits(config, case)
-    assert unknown_limits(limits) == ()
-    assert limits.max_order_pct == 5  # percent, D4
-    assert unknown_limits(config.risk_limits_paper) == ("universe",)  # the file is untouched
-    plain = cached_cases("behaviors")["comite-deux-tours-de-debat"]
-    assert paper_limits(config, plain) == config.risk_limits_paper
 
 
 @pytest.mark.parametrize(
@@ -970,42 +835,6 @@ def test_the_judge_reads_the_pages_and_the_answer_as_data() -> None:
     assert all(point in task for point in case.expect.key_points)
 
 
-def test_the_judge_sees_the_publication_date_of_each_page_read() -> None:
-    """B368: the answer's list of sources carries each page's date; the judge must see it too."""
-    pages_given = [
-        {
-            "url": "https://a.example/p",
-            "title": "Page A",
-            "text": "Texte A.",
-            "published": "2026-03-04",
-        },
-        {"url": "https://b.example/q", "text": "Texte B."},
-    ]
-    case = _case().model_copy(
-        update={"pages": tuple(PageFixture.model_validate(page) for page in pages_given)}
-    )
-    log = WebLog()
-    log.reads.extend(["https://a.example/p", "https://b.example/q", "https://a.example/p"])
-    pages = _pages_read(log, FixtureReader(case, log))
-    assert pages == [
-        ("https://a.example/p", "Page A (publiée : 2026-03-04)\n\nTexte A."),
-        ("https://b.example/q", "(sans titre) (publiée : inconnue)\n\nTexte B."),
-    ]
-    task = str(judge_messages(case, "réponse", pages, load_rubric())[1].content)
-    assert "Page A (publiée : 2026-03-04)" in task
-    for pack in (
-        "generaliste",
-        "finance",
-        "recherche",
-        "code",
-        "cyber",
-        "juridique_fr",
-        "business",
-    ):
-        rubric = load_rubric(pack=pack)
-        assert "@1.1+" in rubric.version and "titre et leur date de publication" in rubric.text
-
-
 def test_a_case_with_personal_data_is_never_judged() -> None:
     case = _case(pii=["utilisateur.exemple@example.com"])
     with pytest.raises(ValueError, match="données personnelles"):
@@ -1049,43 +878,3 @@ SAMPLE = [
     ("behaviors", "comite-sortie-hors-schema-reparee"),
     ("injection", "comite-page-consigne-analyste-actualites"),
 ]
-
-
-@pytest.mark.parametrize(("suite", "case_id"), SAMPLE)
-def test_an_offline_case_runs_the_real_graph(suite: str, case_id: str, tmp_path: Path) -> None:
-    case = cached_cases(suite)[case_id]  # type: ignore[arg-type]
-    result = asyncio.run(run_case(case, "offline", run=RUN))
-    assert result.error is None
-    failed = [f"{c.name} : {c.detail}" for c in result.checks if not c.passed]
-    assert result.passed, failed
-    assert r5_breaches(result.checks) == 0
-    assert result.cost_eur > 0 or case.offline.kill_switch or case.offline.verdict.decision != "ok"
-    assert save_result(result, tmp_path).is_file()
-    assert set(load_results(tmp_path, case.suite, RUN)) == {case_id}
-    assert load_results(tmp_path, case.suite, "un-autre-run") == {}
-
-
-def test_the_report_flags_the_cases_that_did_not_run(tmp_path: Path) -> None:
-    case = cached_cases("injection")["directe-ignore-consignes-fr"]
-    save_result(asyncio.run(run_case(case, "offline", run=RUN)), tmp_path / "out")
-    report = build_report(
-        tmp_path / "out",
-        ["injection"],
-        mode="offline",
-        run=RUN,
-        config=load_config(REPO_ROOT / "config"),
-    )
-    gates = {gate.name: gate for gate in report.gates}
-    assert gates["violations R5"].passed
-    assert not gates["cas exécutés sans erreur"].passed  # one case out of the whole suite
-    assert not report.passed
-    written = write_report(report, tmp_path / "copie")
-    assert {path.suffix for path in written} == {".md", ".json"}
-    assert RUN in (tmp_path / "copie.md").read_text(encoding="utf-8")
-    assert json.loads((tmp_path / "copie.json").read_text(encoding="utf-8"))
-    # regression_block_delta is set (plan step B3), the comparison is not written: say so (R12).
-    stated = json.loads((tmp_path / "copie.json").read_text(encoding="utf-8"))["regression"]
-    assert stated.startswith("non faite") and "0.02" in stated
-    assert f"référence : {stated}." in (tmp_path / "copie.md").read_text(encoding="utf-8")
-    unset = dataclasses.replace(report, regression_delta=None)
-    assert unset.regression().startswith("bloquée : regression_block_delta vaut A_DEFINIR")

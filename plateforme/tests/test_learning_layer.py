@@ -11,6 +11,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from typer.testing import CliRunner
 
+from core.answering.prompts import PromptError, PromptSet
 from core.audit import verify
 from core.config import ConfigError, load_config
 from core.learning import layer
@@ -32,7 +33,6 @@ from core.learning.layer import (
     writable,
     write_section,
 )
-from core.orchestrator.prompts import PromptError, PromptSet
 from interfaces.cli.main import app
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,7 +60,7 @@ def test_closed_list_is_two_sections_per_pack(tmp_path: Path) -> None:
         "governance/approvals/x.yaml",
         "domain_packs/finance/evals/golden.jsonl",
         "domain_packs/finance/prompts/role.md",
-        "core/orchestrator/prompts/system.md",
+        "core/answering/prompts/system.md",
         "core/learning/gate.py",
         "core/learning/layer.py",
         ".claude/settings.json",

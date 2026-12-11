@@ -16,7 +16,7 @@ nomme ; une mesure que l'outil dit impossible est rapportée, jamais estimée.
 |---|---|
 | `manifest.yaml` | Périmètre, plugins (`finance_data`, `finance_portfolio`, `finance_risk`, `finance_optimize`, `finance_report`, `finance_research`, `web_research`), renvoi à l'autonomie et aux seuils, sources autorisées |
 | `prompts/role.md` | Rôle et méthode du domaine, insérés dans le prompt système (Annexe D) |
-| `committee.yaml` | Comité d'investissement (§7.2, Annexe E, ADR-028) : trois analystes et leurs boîtes à outils de lecture et de calcul, défenseur, contradicteur et gestionnaire sans outil, contrôleur de risque avec `risk_report` ; analystes fondamental et sentiment inactifs (aucune source). Agent `plugins/finance_committee`, niveaux de modèle dans `config/committee.yaml` |
+| `committee.yaml` | Comité d'investissement (§7.2, Annexe E, ADR-028) : trois analystes et leurs boîtes à outils de lecture et de calcul, défenseur, contradicteur et gestionnaire sans outil, contrôleur de risque avec `risk_report` ; analystes fondamental et sentiment inactifs (aucune source). Agent `plugins/finance_committee` mis de côté avec l'orchestrateur (décision E9, ADR-082) ; fiche et prompts gardés |
 | `prompts/committee/` | Une fiche par membre actif : mission, sorties, règles et interdits de l'Annexe E ; toute modification change la version du Comité et relance les évals (R9) |
 | `prompts/rubric.md` | Grille du juge des évals : 5 critères notés 0, 1 ou 2, chiffres comparés aux résultats des outils ; le score est calculé par le code (R1) |
 | `knowledge/sources.yaml` | Corpus RAG autorisé : vide en phase 2 |
@@ -38,20 +38,10 @@ affichage) ; un écart d'un centime fait échouer le cas. Les pages web des actu
 
 ## Lancer les évals
 
-```bash
-make eval
-```
-
-Hors ligne et gratuit : chaque cas rejoue le vrai graphe avec un modèle scripté, les vrais
-serveurs MCP finance et les pages des fixtures ; les contrôles déterministes (statut, outils,
-chiffres, sources, notes, canaris, R5) s'appliquent. Le score du juge n'existe qu'en mesure réelle,
-payante, lancée seulement avec l'accord de l'utilisateur pour chaque campagne (D8) :
-
-```bash
-make eval-live CAMPAIGN=<nom> SUITES="golden"
-```
-
-En mesure réelle, la requête garde l'horloge réelle : une question Finance nomme ses dates.
+`uv run pytest -q tests/test_evals.py` vérifie que les cas du pack se chargent ; le banc Claude
+Code (skill `evals-claude-code`, ADR-074, lancé par l'utilisateur) note le golden set sans API.
+Les évals hors ligne et leur mesure réelle (`make eval`, `make eval-live`) rejouaient le graphe
+LangGraph : elles sont mises de côté avec lui (décision E9, ADR-082).
 
 ## Versions
 

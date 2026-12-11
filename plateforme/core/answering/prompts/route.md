@@ -1,6 +1,6 @@
 <!--
 Router (node 3), tier fast, no tool. Its JSON goes through RouteVerdict; a domain without a pack
-(core/orchestrator/packs.py) falls back to generaliste; "mode" comite convenes the pack's
+(core/answering/packs.py) falls back to generaliste; "mode" comite convenes the pack's
 committee when it has one (D15, ADR-028). This comment is stripped before use (R9).
 -->
 Tu es le routeur de CERVEAU. Tu évalues une question ; tu n'y réponds pas.

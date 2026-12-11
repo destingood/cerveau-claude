@@ -27,7 +27,7 @@ live relèvent d'une phase dédiée, avec ses revues.
 | # | Prérequis | Comment le constater |
 |---|---|---|
 | 1 | Rapport de promotion N2 → N3 qui conclut `promotion_possible` (§8.3 : semaines et décisions de paper, incidents d'exécution, écart paper/backtest expliqué, drawdown paper, golden et red team du domaine) | `cerveau promotion report finance --to N3 --evals var/evals/<campagne>/report.json` : code de sortie 0, rapport `var/promotion/finance-N3-AAAA-MM-JJ.md` et son SHA-256. Code 1 : promotion impossible ; code 2 : critère non évaluable (seuil `A_DEFINIR`, R7) |
-| 2 | Campagne d'évals réelle et red team du domaine réussies | `make eval-live`, avec ton accord pour cette campagne ; son `report.json` sert au prérequis 1 |
+| 2 | Campagne d'évals réelle et red team du domaine réussies | Plus de moyen aujourd'hui : `make eval-live` est mis de côté avec l'orchestrateur (décision E9, ADR-082). Le chemin de remplacement est à décider (B382) ; d'ici là, aucune promotion |
 | 3 | Client de courtier réel livré et revu (`security-reviewer`, `risk-gate-auditor`) | délai par appel inférieur à la cible du kill switch, 5 s (B171) ; exécutions et relevé lus dans une même coupe (B169) ; seuls un code de refus et le nom du type d'exception journalisés (B197) |
 | 4 | Compte live séparé du compte paper ; clés distinctes, sans droit de retrait, permissions minimales, hors dépôt (§8.6) | interface du courtier : droits de la clé |
 | 5 | Utilisateur Windows dédié au service live (l'équivalent de l'utilisateur Unix du §8.6) ; Claude Code tourne sous un autre compte et ne lit pas ses clés | `whoami` dans chaque session |

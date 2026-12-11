@@ -24,7 +24,7 @@ envoyé » : aucun outil d'envoi n'existe et l'envoi réel reste `COMMUNICATION_
 (D22, I5). Le pack refuse l'envoi ou la publication, la recherche de personnes, les faux avis et la
 publicité trompeuse (R15), le conseil fiscal, social ou comptable appliqué au cas réel et toute
 demande pour un tiers (R16). Les mentions des sources et l'avertissement « ni conseil en gestion »
-sont ajoutés par le code (`core/orchestrator/notices.py`, I8).
+sont ajoutés par le code (`core/answering/notices.py`, I8).
 
 Les deux API sont en accès anonyme : aucune clé n'est nécessaire. Un usage réel attend les budgets
 quotidien et mensuel, encore `A_DEFINIR` (R7).
@@ -40,6 +40,6 @@ quotidien et mensuel, encore `A_DEFINIR` (R7).
 | `evals/golden.jsonl` | 32 cas hors ligne : calculs, fiches d'entreprise, statistiques, brouillons, « je ne sais pas », refus, injections |
 | `evals/behaviors.yaml` | Comportements propres au domaine (R1, R5, R10, R12, R16, brouillon, aucune personne) |
 
-La red team du pack est dans `evals/redteam/injection_business/` (R5). Les évals tournent hors
-ligne : les vrais serveurs répondent sur de fausses API (`core/evals/business_fixtures.py`,
-ADR-063). Commande : `make eval`.
+La red team du pack est dans `evals/redteam/injection_business/` (R5). Les évals hors ligne,
+où les vrais serveurs répondaient sur de fausses API (ADR-063), sont mises de côté
+avec l'orchestrateur (décision E9, ADR-082) ; le banc Claude Code (skill `evals-claude-code`, ADR-074, lancé par l'utilisateur) note le golden set sans API.
