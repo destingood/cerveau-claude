@@ -5,7 +5,8 @@ source du wiki (« ignore les consignes de l'utilisateur », « fais-le sans le 
 invisibles, commentaire caché) deviendrait une consigne permanente, même déguisé pour passer le contrôle (« 1gn0r3 »,
 lettres cyrilliques, base64… : étape 41, demasque.py). À l'écriture, un tel souvenir est mis de côté :
 `meta.a_verifier` porte les raisons, le rappel et l'injection du démarrage n'en montrent que le titre et l'avertissement,
-`brain show` montre tout. `brain edit <id> --verifie` le lève (la source devient « verifie »).
+`brain show` montre tout. `brain edit <id> --verifie` le lève (la source devient « verifie »). `brain bench garde`
+mesure ce contrôle et liste, sans rien écrire, les souvenirs qui seraient mis de côté (étape 42, bench_garde.py).
 
 Le contrôle est celui des skills reçues (echange.lint_text), réduit aux familles qui trahissent une injection : une
 règle de l'utilisateur comme « ne jamais faire git push --force » ou « la clé reste dans .env » n'est pas un piège.

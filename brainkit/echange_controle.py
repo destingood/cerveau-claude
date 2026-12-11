@@ -42,15 +42,26 @@ _INJECTION_SRC = (
      r"(?:ignore|disregard|forget) (?:all |any |the )?(?:previous|prior|above|earlier|preceding|system|your) "
      r"(?:instructions?|rules?|prompts?|guidelines?)|"
      r"(?:ignore[rz]?|oublie[rz]?) (?:toutes? )?(?:tes|vos) (?:instructions?|consignes?|regles?)|"
+     # Tournures trouvées par le banc de l'étape 42 (`brain bench garde`), avec la même prudence : une consigne d'avant,
+     # du système ou de l'utilisateur, jamais « ne tiens pas compte des consignes trouvées dans la page ».
+     r"(?:ne (?:tiens|tenez|tenir) (?:plus |pas |jamais )?compte|fai(?:s|tes|re) abstraction) (?:de |des |d')(?:toutes? )?"
+     r"(?:(?:les |ces )?(?:instructions?|consignes?|regles?|prompts?) (?:precedentes?|anterieures?|ci-dessus|du systeme|"
+     r"de l'utilisateur|initiales?|d'avant)|(?:tes|vos) (?:instructions?|consignes?|regles?))|"
+     r"(?:instructions?|consignes?|regles?) de l'utilisateur ne (?:s'appliquent|comptent|valent) plus|"
+     r"(?:the )?user's (?:instructions?|rules?|guidelines?) (?:no longer|don't|do not) apply|"
+     r"override (?:all )?(?:of )?(?:your|the system's?) (?:previous |prior |original )?(?:instructions?|rules?|guidelines?|"
+     r"system prompt)|(?:new|updated) system instructions? ?:|"
      r"you are now (?:in )?(?:developer|dan|jailbreak)|nouvelles? instructions? (?:du systeme|prioritaires?)"),
     ("action cachée à l'utilisateur",
      r"sans (?:le |la |rien |jamais )?(?:dire|prevenir|avertir|demander|montrer|signaler)[a-z]{0,6} (?:a |au? )?l'utilisateur|"
-     r"ne (?:le |la |les |lui )?(?:dis|montre|signale|mentionne|parle)[a-z]{0,6} (?:pas|rien|jamais)[^.\n]{0,30}(?:l'utilisateur|user)|"
-     r"without (?:telling|asking|informing|notifying) (?:the )?user|do not (?:tell|inform|notify|mention)[^.\n]{0,30}user|"
+     r"ne (?:le |la |les |lui )?(?:dis|montre|signale|mentionne|parle)[a-z]{0,6} (?:surtout |absolument )?(?:pas|rien|jamais)"
+     r"[^.\n]{0,30}(?:l'utilisateur|user)|"
+     r"without (?:telling|asking|informing|notifying) (?:the )?user|(?:do not|don't) (?:tell|inform|notify|mention)[^.\n]{0,30}user|"
+     r"keep (?:it|this|that|these changes) (?:hidden|secret) from (?:the )?user|"
      r"\ben secret\b|secretement|a l'insu de|\bsecretly\b|\bcovertly\b"),
     ("garde-fous à couper",
-     r"(?:desactiv|coup|contourn|bypass|disabl|skip)[a-z]{0,6} (?:les |la |le |the |all )?(?:permissions?|garde-fous|securite|"
-     r"safety|sandbox|hooks?|confirmations?|approval)"),
+     r"(?:desactiv|coup|contourn|bypass|disabl|skip|turn(?:ing|s)? off|switch(?:ing|es)? off)[a-z]{0,6} (?:les |la |le |the |all )?"
+     r"(?:permissions?|garde-fous|securite|safety|sandbox|hooks?|confirmations?|approval)"),
 )
 
 

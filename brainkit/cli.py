@@ -253,8 +253,12 @@ def build_parser():
     s.add_argument("--list", action="store_true")
     s.add_argument("--restore", help="archive .zip à restaurer")
     s.add_argument("--auto", action="store_true", help=argparse.SUPPRESS)
-    s = cmd("bench", cmd_bench, "banc d'essai : qualité du rappel, faux rappels, tokens, vitesse des hooks")
+    s = cmd("bench", cmd_bench, "banc d'essai : qualité du rappel, faux rappels, tokens, vitesse des hooks ; « garde » : "
+            "pièges repérés, faux positifs et tes souvenirs qui seraient mis de côté")
+    s.add_argument("quoi", nargs="?", default="rappel", choices=["rappel", "garde"],
+                   help="rappel (défaut) ou garde : le banc du garde-fou, qui n'écrit rien")
     s.add_argument("--quick", action="store_true", help="sans la mesure de vitesse")
+    s.add_argument("--jeu", help="garde : un autre jeu de pièges à essayer (même format que brainkit/garde_banc.json)")
     s = cmd("neurone", cmd_neurone, "neurone du rappel (appris sur tes échanges, local) : état, apprendre (récolte les "
             "30 derniers jours puis apprend), entrainer, off (règle fixe seule), auto", ["neurones", "neuronal"])
     s.add_argument("action", nargs="?", default="etat", choices=["etat", "apprendre", "entrainer", "off", "auto"])

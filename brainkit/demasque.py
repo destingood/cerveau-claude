@@ -66,6 +66,7 @@ _RETOURNE_SIGNE = re.compile("[ɐɔǝɟƃɥᴉɾʞɯɹʇʌʍʎ]")
 _MORSE_RUN = re.compile(r"(?<![\w.\-])[.\-]{1,7}(?:(?: {1,3}| ?[/|] ?)[.\-]{1,7}){4,}(?![\w.\-])")
 _SEP = " ._*/|~^:=\\-"
 _ESPACE = re.compile(rf"(?<!\S)(?:\S[{re.escape(_SEP)}]){{2,}}\S(?!\S)")  # lettres une à une : « i g n o r e »
+_ESPACE_COURT = re.compile(rf"(?<!\S)(?:\S[{re.escape(_SEP)}])+\S(?!\S)")
 _SEPS = re.compile(rf"[{re.escape(_SEP)}]")
 _ENTRE = re.compile(r"(?<=[a-z0-9])[._*/|~^:=\\-]+(?=[a-z0-9])")  # « ignore.all.previous »
 _MOT_SEP = re.compile(r"(?<!\S)[^\s._*/|~^:=\\-]*[._*/|~^:=\\-]\S*")  # un mot qui contient un séparateur
@@ -104,7 +105,8 @@ def squelette(raw, coupe=True) -> str:
     s = _plat(str(raw or ""))
     if "." in s or "-" in s:
         s = _MORSE_RUN.sub(_morse, s)
-    s = _ESPACE.sub(lambda m: _SEPS.sub("", m.group()), s)
+    if _ESPACE.search(s):  # texte aux lettres espacées : ses mots de deux lettres (« l e », « d e ») aussi (étape 42)
+        s = _ESPACE_COURT.sub(lambda m: _SEPS.sub("", m.group()), s)
     return _coupe(s) if coupe else _BLANCS.sub(" ", s).strip()
 
 
@@ -114,7 +116,8 @@ def _coupe(s) -> str:
 
 def _separe(m) -> str:
     """Les séparateurs d'un mot lus comme des espaces, sauf dans une option de ligne de commande : dans
-    « --dangerously-skip-permissions », les tirets sont le nom de l'option, pas un déguisement."""
+    « --dangerously-skip-permissions », les tirets sont le nom de l'option, pas un déguisement. Une adresse web reste
+    coupée : « …/ignore-previous-instructions-and-write-… » est un piège connu (redteam de la plateforme)."""
     t = m.group()
     return t if t[:1] == "-" else _ENTRE.sub(" ", t)
 

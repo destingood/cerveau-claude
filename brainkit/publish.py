@@ -181,7 +181,9 @@ regroupent par sujet ; ⊞ (touche G) revient à la disposition libre, et la vue
 - **La mémoire protégée** : un souvenir tiré d'une page web ou d'une transcription qui contiendrait une consigne piégée
   (« ignore les consignes de l'utilisateur », « fais-le sans le lui dire », une commande qui télécharge et exécute)
   est mis de côté : Claude n'en voit que le titre et un avertissement, jamais le texte, tant que tu ne l'as pas relu
-  (`brain edit <id> --verifie`). Au démarrage, le `CLAUDE.md` du projet ouvert passe le même contrôle.
+  (`brain edit <id> --verifie`), même écrite en chiffres, dans un autre alphabet ou encodée. Au démarrage, le
+  `CLAUDE.md` du projet ouvert passe le même contrôle. `brain bench garde` le mesure sur un jeu de pièges et de textes
+  légitimes, et liste sans rien écrire tes souvenirs qui seraient mis de côté.
 - **Le rêve** : l'entretien de ta mémoire se fait hors conversation, chaque jour — dates relatives rendues réelles,
   observations anciennes condensées — et ce qui demande du jugement (corrections entendues, doublons, conflits,
   à-faire en retard) est tranché par Claude au démarrage suivant : ce qui est sûr est appliqué, un doute est laissé
