@@ -1,2 +1,2 @@
 """brainkit — moteur du cerveau persistant (mémoire graphe + cartes de projets + hooks)."""
-__version__ = "8.53.0"
+__version__ = "8.55.0"

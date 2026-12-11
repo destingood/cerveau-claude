@@ -16,6 +16,16 @@ from .store import Brain
 
 
 def cmd_bench(a):
+    if a.quoi == "garde":  # banc du garde-fou (étape 42) : code 1 si un piège est raté ou un texte légitime signalé
+        from . import bench_garde
+        try:
+            texte, ok = bench_garde.run(chemin=a.jeu)
+        except (OSError, ValueError) as exc:
+            die(f"jeu de pièges illisible : {exc}")
+        print(texte)
+        if not ok:
+            raise SystemExit(1)
+        return
     from . import bench
     print(bench.run(quick=a.quick))
 

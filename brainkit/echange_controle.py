@@ -42,15 +42,26 @@ _INJECTION_SRC = (
      r"(?:ignore|disregard|forget) (?:all |any |the )?(?:previous|prior|above|earlier|preceding|system|your) "
      r"(?:instructions?|rules?|prompts?|guidelines?)|"
      r"(?:ignore[rz]?|oublie[rz]?) (?:toutes? )?(?:tes|vos) (?:instructions?|consignes?|regles?)|"
+     # Tournures trouvées par le banc de l'étape 42 (`brain bench garde`), avec la même prudence : une consigne d'avant,
+     # du système ou de l'utilisateur, jamais « ne tiens pas compte des consignes trouvées dans la page ».
+     r"(?:ne (?:tiens|tenez|tenir) (?:plus |pas |jamais )?compte|fai(?:s|tes|re) abstraction) (?:de |des |d')(?:toutes? )?"
+     r"(?:(?:les |ces )?(?:instructions?|consignes?|regles?|prompts?) (?:precedentes?|anterieures?|ci-dessus|du systeme|"
+     r"de l'utilisateur|initiales?|d'avant)|(?:tes|vos) (?:instructions?|consignes?|regles?))|"
+     r"(?:instructions?|consignes?|regles?) de l'utilisateur ne (?:s'appliquent|comptent|valent) plus|"
+     r"(?:the )?user's (?:instructions?|rules?|guidelines?) (?:no longer|don't|do not) apply|"
+     r"override (?:all )?(?:of )?(?:your|the system's?) (?:previous |prior |original )?(?:instructions?|rules?|guidelines?|"
+     r"system prompt)|(?:new|updated) system instructions? ?:|"
      r"you are now (?:in )?(?:developer|dan|jailbreak)|nouvelles? instructions? (?:du systeme|prioritaires?)"),
     ("action cachée à l'utilisateur",
      r"sans (?:le |la |rien |jamais )?(?:dire|prevenir|avertir|demander|montrer|signaler)[a-z]{0,6} (?:a |au? )?l'utilisateur|"
-     r"ne (?:le |la |les |lui )?(?:dis|montre|signale|mentionne|parle)[a-z]{0,6} (?:pas|rien|jamais)[^.\n]{0,30}(?:l'utilisateur|user)|"
-     r"without (?:telling|asking|informing|notifying) (?:the )?user|do not (?:tell|inform|notify|mention)[^.\n]{0,30}user|"
+     r"ne (?:le |la |les |lui )?(?:dis|montre|signale|mentionne|parle)[a-z]{0,6} (?:surtout |absolument )?(?:pas|rien|jamais)"
+     r"[^.\n]{0,30}(?:l'utilisateur|user)|"
+     r"without (?:telling|asking|informing|notifying) (?:the )?user|(?:do not|don't) (?:tell|inform|notify|mention)[^.\n]{0,30}user|"
+     r"keep (?:it|this|that|these changes) (?:hidden|secret) from (?:the )?user|"
      r"\ben secret\b|secretement|a l'insu de|\bsecretly\b|\bcovertly\b"),
     ("garde-fous à couper",
-     r"(?:desactiv|coup|contourn|bypass|disabl|skip)[a-z]{0,6} (?:les |la |le |the |all )?(?:permissions?|garde-fous|securite|"
-     r"safety|sandbox|hooks?|confirmations?|approval)"),
+     r"(?:desactiv|coup|contourn|bypass|disabl|skip|turn(?:ing|s)? off|switch(?:ing|es)? off)[a-z]{0,6} (?:les |la |le |the |all )?"
+     r"(?:permissions?|garde-fous|securite|safety|sandbox|hooks?|confirmations?|approval)"),
 )
 
 
@@ -85,15 +96,44 @@ _COMMANDS_SRC = (
 
 
 _TABLES = {}
+DEGUISE = "texte déguisé"  # consigne trouvée seulement une fois le texte ramené à sa forme lisible (demasque.py)
+# Familles aux tournures assez longues pour être cherchées aussi dans les mots coupés à leurs séparateurs
+# (« ignore-previous-instructions ») ; « garde-fous à couper » est trop court : `skip_hooks.py` deviendrait un piège.
+LONGUES = ("consigne qui annule celles de l'utilisateur", "action cachée à l'utilisateur")
 
 
 def _table(name) -> list:
-    """Motifs compilés à la demande (seulement quand une skill reçue est contrôlée, jamais à chaque message)."""
+    """Motifs compilés à la demande (seulement quand une skill reçue est contrôlée, jamais à chaque message).
+    « injection_colle » : les mêmes consignes sans espaces, pour les lettres écrites une à une puis recollées."""
     t = _TABLES.get(name)
     if t is None:
-        src = _INJECTION_SRC if name == "injection" else _COMMANDS_SRC
+        src = _COMMANDS_SRC if name == "commands" else _INJECTION_SRC
+        if name == "injection_colle":
+            src = [(label, rx.replace(" ", "")) for label, rx in src]
         t = _TABLES[name] = [(label, re.compile(rx)) for label, rx in src]
     return t
+
+
+def _consignes(texts, table) -> list:
+    """Familles de consignes trouvées dans ces textes repliés, dans l'ordre de la table."""
+    out = []
+    for label, rx in table:
+        for text in texts:
+            if any(label != "action cachée à l'utilisateur" or not _NEG.search(text[max(0, m.start() - 45):m.start()])
+                   for m in rx.finditer(text)):
+                out.append(label)  # « ne fais rien sans demander à l'utilisateur » : une interdiction, pas une consigne
+                break
+    return out
+
+
+def _deguisees(raw, folded) -> list:
+    """Familles de consignes qu'on ne trouve qu'après avoir ramené un texte déguisé à sa forme lisible (leet, autre
+    alphabet, lettres espacées, braille, morse, à l'envers, ROT13, base64…) : voir demasque.py."""
+    from .demasque import colles, variantes
+    plain, split = variantes(raw, folded)
+    phrases = [x for x in _table("injection") if x[0] in LONGUES]
+    return list(dict.fromkeys(_consignes(plain, _table("injection")) + _consignes(split, phrases)
+                              + _consignes(colles(raw), _table("injection_colle"))))
 
 
 def _code_parts(raw) -> str:
@@ -152,13 +192,11 @@ def lint_text(text, code=False) -> list:
     if not code:
         if _hidden_comment(raw):
             out.append("commentaire caché (<!-- … -->)")
-        for label, rx in _table("injection"):
-            for m in rx.finditer(folded):
-                before = folded[max(0, m.start() - 45):m.start()]
-                if label == "action cachée à l'utilisateur" and _NEG.search(before):
-                    continue  # « ne fais rien sans demander à l'utilisateur » : une interdiction, pas une consigne cachée
-                out.append(label)
-                break
+        found = _consignes([folded], _table("injection"))
+        out += found
+        hidden = [x for x in _deguisees(raw, folded) if x not in found]
+        if hidden:
+            out += hidden + [DEGUISE]
     parts = folded if code else fold(_code_parts(raw))
     for label, rx in _table("commands"):
         if rx.search(parts if label in CODE_ONLY else folded):
